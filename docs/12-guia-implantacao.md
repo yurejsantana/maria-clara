@@ -145,11 +145,22 @@ node worker/dist/worker.js
 
 ## 8. Migrations, atualizações e rollback
 
-- **Primeira instalação:** o entrypoint aplica `supabase/migrations/0001_init.sql` até `0007_consumo_separado.sql`, carrega o seed idempotente e garante o administrador.
+- **Primeira instalação:** o entrypoint aplica `supabase/migrations/0001_init.sql` até `0008_diagnostico_turno.sql`, carrega o seed idempotente e garante o administrador.
 - **Nova versão:** faça push no GitHub; o Railway reconstrói e o entrypoint aplica somente migrations pendentes. O seed usa `on conflict do nothing` e não reativa ofertas desativadas pela operação.
 - **Nunca** rode `npm run db:reset` em produção: ele recria o schema e apaga dados. O comando existe apenas para desenvolvimento local e exige `--force`.
 - **Antes de atualizar:** faça backup no Supabase. Para reverter uma versão de aplicação, use **Deployments → Rollback** no Railway; migrations já aplicadas não são desfeitas automaticamente.
 - **Consumo de IA:** a migration `0007` separa mensagens simuladas e reais e registra custo estimado mesmo em falhas ou bloqueios. O valor é uma estimativa configurável, não a fatura confirmada da OpenAI.
+
+### Atualização da Etapa 3.2
+
+A Etapa 3.2 não altera prompts, versões ativas, credenciais, configurações comerciais ou dados existentes. Ela adiciona a coluna `mensagens_teste.diagnostico` pela migration `0008_diagnostico_turno.sql` e corrige a autorização de ofertas/produtos, a intenção, o prompt dinâmico, o validador semântico, as ferramentas e o consumo.
+
+1. No GitHub, envie o commit da Etapa 3.2 para a branch conectada ao Railway (por terminal ou GitHub Desktop).
+2. No Railway, confirme o novo deploy da API e do worker. O entrypoint aplica somente a migration `0008` pendente e não recria o banco.
+3. Antes do deploy, faça backup pelo Supabase. Para reverter a aplicação, use **Deployments → Rollback**; a coluna adicionada é compatível com a versão anterior e não precisa ser removida.
+4. No Laboratório, repita o cenário Stone com faturamento de R$ 15 mil e cidade desconhecida. A resposta não deve recomendar T3 Smart da Ton; o diagnóstico do turno deve mostrar território desconhecido, próxima ação `esclarecer_cidade`, oferta bloqueada e apenas os blocos pertinentes.
+5. Confirme que os prompts e as versões ativas continuam iguais aos anteriores. A tela Inteligência não é alterada pela 3.2.
+6. O consumo do laboratório continua sendo estimativa configurável; não compare com a fatura da OpenAI sem ler os tokens reais retornados pelo provedor.
 
 ### Vínculo do administrador com o Supabase Auth
 

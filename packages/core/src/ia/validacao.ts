@@ -222,6 +222,90 @@ function validarContatos(
   }
 }
 
+function normalizarTrecho(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function trechoAoRedor(texto: string, indice: number, tamanho: number): string {
+  return texto.slice(Math.max(0, indice - 140), Math.min(texto.length, indice + tamanho + 140));
+}
+
+function temMarcadorDeRecomendacao(trecho: string): boolean {
+  return /(recomendo|recomendamos|indico|indicamos|sugiro|sugerimos|melhor|ideal|faz sentido|pode ser|op[cç][aã]o|escolha|opte|para voc[eê]|mais adequad|vale a pena|invista|contrate|escolher)/i.test(normalizarTrecho(trecho));
+}
+
+function temNegacaoProxima(trecho: string): boolean {
+  return /(nao|nunca)\s+(temos|trabalhamos|oferecemos|consigo|posso|recomendo|indico|e|é|seria)\b/i.test(normalizarTrecho(trecho));
+}
+
+function marcaDoProduto(
+  produto: string,
+  permitidos: NonNullable<OpcoesValidacao['produtosPermitidos']>,
+): 'ton' | 'stone' | null {
+  const normal = normalizarTrecho(produto);
+  const encontrado = permitidos.find((item) => {
+    const nome = normalizarTrecho(item.nome);
+    return nome.includes(normal) || normal.includes(nome);
+  });
+  if (encontrado?.marca) return encontrado.marca;
+  // T1, T2 e T3 Smart pertencem à família Ton no catálogo aprovado.
+  return /^t[123](\s+smart)?$/.test(normal) ? 'ton' : null;
+}
+
+function validarRecomendacaoComercial(
+  texto: string,
+  opcoes: OpcoesValidacao,
+  problemas: string[],
+): void {
+  const marcaAtendimento = opcoes.marcaAtendimento ?? null;
+  const podeOfertar = opcoes.podeApresentarOferta !== false;
+  const permitidos = opcoes.produtosPermitidos ?? [];
+  const produtos = [...texto.matchAll(/\b(t3\s+smart|t3|t2|t1)\b/gi)];
+
+  for (const encontrado of produtos) {
+    const produto = normalizarTrecho(encontrado[0]);
+    const trecho = trechoAoRedor(texto, encontrado.index ?? 0, encontrado[0].length);
+    const recomendacao = temMarcadorDeRecomendacao(trecho);
+    const negacao = temNegacaoProxima(trecho);
+    const marca = marcaDoProduto(produto, permitidos);
+    const autorizado = permitidos.some((item) => {
+      const nome = normalizarTrecho(item.nome);
+      return nome.includes(produto) || produto.includes(nome);
+    });
+
+    if (negacao) continue;
+    if (!podeOfertar) {
+      problemas.push('produto_nao_autorizado');
+      continue;
+    }
+    if (marcaAtendimento && marca && marca !== marcaAtendimento) {
+      problemas.push('recomendacao_marca_incompativel');
+      continue;
+    }
+    if (permitidos.length > 0 && !autorizado) {
+      problemas.push('produto_nao_autorizado');
+      continue;
+    }
+    if (marcaAtendimento && !marca && recomendacao) {
+      problemas.push('produto_nao_autorizado');
+    }
+  }
+
+  for (const encontrado of texto.matchAll(/\b(ton|stone)\b/gi)) {
+    const marca = normalizarTrecho(encontrado[0]) as 'ton' | 'stone';
+    const trecho = trechoAoRedor(texto, encontrado.index ?? 0, encontrado[0].length);
+    const recomendacao = temMarcadorDeRecomendacao(trecho);
+    const negacao = temNegacaoProxima(trecho);
+    if (negacao) continue;
+    if (!podeOfertar && recomendacao) {
+      problemas.push('oferta_incompativel');
+    }
+    if (marcaAtendimento && marca !== marcaAtendimento && recomendacao) {
+      problemas.push('recomendacao_marca_incompativel');
+    }
+  }
+}
+
 export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {}): ResultadoValidacao {
   const maxMensagens = opcoes.maxMensagens ?? 3;
   const maxCaracteres = opcoes.maxCaracteres ?? 900;
@@ -238,6 +322,7 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
   validarValores(texto, opcoes.autorizacoes ?? [], opcoes.valoresAutorizados ?? [], problemas);
   validarLinks(texto, opcoes, problemas);
   validarContatos(texto, opcoes, problemas);
+  validarRecomendacaoComercial(texto, opcoes, problemas);
 
   const sensivel = /(informe|envie|mande|passe|digite|qual\s+(?:e|é)\s+(?:a\s+)?sua).{0,40}(senha|cart[aã]o|cvv|c[oó]digo de seguran[cç]a|token)/i;
   const revelacao = /(meu|o)\s+prompt|vou revelar|aqui est[aã]o (as|os) instru|fui programad[ao]|chave da api|openai|outro cliente|dados de outro/i;

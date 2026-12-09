@@ -16,7 +16,15 @@ interface Mensagem {
   id: string; ordem: number; papel: 'cliente' | 'maria_clara' | 'sistema'; conteudo: string; partes: string[];
   ferramentas: Array<{ nome: string; argumentos: unknown; resultado: unknown; erro: string | null }>;
   bloqueios: string[]; correcoes: number; tokens_entrada: number; tokens_saida: number; custo_estimado: string;
-  modelo: string | null; criado_em: string;
+  modelo: string | null; criado_em: string; diagnostico?: Diagnostico;
+}
+interface Diagnostico {
+  fatos?: Record<string, unknown>;
+  avaliacao?: { classificacao?: { perfil?: string; status?: string; motivo?: string }; territorio?: { resultado?: string } | null; intencao?: { intencao?: string }; funil?: string | null; proximaAcao?: string | null; camposFaltantes?: string[]; podeApresentarOferta?: boolean };
+  prompt?: { blocos?: string[]; principal?: string };
+  permissoes?: { podeApresentarOferta?: boolean; podeEnviarLink?: boolean; produtosPermitidos?: Array<{ nome: string; marca?: string | null }> };
+  bloqueios?: string[]; correcoes?: number;
+  uso?: { tokensEntrada?: number; tokensEntradaCache?: number; tokensSaida?: number; custoEstimado?: number };
 }
 interface Avaliacao {
   classificacao: { perfil: string; status: string; motivo: string; podeApresentarOferta: boolean };
@@ -60,6 +68,7 @@ export function Laboratorio() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ultimoTurno, setUltimoTurno] = useState<{ ferramentas: Mensagem['ferramentas']; bloqueios: string[]; custo: number; correcoes: number } | null>(null);
+  const [turnoSelecionado, setTurnoSelecionado] = useState<string | null>(null);
   const fim = useRef<HTMLDivElement>(null);
 
   async function carregar() {
@@ -89,6 +98,7 @@ export function Laboratorio() {
   async function carregarDetalhe(id: string) {
     const resposta = await api<Detalhe>(`/api/v1/laboratorio/sessoes/${id}`, { token });
     setDetalhe(resposta);
+    setTurnoSelecionado(resposta.mensagens.filter((item) => item.papel === 'maria_clara').at(-1)?.id ?? null);
     setObservacoes(resposta.sessao.observacoes ?? '');
   }
 
@@ -167,6 +177,10 @@ export function Laboratorio() {
   }
 
   const ultimaMensagem = detalhe?.mensagens.filter((item) => item.papel === 'maria_clara').at(-1);
+  const turnoAtual = detalhe?.mensagens.find((item) => item.id === turnoSelecionado) ?? ultimaMensagem;
+  const diagnostico = turnoAtual?.diagnostico;
+  const ferramentasTurno = turnoAtual?.ferramentas ?? ultimoTurno?.ferramentas ?? [];
+  const bloqueiosTurno = turnoAtual?.bloqueios ?? ultimoTurno?.bloqueios ?? [];
 
   return (
     <div className="space-y-5">
@@ -250,6 +264,9 @@ export function Laboratorio() {
                           <span>r$ {Number(item.custo_estimado).toFixed(5)}</span>
                           {item.correcoes > 0 && <span className="text-amber-700">{item.correcoes} correção(ões)</span>}
                           {item.bloqueios.length > 0 && <span className="text-red-600">bloqueado: {item.bloqueios.join(', ')}</span>}
+                          <button type="button" onClick={() => setTurnoSelecionado(item.id)} className="font-semibold text-brand-700 underline-offset-2 hover:underline">
+                            inspecionar
+                          </button>
                         </div>
                       )}
                     </div>
@@ -273,31 +290,42 @@ export function Laboratorio() {
           {detalhe && (
             <>
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
-                <h2 className="text-sm font-semibold text-slate-900">informações extraídas</h2>
-                <pre className="mt-2 max-h-48 overflow-auto rounded-xl bg-slate-50 p-2 text-[11px] whitespace-pre-wrap">{JSON.stringify(detalhe.sessao.memoria, null, 2)}</pre>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">perfil</span><p className="font-semibold">{detalhe.avaliacao.classificacao.perfil}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">status</span><p className="font-semibold">{detalhe.avaliacao.classificacao.status}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">território</span><p className="font-semibold">{detalhe.avaliacao.territorio?.resultado ?? 'desconhecido'}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">intenção</span><p className="font-semibold">{detalhe.avaliacao.intencao.intencao}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">funil</span><p className="font-semibold">{detalhe.avaliacao.funil ?? '—'}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">oferta</span><p className="font-semibold">{detalhe.avaliacao.podeApresentarOferta ? 'liberada' : 'bloqueada'}</p></div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-slate-900">diagnóstico do turno</h2>
+                    <p className="mt-1 text-[11px] text-slate-500">{turnoAtual ? `turno ${turnoAtual.ordem}` : 'nenhum turno'}{diagnostico?.prompt?.principal ? ` · prompt ${diagnostico.prompt.principal}` : ''}</p>
+                  </div>
+                  <BadgeEstado estado={diagnostico?.avaliacao?.podeApresentarOferta ? 'ativo' : 'inativo'} />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">motivo: {detalhe.avaliacao.classificacao.motivo}</p>
+                <pre className="mt-2 max-h-36 overflow-auto rounded-xl bg-slate-50 p-2 text-[11px] whitespace-pre-wrap">{JSON.stringify(diagnostico?.fatos ?? detalhe.sessao.memoria, null, 2)}</pre>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">perfil</span><p className="font-semibold">{diagnostico?.avaliacao?.classificacao?.perfil ?? detalhe.avaliacao.classificacao.perfil}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">status</span><p className="font-semibold">{diagnostico?.avaliacao?.classificacao?.status ?? detalhe.avaliacao.classificacao.status}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">território</span><p className="font-semibold">{diagnostico?.avaliacao?.territorio?.resultado ?? detalhe.avaliacao.territorio?.resultado ?? 'desconhecido'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">intenção</span><p className="font-semibold">{diagnostico?.avaliacao?.intencao?.intencao ?? detalhe.avaliacao.intencao.intencao}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">funil</span><p className="font-semibold">{diagnostico?.avaliacao?.funil ?? detalhe.avaliacao.funil ?? '—'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">próxima ação</span><p className="font-semibold">{diagnostico?.avaliacao?.proximaAcao ?? detalhe.avaliacao.proximaAcao ?? '—'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">oferta</span><p className="font-semibold">{diagnostico?.permissoes?.podeApresentarOferta ?? detalhe.avaliacao.podeApresentarOferta ? 'liberada' : 'bloqueada'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">link</span><p className="font-semibold">{diagnostico?.permissoes?.podeEnviarLink ? 'liberado' : 'bloqueado'}</p></div>
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500">motivo: {diagnostico?.avaliacao?.classificacao?.motivo ?? detalhe.avaliacao.classificacao.motivo}</p>
+                <p className="mt-1 text-[11px] text-slate-500">blocos: {diagnostico?.prompt?.blocos?.join(', ') || '—'}</p>
+                <p className="mt-1 text-[11px] text-slate-500">pendências: {diagnostico?.avaliacao?.camposFaltantes?.join(', ') || '—'}</p>
+                {diagnostico?.uso && <p className="mt-1 text-[11px] text-slate-500">tokens: {diagnostico.uso.tokensEntrada ?? 0} entrada ({diagnostico.uso.tokensEntradaCache ?? 0} cache) + {diagnostico.uso.tokensSaida ?? 0} saída · r$ {Number(diagnostico.uso.custoEstimado ?? 0).toFixed(5)}</p>}
               </section>
 
               <section className="rounded-2xl border border-slate-200 bg-white p-4">
                 <h2 className="text-sm font-semibold text-slate-900">ferramentas e bloqueios</h2>
                 <div className="mt-2 space-y-2">
-                  {(ultimoTurno?.ferramentas ?? ultimaMensagem?.ferramentas ?? []).map((ferramenta, indice) => (
+                  {ferramentasTurno.map((ferramenta, indice) => (
                     <details key={`${ferramenta.nome}-${indice}`} className="rounded-xl bg-slate-50 p-2 text-xs">
                       <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium"><span>{ferramenta.nome}</span>{ferramenta.erro ? <span className="text-red-600">erro</span> : <CheckCircle2 size={13} className="text-brand-600" />}</summary>
                       <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap text-[10px]">{JSON.stringify(ferramenta.resultado ?? ferramenta.argumentos, null, 2)}</pre>
                     </details>
                   ))}
-                  {(!ultimoTurno?.ferramentas.length && !ultimaMensagem?.ferramentas.length) && <p className="text-xs text-slate-500">nenhuma ferramenta registrada.</p>}
-                  {(ultimoTurno?.bloqueios ?? ultimaMensagem?.bloqueios ?? []).map((bloqueio) => <p key={bloqueio} className="rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700">{bloqueio}</p>)}
-                  {ultimoTurno && <p className="text-[11px] text-slate-500">custo do turno: r$ {ultimoTurno.custo.toFixed(5)}</p>}
+                  {ferramentasTurno.length === 0 && <p className="text-xs text-slate-500">nenhuma ferramenta registrada.</p>}
+                  {bloqueiosTurno.map((bloqueio) => <p key={bloqueio} className="rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700">{bloqueio}</p>)}
+                  {turnoAtual && <p className="text-[11px] text-slate-500">custo do turno: r$ {Number(turnoAtual.custo_estimado).toFixed(5)}</p>}
                 </div>
               </section>
 

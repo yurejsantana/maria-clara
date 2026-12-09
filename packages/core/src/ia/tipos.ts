@@ -21,6 +21,7 @@ export interface DadosClientePrompt {
   memoria?: MemoriaComercial | null;
   resumo?: string | null;
   ferramentas?: unknown;
+  objecao?: boolean;
 }
 
 export interface MemoriaComercial extends FatosExtraidosIA {
@@ -93,6 +94,7 @@ export interface ChamadaExtracao {
 export interface ResultadoExtracao {
   fatos: Record<string, unknown>;
   tokensEntrada: number;
+  tokensEntradaCache?: number;
   tokensSaida: number;
   modelo: string;
   simulado: boolean;
@@ -103,6 +105,7 @@ export interface RespostaProvedor {
   texto: string;
   ferramentas: FerramentaChamada[];
   tokensEntrada: number;
+  tokensEntradaCache?: number;
   tokensSaida: number;
   modelo: string;
   simulado: boolean;
@@ -136,12 +139,14 @@ export interface OpcoesValidacao {
   podeEnviarLinkContratacao?: boolean;
   marcaAtendimento?: 'ton' | 'stone' | null;
   podeApresentarOferta?: boolean;
+  produtosPermitidos?: Array<{ nome: string; marca?: 'ton' | 'stone' | null }>;
   perguntaIdentidade?: boolean;
 }
 
 export interface UsoIA {
   modelo: string;
   tokensEntrada: number;
+  tokensEntradaCache?: number;
   tokensSaida: number;
   custoEstimado: number;
   chamadasFerramenta: number;

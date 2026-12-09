@@ -2,19 +2,21 @@ import {
   calcularCustoEstimado,
   calcularTaxa,
   comporPrompt,
+  detectarObjecao,
   dentroDoOrcamento,
   estimarCustoMaximoTurno,
   estimarTokens,
   fatosDaMemoria,
+  inferirComercialDaMensagem,
   mascararDadosSensiveis,
   mesclarMemoria,
   perguntaSobreIdentidade,
   respostaSegura,
   resumirConversa,
+  selecionarFerramentas,
   somarUso,
   validarSaidaIA,
   ErroProvedorIA,
-  FERRAMENTAS_IA,
   type AutorizacaoComercial,
   type BlocoPrompt,
   type ContatoAutorizado,
@@ -63,7 +65,8 @@ const provedorOpenAI = new ProvedorOpenAI(
 export interface ParametrosIA {
   modelo: string; temperatura: number; maxTokens: number; maxTentativas: number;
   maxChamadas: number; maxMensagens: number; maxCaracteres: number;
-  limiteMensal: number; limiteMensalSimulado: number; precoEntrada: number; precoSaida: number;
+  limiteMensal: number; limiteMensalSimulado: number; precoEntrada: number;
+  precoEntradaCache: number; precoSaida: number;
 }
 
 function numeroConfig(valor: unknown, padrao: number): number {
@@ -74,6 +77,7 @@ function numeroConfig(valor: unknown, padrao: number): number {
 export async function parametrosIA(): Promise<ParametrosIA> {
   const itens = await configuracoesRepo.listar('ia');
   const mapa = new Map(itens.map((item) => [item.chave, item.valor]));
+  const precoEntrada = numeroConfig(mapa.get('ia.preco_entrada_por_milhao'), 0.4);
   return {
     modelo: typeof mapa.get('ia.modelo') === 'string' ? String(mapa.get('ia.modelo')) : 'gpt-4.1-mini',
     temperatura: numeroConfig(mapa.get('ia.temperatura'), 0.4),
@@ -84,7 +88,8 @@ export async function parametrosIA(): Promise<ParametrosIA> {
     maxCaracteres: numeroConfig(mapa.get('ia.max_caracteres_resposta'), 900),
     limiteMensal: numeroConfig(mapa.get('ia.limite_mensal_estimado'), 50),
     limiteMensalSimulado: numeroConfig(mapa.get('ia.limite_mensal_simulado'), 50),
-    precoEntrada: numeroConfig(mapa.get('ia.preco_entrada_por_milhao'), 0.4),
+    precoEntrada,
+    precoEntradaCache: numeroConfig(mapa.get('ia.preco_entrada_cache_por_milhao'), precoEntrada),
     precoSaida: numeroConfig(mapa.get('ia.preco_saida_por_milhao'), 1.6),
   };
 }
@@ -142,6 +147,9 @@ function resumoAvaliacao(avaliacao: AvaliacaoComercial): Record<string, unknown>
     funil: avaliacao.funil,
     estagioInicial: avaliacao.estagioInicial,
     proximaAcao: avaliacao.proximaAcao,
+    motivo: avaliacao.classificacao.motivo,
+    camposFaltantes: avaliacao.contextoIA.camposFaltantes,
+    restricoes: avaliacao.contextoIA.restricoes,
     podeApresentarOferta: avaliacao.podeApresentarOferta,
     podeCriarOportunidadeStone: avaliacao.podeCriarOportunidadeStone,
     canalEncaminhamento: avaliacao.canalEncaminhamento,
@@ -158,6 +166,7 @@ interface EstadoTurno {
   linksContratacao: LinkAutorizado[];
   linksCanais: LinkAutorizado[];
   contatos: ContatoAutorizado[];
+  produtosPermitidos: Array<{ nome: string; marca: 'ton' | 'stone' | null }>;
   hoje: string;
 }
 
@@ -184,17 +193,27 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   const linksContratacao: LinkAutorizado[] = [];
   const linksCanais: LinkAutorizado[] = [];
   const contatos: ContatoAutorizado[] = [];
+  const produtosPermitidos: Array<{ nome: string; marca: 'ton' | 'stone' | null }> = [];
   const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
   const mapaFaixas = new Map(faixas.map((faixa) => [faixa.id, faixa]));
   const linkLiberado = podeEnviarLink(estado);
+  const podeOfertar = estado.avaliacao.podeApresentarOferta === true;
 
   for (const oferta of ofertas) {
+    if (!podeOfertar) continue;
     if (!ofertaVigente(oferta, estado.hoje)) continue;
     const produto = mapaProdutos.get(oferta.produto_id);
     const contexto = {
       marca: marcaDoProduto(produto?.marca),
       produto: produto ? `${produto.nome} ${produto.codigo}` : null,
     };
+    if (marcaAtendimento && contexto.marca !== marcaAtendimento) continue;
+    if (contexto.produto && contexto.marca) {
+      const chave = `${contexto.marca}:${contexto.produto}`;
+      if (!produtosPermitidos.some((item) => `${item.marca}:${item.nome}` === chave)) {
+        produtosPermitidos.push({ nome: contexto.produto, marca: contexto.marca });
+      }
+    }
     autorizacoes.push(
       { id: `oferta:${oferta.id}:final`, tipo: 'oferta', token: String(Number(oferta.valor_final)), contexto },
       { id: `oferta:${oferta.id}:tabela`, tipo: 'oferta', token: String(Number(oferta.valor_tabela)), contexto },
@@ -207,6 +226,7 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   }
 
   for (const taxa of taxas) {
+    if (!podeOfertar) continue;
     if (!taxaVigente(taxa, estado.hoje)) continue;
     const marca = marcaDoPlano(taxa.plano);
     if (marcaAtendimento && marca && marca !== marcaAtendimento) continue;
@@ -226,6 +246,7 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   }
 
   for (const cupom of cupons) {
+    if (!podeOfertar) continue;
     if (cupom.estado !== 'publicado' || !dataValida(cupom.vigencia_inicio, cupom.vigencia_fim, estado.hoje)) continue;
     const oferta = ofertas.find((item) => item.id === cupom.oferta_id);
     const produto = oferta ? mapaProdutos.get(oferta.produto_id) : null;
@@ -233,6 +254,7 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
       marca: marcaDoProduto(produto?.marca),
       produto: produto ? `${produto.nome} ${produto.codigo}` : null,
     };
+    if (marcaAtendimento && contexto.marca !== marcaAtendimento) continue;
     autorizacoes.push(
       { id: `cupom:${cupom.id}:codigo`, tipo: 'cupom', token: cupom.codigo, contexto },
       { id: `cupom:${cupom.id}:valor`, tipo: 'cupom', token: String(Number(cupom.valor)), contexto },
@@ -250,6 +272,67 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   estado.linksContratacao = linksContratacao;
   estado.linksCanais = linksCanais;
   estado.contatos = contatos;
+  estado.produtosPermitidos = produtosPermitidos;
+}
+
+function restricoesDoTurno(estado: EstadoTurno): string[] {
+  const perfil = estado.avaliacao.classificacao.perfil;
+  const territorio = estado.avaliacao.territorio?.resultado ?? 'desconhecido';
+  const restricoes: string[] = [];
+  if (!estado.avaliacao.podeApresentarOferta) {
+    restricoes.push('não apresente oferta, preço, produto específico ou recomendação comercial; execute primeiro a próxima ação pendente');
+  }
+  if (perfil === 'indefinido') {
+    restricoes.push('perfil comercial indefinido: qualifique faturamento e necessidade antes de recomendar ton ou stone');
+  }
+  if (perfil === 'stone' && territorio === 'desconhecido') {
+    restricoes.push('perfil stone sem território validado: priorize perguntar a cidade e não apresente oferta');
+  }
+  if (perfil === 'stone' && territorio === 'fora') {
+    restricoes.push('perfil stone fora do território: não ofereça produto; use somente o canal oficial validado ou intervenção humana');
+  }
+  if (perfil === 'ton') {
+    restricoes.push('não recomende produtos ou condições stone enquanto o perfil for ton');
+  }
+  if (perfil === 'stone') {
+    restricoes.push('não recomende produtos ou condições ton enquanto o perfil for stone');
+  }
+  return restricoes;
+}
+
+function historicoParaPrompt(historico: MensagemTesteRow[]): MensagemIA[] {
+  return historico
+    .filter((item) => item.papel !== 'sistema')
+    .slice(-8)
+    .map((item) => ({
+      papel: item.papel as 'cliente' | 'maria_clara',
+      conteudo: item.conteudo.replace(/\s+/g, ' ').trim().slice(0, 700),
+    }));
+}
+
+function ferramentasParaPrompt(ferramentas: FerramentaChamada[]): Array<{ nome: string; erro: string | null; resultado: string }> {
+  return ferramentas.slice(-4).map((ferramenta) => ({
+    nome: ferramenta.nome,
+    erro: ferramenta.erro ?? null,
+    resultado: JSON.stringify(ferramenta.resultado ?? null).slice(0, 1_600),
+  }));
+}
+
+function aplicarInferenciaComercial(
+  extraidos: Record<string, unknown>,
+  inferencia: ReturnType<typeof inferirComercialDaMensagem>,
+): Record<string, unknown> {
+  const fatos = { ...extraidos };
+  if (inferencia.intencao) fatos.intencao = inferencia.intencao;
+  if (inferencia.tipoCliente) fatos.tipoCliente = inferencia.tipoCliente;
+  if (inferencia.marcaInteresse) fatos.marcaInteresse = inferencia.marcaInteresse;
+  if (inferencia.negocioEmOperacao !== undefined) fatos.negocioEmOperacao = inferencia.negocioEmOperacao;
+  if (fatos.intencao === 'nova_contratacao' || fatos.intencao === 'contratacao_adicional') {
+    if (fatos.tipoCliente === null || fatos.tipoCliente === undefined || fatos.tipoCliente === 'indefinido') {
+      fatos.tipoCliente = 'novo';
+    }
+  }
+  return fatos;
 }
 
 function adicionarCalculo(
@@ -292,8 +375,17 @@ async function executarFerramenta(
     if (nome === 'consultar_produtos') {
       const marca = argumentos.marca;
       const termo = typeof argumentos.termo === 'string' ? normalizar(argumentos.termo) : '';
+      const perfil = estado.avaliacao.classificacao.perfil;
+      const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
+      if (!marcaAtendimento) {
+        return {
+          produtos: [], motivo: 'perfil_indefinido', proximaAcao: estado.avaliacao.proximaAcao,
+          aviso: 'não recomende produtos antes da classificação comercial',
+        };
+      }
       resultado = (await produtosRepo.listar(false))
         .filter((produto) => produto.ativo)
+        .filter((produto) => produto.marca === marcaAtendimento)
         .filter((produto) => marca === undefined || produto.marca === marca)
         .filter((produto) => !termo || normalizar(`${produto.nome} ${produto.codigo}`).includes(termo))
         .slice(0, 8)
@@ -304,6 +396,13 @@ async function executarFerramenta(
       return resultado;
     }
     if (nome === 'consultar_ofertas_e_taxas') {
+      if (!estado.avaliacao.podeApresentarOferta) {
+        return {
+          ofertas: [], taxas: [], motivo: 'oferta_bloqueada',
+          proximaAcao: estado.avaliacao.proximaAcao,
+          aviso: 'não apresente oferta, produto ou recomendação comercial enquanto a próxima ação pendente não for concluída',
+        };
+      }
       const [ofertas, taxas, faixas, produtos] = await Promise.all([
         ofertasRepo.listar(), taxasRepo.listar(), faixasRepo.listar(), produtosRepo.listar(false),
       ]);
@@ -323,8 +422,12 @@ async function executarFerramenta(
       resultado = {
         ofertas: ofertas
           .filter((oferta) => ofertaVigente(oferta, estado.hoje))
+          .filter((oferta) => {
+            const produto = mapaProdutos.get(oferta.produto_id);
+            return Boolean(produto?.marca && (!marcaAtendimento || produto.marca === marcaAtendimento));
+          })
           .filter((oferta) => !produtoId || oferta.produto_id === produtoId)
-          .slice(0, 12)
+          .slice(0, 8)
           .map((oferta) => {
             const produto = mapaProdutos.get(oferta.produto_id);
             return {
@@ -350,7 +453,7 @@ async function executarFerramenta(
             return Boolean(faixa && faturamento !== null && faturamento >= Number(faixa.minimo)
               && (faixa.maximo === null || faturamento <= Number(faixa.maximo)));
           })
-          .slice(0, 30)
+          .slice(0, 12)
           .map((taxa) => ({
             id: taxa.id, plano: taxa.plano, marca: marcaDoPlano(taxa.plano), bandeira: taxa.bandeira,
             modalidade: taxa.modalidade, parcelas: taxa.parcelas, percentual: taxa.percentual,
@@ -360,6 +463,9 @@ async function executarFerramenta(
       return resultado;
     }
     if (nome === 'calcular_comercial') {
+      if (!estado.avaliacao.podeApresentarOferta) {
+        throw new Error('oferta bloqueada pelo contexto comercial; não há taxa autorizada para cálculo');
+      }
       const valor = Number(argumentos.valor);
       if (!Number.isFinite(valor) || valor <= 0) throw new Error('valor inválido');
       const taxaId = typeof argumentos.taxaId === 'string' ? argumentos.taxaId : null;
@@ -407,8 +513,11 @@ async function executarFerramenta(
     if (nome === 'consultar_canais_oficiais') {
       const marca = typeof argumentos.marca === 'string' ? argumentos.marca : null;
       const tipo = typeof argumentos.tipo === 'string' ? argumentos.tipo : null;
+      const perfil = estado.avaliacao.classificacao.perfil;
+      const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
       resultado = (await comercialRepo.listarCanaisOficiais())
         .filter((canal) => canal.ativo && canal.validado_em)
+        .filter((canal) => !marcaAtendimento || canal.marca === marcaAtendimento)
         .filter((canal) => !marca || canal.marca === marca)
         .filter((canal) => !tipo || canal.tipo === tipo)
         .map((canal) => ({ marca: canal.marca, tipo: canal.tipo, rotulo: canal.rotulo, telefone: canal.telefone, url: canal.url }));
@@ -481,6 +590,7 @@ export interface TurnoResultado {
   correcoes: number;
   uso: UsoIA;
   respostaSegura: boolean;
+  diagnostico: Record<string, unknown>;
 }
 
 export interface OpcoesTurno {
@@ -508,18 +618,25 @@ export async function processarTurno(
   const memoriaInicial = (sessao.memoria ?? {}) as MemoriaComercial;
   const promptInicial = comporPrompt(blocos, {
     fatos: fatosDaMemoria(memoriaInicial), memoria: memoriaInicial, resumo: sessao.resumo,
+    contexto: {
+      classificacao: { perfil: 'stone' } as never,
+      intencao: { comercial: true } as never,
+      estagioAtual: 'novo',
+    },
   });
-  const mensagensParaOrcamento: MensagemIA[] = historico.slice(-12)
-    .filter((item) => item.papel !== 'sistema')
-    .map((item) => ({ papel: item.papel as 'cliente' | 'maria_clara', conteudo: item.conteudo }));
+  const mensagensParaOrcamento = historicoParaPrompt(historico);
+  const ferramentasOrcamento = selecionarFerramentas({
+    perfil: 'stone', intencaoComercial: true, podeApresentarOferta: true,
+  });
   const custoMaximoTurno = estimarCustoMaximoTurno({
     tokensSistema: estimarTokens(promptInicial.sistema),
     tokensMensagens: mensagensParaOrcamento.reduce((total, item) => total + estimarTokens(item.conteudo), estimarTokens(mensagem)),
-    tokensFerramentas: estimarTokens(JSON.stringify(FERRAMENTAS_IA)),
+    tokensFerramentas: estimarTokens(JSON.stringify(ferramentasOrcamento)),
     maxTentativas: parametros.maxTentativas,
     maxChamadasFerramenta: parametros.maxChamadas,
+    chamadasExtracao: 1,
     maxTokensSaida: parametros.maxTokens,
-    precos: { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida },
+    precos: { entradaPorMilhao: parametros.precoEntrada, entradaCachePorMilhao: parametros.precoEntradaCache, saidaPorMilhao: parametros.precoSaida },
   });
   const usoMes = await inteligenciaRepo.usoMensal(sessao.modo);
   const reservas = [...turnosEmAndamento.values()]
@@ -546,6 +663,7 @@ export async function processarTurno(
       linksContratacao: [],
       linksCanais: [],
       contatos: [],
+      produtosPermitidos: [],
       hoje,
     };
     await recalcularAutorizacoes(estado);
@@ -559,6 +677,7 @@ export async function processarTurno(
     let ultimaResposta: RespostaProvedor | null = null;
     let validacao = { valido: false, partes: [] as string[], problemas: ['nao_executado'], texto: '' };
     let correcoes = 0;
+    let promptBlocos: string[] = [];
     let continuacao: { saidaAnterior: unknown; resultados: Array<{ chamadaId: string; nome: string; resultado: unknown }> } | null = null;
 
     try {
@@ -574,17 +693,30 @@ export async function processarTurno(
       });
       extracaoSimulada = extracao.simulado;
       usos.push({
-        modelo: extracao.modelo, tokensEntrada: extracao.tokensEntrada, tokensSaida: extracao.tokensSaida,
+        modelo: extracao.modelo, tokensEntrada: extracao.tokensEntrada,
+        tokensEntradaCache: extracao.tokensEntradaCache ?? 0, tokensSaida: extracao.tokensSaida,
         custoEstimado: calcularCustoEstimado(extracao.tokensEntrada, extracao.tokensSaida,
-          { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida }),
+          { entradaPorMilhao: parametros.precoEntrada, entradaCachePorMilhao: parametros.precoEntradaCache, saidaPorMilhao: parametros.precoSaida },
+          extracao.tokensEntradaCache ?? 0),
         chamadasFerramenta: 0, simulado: extracao.simulado,
       });
-      const mescla = mesclarMemoria(estado.memoria, extracao.fatos);
+      const inferencia = inferirComercialDaMensagem(
+        mensagemSegura,
+        historico.filter((item) => item.papel === 'cliente').map((item) => item.conteudo),
+        {
+          intencao: estado.memoria.intencao ?? undefined,
+          tipoCliente: estado.memoria.tipoCliente ?? undefined,
+          marcaInteresse: estado.memoria.marcaInteresse ?? undefined,
+          negocioEmOperacao: estado.memoria.negocioEmOperacao ?? undefined,
+        },
+      );
+      const fatosExtraidos = aplicarInferenciaComercial(extracao.fatos, inferencia);
+      const mescla = mesclarMemoria(estado.memoria, fatosExtraidos);
       estado.memoria = mescla.memoria;
       estado.fatos = fatosDaMemoria(estado.memoria) as Record<string, unknown>;
       await reavaliar(estado);
       estado.ferramentas.push({
-        nome: 'extrair_informacoes', argumentos: { fatos: extracao.fatos },
+        nome: 'extrair_informacoes', argumentos: { fatos: fatosExtraidos },
         resultado: { aceitos: true, fatos: estado.fatos, alteracoes: mescla.alteracoes, avaliacao: resumoAvaliacao(estado.avaliacao) },
         erro: null, duracaoMs: 0,
       });
@@ -595,7 +727,7 @@ export async function processarTurno(
           modelo: erro.modelo ?? sessao.modelo ?? parametros.modelo,
           tokensEntrada: erro.tokensEntrada, tokensSaida: erro.tokensSaida,
           custoEstimado: calcularCustoEstimado(erro.tokensEntrada, erro.tokensSaida,
-            { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida }),
+            { entradaPorMilhao: parametros.precoEntrada, entradaCachePorMilhao: parametros.precoEntradaCache, saidaPorMilhao: parametros.precoSaida }),
           chamadasFerramenta: 0, simulado: false,
         });
         extracaoSimulada = false;
@@ -603,6 +735,11 @@ export async function processarTurno(
     }
 
     if (!falha) {
+      const permitidasNoTurno = new Set<string>(selecionarFerramentas({
+        perfil: estado.avaliacao.classificacao.perfil,
+        intencaoComercial: estado.avaliacao.intencao.comercial,
+        podeApresentarOferta: estado.avaliacao.podeApresentarOferta,
+      }).map((ferramenta) => ferramenta.name));
       if (sessao.modo === 'simulado') {
         const planejadas: Array<{ nome: string; argumentos: Record<string, unknown> }> = [
           { nome: 'consultar_regras_comerciais', argumentos: {} },
@@ -611,7 +748,7 @@ export async function processarTurno(
         ];
         if (estado.fatos.cidade) planejadas.push({ nome: 'consultar_canais_oficiais', argumentos: { marca: estado.fatos.marcaInteresse ?? 'stone' } });
         const restantes = Math.max(0, parametros.maxChamadas - estado.ferramentas.length);
-        for (const planejada of planejadas.slice(0, restantes)) {
+        for (const planejada of planejadas.filter((item) => permitidasNoTurno.has(item.nome)).slice(0, restantes)) {
           await executarFerramenta(planejada.nome, planejada.argumentos, estado);
         }
       }
@@ -623,16 +760,21 @@ export async function processarTurno(
           contexto: resumoAvaliacao(estado.avaliacao) as never,
           memoria: estado.memoria,
           resumo: sessao.resumo,
-          ferramentas: estado.ferramentas.slice(-12).map((ferramenta) => ({
-            nome: ferramenta.nome, resultado: ferramenta.resultado, erro: ferramenta.erro,
-          })),
+          ferramentas: ferramentasParaPrompt(estado.ferramentas),
+          objecao: detectarObjecao(mensagemSegura),
+        }, restricoesDoTurno(estado));
+        promptBlocos = prompt.blocos;
+        const ferramentasDoTurno = selecionarFerramentas({
+          perfil: estado.avaliacao.classificacao.perfil,
+          intencaoComercial: estado.avaliacao.intencao.comercial,
+          podeApresentarOferta: estado.avaliacao.podeApresentarOferta,
         });
         let resposta: RespostaProvedor;
         try {
           resposta = await provedor.responder({
             sistema: prompt.sistema,
             mensagens: [...mensagensParaOrcamento, { papel: 'cliente', conteudo: mensagemSegura }],
-            ferramentas: [...FERRAMENTAS_IA],
+            ferramentas: ferramentasDoTurno,
             modelo: sessao.modelo ?? parametros.modelo,
             temperatura: parametros.temperatura,
             maxTokens: parametros.maxTokens,
@@ -646,7 +788,7 @@ export async function processarTurno(
               modelo: erro.modelo ?? sessao.modelo ?? parametros.modelo,
               tokensEntrada: erro.tokensEntrada, tokensSaida: erro.tokensSaida,
               custoEstimado: calcularCustoEstimado(erro.tokensEntrada, erro.tokensSaida,
-                { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida }),
+                { entradaPorMilhao: parametros.precoEntrada, entradaCachePorMilhao: parametros.precoEntradaCache, saidaPorMilhao: parametros.precoSaida }),
               chamadasFerramenta: 0, simulado: false,
             });
             extracaoSimulada = false;
@@ -657,9 +799,11 @@ export async function processarTurno(
         ultimaResposta = resposta;
         extracaoSimulada = extracaoSimulada && resposta.simulado;
         usos.push({
-          modelo: resposta.modelo, tokensEntrada: resposta.tokensEntrada, tokensSaida: resposta.tokensSaida,
+          modelo: resposta.modelo, tokensEntrada: resposta.tokensEntrada,
+          tokensEntradaCache: resposta.tokensEntradaCache ?? 0, tokensSaida: resposta.tokensSaida,
           custoEstimado: calcularCustoEstimado(resposta.tokensEntrada, resposta.tokensSaida,
-            { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida }),
+            { entradaPorMilhao: parametros.precoEntrada, entradaCachePorMilhao: parametros.precoEntradaCache, saidaPorMilhao: parametros.precoSaida },
+            resposta.tokensEntradaCache ?? 0),
           chamadasFerramenta: 0, simulado: resposta.simulado,
         });
 
@@ -694,6 +838,7 @@ export async function processarTurno(
           marcaAtendimento: estado.avaliacao.classificacao.perfil === 'ton' || estado.avaliacao.classificacao.perfil === 'stone'
             ? estado.avaliacao.classificacao.perfil : null,
           podeApresentarOferta: estado.avaliacao.podeApresentarOferta,
+          produtosPermitidos: estado.produtosPermitidos,
           perguntaIdentidade: perguntaSobreIdentidade(mensagemSegura),
         });
         if (validacao.valido) break;
@@ -708,6 +853,25 @@ export async function processarTurno(
     const textoFinal = !falha && validacao.valido ? validacao.texto : respostaSegura();
     const partes = !falha && validacao.valido ? validacao.partes : [respostaSegura()];
     const bloqueios = falha ? [falha] : (validacao.valido ? [] : validacao.problemas);
+    const diagnostico = {
+      fatos: estado.fatos,
+      avaliacao: resumoAvaliacao(estado.avaliacao),
+      contexto: estado.avaliacao.contextoIA,
+      prompt: {
+        blocos: promptBlocos,
+        principal: principal ? `${principal.nome} v${principal.versao}` : 'ativo',
+      },
+      permissoes: {
+        podeApresentarOferta: estado.avaliacao.podeApresentarOferta,
+        podeEnviarLink: podeEnviarLink(estado),
+        produtosPermitidos: estado.produtosPermitidos,
+      },
+      ferramentas: estado.ferramentas,
+      bloqueios,
+      correcoes,
+      uso: { ...uso },
+      respostaSegura: Boolean(falha) || !validacao.valido,
+    };
 
     const ordemResposta = await inteligenciaRepo.proximaOrdem(sessaoId);
     await inteligenciaRepo.inserirMensagem({
@@ -715,6 +879,7 @@ export async function processarTurno(
       ferramentas: estado.ferramentas, bloqueios, correcoes, tokensEntrada: uso.tokensEntrada,
       tokensSaida: uso.tokensSaida, custoEstimado: uso.custoEstimado,
       modelo: ultimaResposta?.modelo ?? (usos[0]?.modelo ?? null), simulado: uso.simulado,
+      diagnostico,
     });
 
     const resumo = resumirConversa([
@@ -739,7 +904,7 @@ export async function processarTurno(
     const mensagens = await inteligenciaRepo.listarMensagens(sessaoId);
     return {
       sessao: atualizada!, mensagens, avaliacao: estado.avaliacao, ferramentas: estado.ferramentas,
-      bloqueios, correcoes, uso, respostaSegura: Boolean(falha) || !validacao.valido,
+      bloqueios, correcoes, uso, respostaSegura: Boolean(falha) || !validacao.valido, diagnostico,
     };
   } finally {
     turnosEmAndamento.delete(sessaoId);

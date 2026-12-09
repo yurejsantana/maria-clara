@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import type { FastifyInstance } from 'fastify';
 import {
   calcularCustoEstimado, calcularTaxa, comporPrompt, dividirResposta, estimarCustoMaximoTurno,
-  mesclarMemoria, sanitizarFatosIA, validarSaidaIA, type ProvedorIA,
+  inferirComercialDaMensagem, mesclarMemoria, sanitizarFatosIA, selecionarBlocosPrompt,
+  selecionarFerramentas, validarSaidaIA, type ProvedorIA,
 } from '@maria-clara/core';
 import { ADMIN_EMAIL, ADMIN_SENHA, prepararBanco } from './helpers';
 import { processarTurno } from '../apps/api/src/ia/servico';
@@ -279,7 +280,7 @@ test('extração OpenAI atualiza memória e reclassifica antes da resposta comer
       tokensEntrada: 80, tokensSaida: 20, modelo: 'gpt-4.1-mini', simulado: false,
     }),
   });
-  const resultado = await processarTurno(sessao.id, 'vou abrir meu negócio em crato, projetei 20 mil', null, { provedor });
+  const resultado = await processarTurno(sessao.id, 'quero uma maquininha; vou abrir meu negócio em crato e projetei 20 mil', null, { provedor });
   assert.equal(resultado.avaliacao.classificacao.perfil, 'stone');
   assert.equal(Number(resultado.sessao.memoria.faturamentoProjetado), 20_000);
   assert.equal(resultado.ferramentas[0]?.nome, 'extrair_informacoes');
@@ -517,4 +518,194 @@ test('fatos extraídos são higienizados por tipo antes de entrar na memória', 
   assert.equal(fatos.tipoCliente, undefined);
   assert.equal(fatos.negocioEmOperacao, undefined);
   assert.deepEqual(camposIgnorados.sort(), ['campoDesconhecido', 'negocioEmOperacao', 'tipoCliente']);
+});
+
+test('intenção comercial inicial é reconhecida sem exigir a palavra contratar', () => {
+  const primeiro = inferirComercialDaMensagem('oi, quero a maquininha');
+  assert.equal(primeiro.intencao, 'nova_contratacao');
+  assert.equal(primeiro.tipoCliente, 'novo');
+  const continuacao = inferirComercialDaMensagem('a primeira', ['oi, quero a maquininha']);
+  assert.equal(continuacao.intencao, 'nova_contratacao');
+  const suporte = inferirComercialDaMensagem('minha maquininha não funciona');
+  assert.equal(suporte.intencao, 'suporte');
+  const cliente = inferirComercialDaMensagem('já sou cliente stone e quero outra maquininha');
+  assert.equal(cliente.tipoCliente, 'cliente_stone');
+  assert.equal(cliente.intencao, 'contratacao_adicional');
+});
+
+test('prompt contextual omite bloco de marca incompatível e objeção sem objeção', () => {
+  const blocos = [
+    { nome: 'base', escopo: 'base', conteudo: 'base' },
+    { nome: 'identidade', escopo: 'base', conteudo: 'identidade' },
+    { nome: 'comunicacao', escopo: 'base', conteudo: 'comunicação' },
+    { nome: 'ton', escopo: 'ton', conteudo: 'bloco ton' },
+    { nome: 'stone', escopo: 'stone', conteudo: 'bloco stone' },
+    { nome: 'tecnicas', escopo: 'base', conteudo: 'técnicas' },
+    { nome: 'objecoes', escopo: 'base', conteudo: 'objeções' },
+  ];
+  const contextoStone = {
+    classificacao: { perfil: 'stone' }, intencao: { comercial: true }, estagioAtual: 'novo',
+  } as never;
+  const stone = comporPrompt(blocos, { fatos: {}, contexto: contextoStone, objecao: false });
+  assert.ok(stone.blocos.includes('stone'));
+  assert.ok(!stone.blocos.includes('ton'));
+  assert.ok(!stone.blocos.includes('objecoes'));
+  assert.ok(stone.sistema.includes('identidade'));
+  assert.ok(!stone.sistema.includes('bloco ton'));
+
+  const contextoIndefinido = { classificacao: { perfil: 'indefinido' }, intencao: { comercial: true } } as never;
+  const indefinido = comporPrompt(blocos, { fatos: {}, contexto: contextoIndefinido });
+  assert.ok(!indefinido.blocos.includes('ton'));
+  assert.ok(!indefinido.blocos.includes('stone'));
+
+  const comObjecao = comporPrompt(blocos, { fatos: {}, contexto: contextoStone, objecao: true });
+  assert.ok(comObjecao.blocos.includes('objecoes'));
+});
+
+test('validador bloqueia recomendação de produto Ton para perfil Stone sem preço', () => {
+  const resposta = validarSaidaIA('a t3 smart da ton é a melhor opção para você.', {
+    marcaAtendimento: 'stone', podeApresentarOferta: false,
+  });
+  assert.equal(resposta.valido, false);
+  assert.ok(resposta.problemas.includes('produto_nao_autorizado'));
+  assert.ok(resposta.problemas.includes('recomendacao_marca_incompativel'));
+
+  const ofertaBloqueada = validarSaidaIA('a t3 smart é uma boa escolha.', {
+    marcaAtendimento: null, podeApresentarOferta: false,
+  });
+  assert.equal(ofertaBloqueada.valido, false);
+  assert.ok(ofertaBloqueada.problemas.includes('produto_nao_autorizado'));
+
+  const neutra = validarSaidaIA('a ton é uma adquirente; não trabalhamos com essa marca no seu atendimento stone.', {
+    marcaAtendimento: 'stone', podeApresentarOferta: true,
+  });
+  assert.equal(neutra.valido, true, JSON.stringify(neutra.problemas));
+});
+
+test('ferramentas não expõem oferta nem produto antes da elegibilidade', () => {
+  const semPerfil = selecionarFerramentas({ perfil: 'indefinido', intencaoComercial: true, podeApresentarOferta: false });
+  const nomesSemPerfil = semPerfil.map((ferramenta) => ferramenta.name);
+  assert.ok(!nomesSemPerfil.includes('consultar_produtos'));
+  assert.ok(!nomesSemPerfil.includes('consultar_ofertas_e_taxas'));
+  assert.ok(!nomesSemPerfil.includes('calcular_comercial'));
+  assert.ok(!nomesSemPerfil.includes('extrair_informacoes'));
+
+  const stoneBloqueado = selecionarFerramentas({ perfil: 'stone', intencaoComercial: true, podeApresentarOferta: false });
+  assert.ok(!stoneBloqueado.some((ferramenta) => ferramenta.name === 'consultar_ofertas_e_taxas'));
+  const stoneElegivel = selecionarFerramentas({ perfil: 'stone', intencaoComercial: true, podeApresentarOferta: true });
+  assert.ok(stoneElegivel.some((ferramenta) => ferramenta.name === 'consultar_ofertas_e_taxas'));
+});
+
+test('cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton é bloqueado', async () => {
+  const sessao = await db.inteligenciaRepo.criarSessao({
+    nome: 'homologação stone 15 mil', promptVersaoId: null, criadoPor: null, modo: 'openai',
+    modelo: 'gpt-4.1-mini', promptRascunho: null,
+  });
+  let promptFinal = '';
+  let ferramentasFinal: string[] = [];
+  const provedor = provedorFake({
+    extrairFatos: async (chamada) => {
+      const texto = chamada.mensagem.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const fatos: Record<string, unknown> = {};
+      if (texto.includes('oficina')) fatos.estabelecimento = 'oficina';
+      if (texto.includes('ja funciona')) fatos.negocioEmOperacao = true;
+      if (texto.includes('15 mil')) fatos.faturamentoInformado = 15_000;
+      return { fatos, tokensEntrada: 40, tokensSaida: 10, modelo: chamada.modelo, simulado: false };
+    },
+    responder: async (chamada) => {
+      promptFinal = chamada.sistema;
+      ferramentasFinal = chamada.ferramentas.map((ferramenta) => String((ferramenta as { name?: string }).name ?? ''));
+      return {
+        texto: chamada.sistema.includes('a t3 smart') ? 'não deveria acontecer' : 'a t3 smart da ton é a melhor opção para você.',
+        ferramentas: [], tokensEntrada: 100, tokensSaida: 20, modelo: chamada.modelo, simulado: false,
+      };
+    },
+  });
+
+  const mensagens = [
+    'Oi, quero a maquininha.',
+    'a primeira.',
+    'já funciona, mas eu ainda não aceito cartão.',
+    'tenho uma oficina.',
+    '15 mil por mês.',
+    'eu quero que você me explique melhor e o preço.',
+  ];
+  let ultimo: Awaited<ReturnType<typeof processarTurno>> | null = null;
+  for (const mensagem of mensagens) {
+    ultimo = await processarTurno(sessao.id, mensagem, null, { provedor });
+  }
+
+  assert.ok(ultimo);
+  assert.equal(ultimo!.avaliacao.classificacao.perfil, 'stone');
+  assert.equal(ultimo!.avaliacao.territorio?.resultado, 'desconhecido');
+  assert.equal(ultimo!.avaliacao.proximaAcao, 'esclarecer_cidade');
+  assert.equal(ultimo!.avaliacao.podeApresentarOferta, false);
+  assert.equal(ultimo!.respostaSegura, true);
+  assert.ok(ultimo!.bloqueios.some((motivo) => /produto_nao_autorizado|recomendacao_marca_incompativel|oferta_incompativel/.test(motivo)));
+  const diagnostico = ultimo!.diagnostico as { prompt?: { blocos?: string[] }; permissoes?: { produtosPermitidos?: unknown[] } };
+  assert.ok(diagnostico.prompt?.blocos?.includes('stone'));
+  assert.ok(!diagnostico.prompt?.blocos?.includes('ton'));
+  assert.equal(diagnostico.permissoes?.produtosPermitidos?.length, 0);
+  assert.ok(!ferramentasFinal.includes('consultar_ofertas_e_taxas'));
+  assert.match(promptFinal, /perfil stone sem território validado/i);
+});
+
+test('faixas de faturamento seguem a classificação Ton, qualificação e Stone', async () => {
+  const { classificarFaturamento } = await import('@maria-clara/core');
+
+  const ton = classificarFaturamento({ negocioEmOperacao: true, faturamentoInformado: 5_000 });
+  assert.equal(ton.perfil, 'ton');
+  assert.equal(ton.status, 'definido');
+  assert.equal(ton.podeApresentarOferta, true);
+
+  const semFaturamento = classificarFaturamento({ negocioEmOperacao: true });
+  assert.equal(semFaturamento.perfil, 'indefinido');
+  assert.equal(semFaturamento.status, 'em_qualificacao');
+  assert.equal(semFaturamento.motivo, 'faturamento_ausente');
+  assert.equal(semFaturamento.podeApresentarOferta, false);
+
+  const limite = classificarFaturamento({ negocioEmOperacao: true, faturamentoInformado: 10_000 });
+  assert.equal(limite.perfil, 'stone');
+  assert.equal(limite.status, 'definido');
+  assert.equal(limite.podeApresentarOferta, true);
+});
+
+test('prompts cadastrados e dados comerciais permanecem intactos durante a atualização', async () => {
+  const promptsAntes = (await app.inject({ method: 'GET', url: '/api/v1/ia/prompts', headers: auth() })).json().prompts as Array<{
+    id: string; nome: string; conteudo: string; versao: number;
+  }>;
+  const produtosAntes = await db.produtosRepo.listar(true);
+  const ofertasAntes = await db.ofertasRepo.listar();
+
+  const sessao = await criarSessao({ nome: 'preservação' });
+  assert.equal((await conversar(sessao.id, 'oi, quero a maquininha, faturamento 5 mil, sou de crato')).statusCode, 200);
+
+  const promptsDepois = (await app.inject({ method: 'GET', url: '/api/v1/ia/prompts', headers: auth() })).json().prompts;
+  assert.deepEqual(
+    promptsDepois.map((prompt: { id: string; nome: string; conteudo: string; versao: number }) => ({
+      id: prompt.id, nome: prompt.nome, conteudo: prompt.conteudo, versao: prompt.versao,
+    })),
+    promptsAntes.map((prompt) => ({ id: prompt.id, nome: prompt.nome, conteudo: prompt.conteudo, versao: prompt.versao })),
+  );
+  assert.deepEqual(await db.produtosRepo.listar(true), produtosAntes);
+  assert.deepEqual(await db.ofertasRepo.listar(), ofertasAntes);
+
+  const coluna = await db.query(
+    "select data_type, column_default from information_schema.columns where table_name = 'mensagens_teste' and column_name = 'diagnostico'",
+  );
+  assert.equal(coluna.rows[0]?.data_type, 'jsonb');
+  assert.equal(coluna.rows[0]?.column_default, "'{}'::jsonb");
+});
+
+test('modo simulado também respeita as permissões de ferramentas do turno', async () => {
+  const sessao = await criarSessao({ nome: 'permissões simuladas' });
+  const resposta = await conversar(sessao.id, 'oi, quero a maquininha');
+  assert.equal(resposta.statusCode, 200, resposta.body);
+  const corpo = resposta.json();
+  assert.equal(corpo.avaliacao.podeApresentarOferta, false);
+  const nomes = corpo.ferramentas.map((ferramenta: { nome: string }) => ferramenta.nome);
+  assert.ok(!nomes.includes('consultar_produtos'));
+  assert.ok(!nomes.includes('consultar_ofertas_e_taxas'));
+  assert.ok(!nomes.includes('calcular_comercial'));
+  assert.ok(nomes.includes('consultar_regras_comerciais'));
 });

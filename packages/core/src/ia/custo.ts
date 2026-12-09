@@ -4,6 +4,8 @@ import type { UsoIA } from './tipos';
 export interface PrecosIA {
   entradaPorMilhao: number;
   saidaPorMilhao: number;
+  /** Preço do token de entrada cacheado; ausente = mesmo preço da entrada. */
+  entradaCachePorMilhao?: number;
 }
 
 /** Estimativa em reais; não representa faturamento confirmado da OpenAI. */
@@ -11,8 +13,14 @@ export function calcularCustoEstimado(
   tokensEntrada: number,
   tokensSaida: number,
   precos: PrecosIA,
+  tokensEntradaCache = 0,
 ): number {
-  const entrada = new Decimal(Math.max(0, tokensEntrada)).times(precos.entradaPorMilhao).dividedBy(1_000_000);
+  const cache = Math.min(Math.max(0, tokensEntradaCache), Math.max(0, tokensEntrada));
+  const entradaCheia = Math.max(0, tokensEntrada) - cache;
+  const precoCache = precos.entradaCachePorMilhao ?? precos.entradaPorMilhao;
+  const entrada = new Decimal(entradaCheia).times(precos.entradaPorMilhao)
+    .plus(new Decimal(cache).times(precoCache))
+    .dividedBy(1_000_000);
   const saida = new Decimal(Math.max(0, tokensSaida)).times(precos.saidaPorMilhao).dividedBy(1_000_000);
   return Number(entrada.plus(saida).toDecimalPlaces(6, Decimal.ROUND_HALF_UP));
 }
@@ -28,6 +36,7 @@ export interface ParametrosOrcamentoTurno {
   tokensFerramentas: number;
   maxTentativas: number;
   maxChamadasFerramenta: number;
+  chamadasExtracao?: number;
   maxTokensSaida: number;
   precos: PrecosIA;
 }
@@ -41,11 +50,12 @@ export interface ParametrosOrcamentoTurno {
 export function estimarCustoMaximoTurno(parametros: ParametrosOrcamentoTurno): number {
   const tentativas = Math.max(1, parametros.maxTentativas);
   const chamadas = Math.max(0, parametros.maxChamadasFerramenta);
-  const chamadasProvedor = tentativas + chamadas;
+  const extracao = Math.max(0, parametros.chamadasExtracao ?? 0);
+  const chamadasProvedor = tentativas + chamadas + extracao;
   const entradaBase = Math.max(0, parametros.tokensSistema)
     + Math.max(0, parametros.tokensMensagens)
     + Math.max(0, parametros.tokensFerramentas);
-  const entrada = entradaBase * chamadasProvedor + chamadas * 500;
+  const entrada = entradaBase * chamadasProvedor + (chamadas + extracao) * 500;
   const saida = Math.max(1, parametros.maxTokensSaida) * chamadasProvedor;
   return calcularCustoEstimado(entrada, saida, parametros.precos);
 }
@@ -54,12 +64,14 @@ export function somarUso(usos: UsoIA[]): UsoIA {
   return usos.reduce<UsoIA>((total, uso) => ({
     modelo: uso.modelo || total.modelo,
     tokensEntrada: total.tokensEntrada + uso.tokensEntrada,
+    tokensEntradaCache: (total.tokensEntradaCache ?? 0) + (uso.tokensEntradaCache ?? 0),
     tokensSaida: total.tokensSaida + uso.tokensSaida,
     custoEstimado: Number((total.custoEstimado + uso.custoEstimado).toFixed(6)),
     chamadasFerramenta: total.chamadasFerramenta + uso.chamadasFerramenta,
     simulado: total.simulado && uso.simulado,
   }), {
-    modelo: '', tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0, chamadasFerramenta: 0, simulado: true,
+    modelo: '', tokensEntrada: 0, tokensEntradaCache: 0, tokensSaida: 0, custoEstimado: 0,
+    chamadasFerramenta: 0, simulado: true,
   });
 }
 

@@ -1,0 +1,32 @@
+{
+  "metodo": "estimativa local por caracteres/4; não representa cobrança da OpenAI",
+  "antesTokens": 16137,
+  "depoisTokens": 9299,
+  "reducaoPercentual": 42.4,
+  "blocosAntes": [
+    "base",
+    "identidade",
+    "comunicacao",
+    "ton",
+    "stone",
+    "tecnicas",
+    "objecoes"
+  ],
+  "blocosDepois": [
+    "base",
+    "identidade",
+    "comunicacao",
+    "tecnicas",
+    "stone"
+  ],
+  "ferramentasAntes": 9,
+  "ferramentasDepois": [
+    "consultar_regras_comerciais",
+    "consultar_base_conhecimento",
+    "consultar_canais_oficiais",
+    "solicitar_intervencao_humana",
+    "propor_acao"
+  ],
+  "historicoMensagensAntes": 12,
+  "historicoMensagensDepois": 8
+}

@@ -20,7 +20,8 @@ export interface SessaoTesteRow {
 export interface MensagemTesteRow {
   id: string; sessao_id: string; ordem: number; papel: string; conteudo: string; partes: unknown;
   ferramentas: unknown; bloqueios: unknown; correcoes: number; tokens_entrada: number;
-  tokens_saida: number; custo_estimado: string; modelo: string | null; simulado: boolean; criado_em: Date;
+  tokens_saida: number; custo_estimado: string; modelo: string | null; simulado: boolean;
+  diagnostico: Record<string, unknown>; criado_em: Date;
 }
 
 const COLUNAS_PROMPT = `p.id, p.nome, p.escopo, p.descricao, p.ativo,
@@ -165,16 +166,16 @@ export async function inserirMensagem(dados: {
   sessaoId: string; ordem: number; papel: 'cliente' | 'maria_clara' | 'sistema'; conteudo: string;
   partes?: unknown; ferramentas?: unknown; bloqueios?: unknown; correcoes?: number;
   tokensEntrada?: number; tokensSaida?: number; custoEstimado?: number; modelo?: string | null;
-  simulado?: boolean;
+  simulado?: boolean; diagnostico?: Record<string, unknown>;
 }): Promise<MensagemTesteRow> {
   const { rows } = await query<MensagemTesteRow>(
     `insert into mensagens_teste
-      (sessao_id, ordem, papel, conteudo, partes, ferramentas, bloqueios, correcoes, tokens_entrada, tokens_saida, custo_estimado, modelo, simulado)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13) returning *`,
+      (sessao_id, ordem, papel, conteudo, partes, ferramentas, bloqueios, correcoes, tokens_entrada, tokens_saida, custo_estimado, modelo, simulado, diagnostico)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13, $14::jsonb) returning *`,
     [dados.sessaoId, dados.ordem, dados.papel, dados.conteudo, JSON.stringify(dados.partes ?? []),
       JSON.stringify(dados.ferramentas ?? []), JSON.stringify(dados.bloqueios ?? []), dados.correcoes ?? 0,
       dados.tokensEntrada ?? 0, dados.tokensSaida ?? 0, dados.custoEstimado ?? 0, dados.modelo ?? null,
-      dados.simulado ?? true],
+      dados.simulado ?? true, JSON.stringify(dados.diagnostico ?? {})],
   );
   return rows[0]!;
 }

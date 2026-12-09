@@ -4,7 +4,23 @@ Atualizado em: 2026-12-09
 
 ## Fase atual
 
-**Etapa 3.1 — revisão da inteligência e preparação para homologação real.** A extração no modo OpenAI usa saída estruturada validada e não chama mais a regex do simulador; ofertas, taxas, links e contatos são autorizados por contexto comercial e vigência; a calculadora consulta taxa autorizada; o orçamento por turno e o consumo separado foram implementados; o painel ganhou login pelo Supabase. A Etapa 3 foi aprovada com ressalvas e a Etapa 4 não foi iniciada. O guia de homologação está em `docs/12-guia-implantacao.md`.
+**Etapa 3.2 — correção da autoridade, intenção e consumo da inteligência.** A Etapa 3.1 foi aprovada com ressalvas e a homologação real expôs recomendações Ton para perfil Stone. A causa raiz foi corrigida no backend: autorizações filtradas por marca e elegibilidade, ferramentas selecionadas por perfil, prompt composto por blocos pertinentes, validador semântico de produto/marca, intenção contextual e diagnóstico por turno no laboratório. A Etapa 4 não foi iniciada. O guia de homologação está em `docs/12-guia-implantacao.md`.
+
+## Entregue na Etapa 3.2
+
+**Causa raiz e autoridade.** `recalcularAutorizacoes` passou a filtrar ofertas e cupons pela marca de atendimento e por `podeApresentarOferta`; `consultar_ofertas_e_taxas` e `consultar_produtos` filtram marca/perfil. O backend continua decidindo classificação, território, intenção validada, elegibilidade, oferta, produtos, descontos e próxima ação. O diagnóstico completo está em `docs/evidencias/etapa-3.2-diagnostico.md`.
+
+**Intenção e naturalidade.** `inferirComercialDaMensagem` reconhece “quero a maquininha”, “a primeira”, cliente existente, suporte, cancelamento, recrutamento e negócio em operação, sem confundir intenção inicial com compra confirmada. Fatos já conhecidos não são reperguntados e o pedido de preço não exige nova autorização quando o perfil é elegível.
+
+**Prompts dinâmicos.** `selecionarBlocosPrompt` mantém base, identidade e comunicação; inclui técnicas por estágio, Stone/Ton apenas quando pertinentes e objeções apenas quando detectadas. Perfil indefinido prioriza qualificação. Os prompts V2 editáveis no banco e suas versões ativas não foram alterados.
+
+**Validador semântico.** `validarRecomendacaoComercial` identifica produto, marca e marcadores de recomendação e bloqueia `produto_nao_autorizado`, `recomendacao_marca_incompativel` e `oferta_incompativel` mesmo sem preço ou taxa. Menções neutras ou negativas continuam permitidas; a resposta segura registra o motivo.
+
+**Ferramentas e consumo.** `selecionarFerramentas` expõe apenas o subconjunto elegível do turno e retira `extrair_informacoes` da resposta. O histórico foi limitado a 8 mensagens, resultados de ferramentas são compactados e o adaptador captura `cached_tokens`. A comparação estática caiu de 16.137 para 9.299 tokens estimados (−42,4%), sem alegar economia de faturamento real.
+
+**Laboratório e migration.** A migration `0008_diagnostico_turno.sql` adiciona `mensagens_teste.diagnostico jsonb`. O laboratório permite inspecionar cada turno com fatos, classificação, intenção, território, funil, próxima ação, motivo, permissões, blocos, ferramentas, bloqueios, tokens e custo. O modo simulado também respeita as permissões de ferramentas.
+
+**Testes.** A suíte passou de 79 para 87 testes, cobrindo os 14 cenários obrigatórios e a regressão do modo simulado. Typecheck e build passam. A qualidade do modelo OpenAI real continua pendente de homologação.
 
 ## Entregue na Etapa 3.1
 
@@ -70,6 +86,13 @@ Atualizado em: 2026-12-09
 | Evidência | Arquivo |
 |---|---|
 | Guia de implantação para homologação | [`12-guia-implantacao.md`](12-guia-implantacao.md) |
+| Diagnóstico da causa raiz e correções da Etapa 3.2 | [`evidencias/etapa-3.2-diagnostico.md`](evidencias/etapa-3.2-diagnostico.md) |
+| Checklist de aceitação da Etapa 3.2 | [`evidencias/etapa-3.2-criterios.md`](evidencias/etapa-3.2-criterios.md) |
+| Saída final de `npm test` (87/87) | [`evidencias/etapa-3.2-testes.txt`](evidencias/etapa-3.2-testes.txt) |
+| Typecheck da Etapa 3.2 | [`evidencias/etapa-3.2-typecheck.txt`](evidencias/etapa-3.2-typecheck.txt) |
+| Build da Etapa 3.2 | [`evidencias/etapa-3.2-build.txt`](evidencias/etapa-3.2-build.txt) |
+| Comparação de composição de tokens | [`evidencias/etapa-3.2-tokens.json`](evidencias/etapa-3.2-tokens.json) |
+| Laboratório com inspeção por turno | [`evidencias/etapa-3.2-laboratorio.webp`](evidencias/etapa-3.2-laboratorio.webp) |
 | Critérios e checklist da Etapa 3.1 | [`evidencias/etapa-3.1-criterios.md`](evidencias/etapa-3.1-criterios.md) |
 | Saída final de `npm test` (79/79, incluindo as etapas anteriores) | [`evidencias/etapa-3.1-testes.txt`](evidencias/etapa-3.1-testes.txt) |
 | Typecheck final | [`evidencias/etapa-3.1-typecheck.txt`](evidencias/etapa-3.1-typecheck.txt) |
@@ -120,6 +143,7 @@ A suíte completa continua passando: autenticação local, RLS, configurações,
 | Primeiro login real pelo Supabase e vínculo do administrador | O código do painel e da API está pronto; falta configurar o projeto e validar com credenciais reais | Homologação |
 | Número e token do WhatsApp Business | Integração real | Etapa 5 |
 | Chave da OpenAI e validação do modelo real | O modo simulado cobre desenvolvimento e testes; a qualidade do modelo real não foi validada | Atendimento real |
+| Homologação real da Etapa 3.2 pelo proprietário | A correção foi validada por testes adversariais e modo simulado; falta repetir o cenário Stone/Ton com a chave e os dados reais | Aceite da etapa |
 | Link do banco de currículos e valores definitivos de desconto, parcelamento e cadência | Parâmetros parametrizáveis; nenhum valor definitivo foi inventado | Definição pela operação |
 
 Nenhuma pendência impede o desenvolvimento local da Etapa 4; a chave real é necessária para validar a qualidade do modelo em produção.

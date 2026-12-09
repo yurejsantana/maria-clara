@@ -191,3 +191,76 @@ export function decidirIntencao(entrada: EntradaIntencao): DecisaoIntencao {
 export function naoGeraOportunidadeNemFollowup(decisao: DecisaoIntencao): boolean {
   return !decisao.comercial || decisao.rota !== 'funil_comercial';
 }
+
+export interface InferenciaComercial {
+  intencao?: IntencaoComercial;
+  tipoCliente?: TipoClienteComercial;
+  marcaInteresse?: 'ton' | 'stone';
+  negocioEmOperacao?: boolean;
+}
+
+const PADRAO_MAQUININHA = /\b(maquininha|maquinha|maquina de cartao|maquina|aparelho|maquininha de cartao|maquininha nova)\b/;
+const PADRAO_COMPRA = /\b(quero|queria|preciso|penso em|pensando em|pretendo|vou querer)\b.{0,50}\b(comprar|contratar|adquirir|ter|pegar|uma|a)\b/;
+const PADRAO_PRECO = /\b(preco|valor|taxa|condicoes|quanto fica|simular|simulacao|indique|indicar|recomende|recomendar|explica|explicar|melhor opcao)\b/;
+const PADRAO_CLIENTE_STONE = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?stone\b/;
+const PADRAO_CLIENTE_TON = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?ton\b/;
+const PADRAO_NAO_COMERCIAL = /\b(suporte|problema|nao funciona|defeito|trocar|troca|cancelar|cancelamento|encerrar conta|curriculo|vaga|trabalhar|reclamacao)\b/;
+
+/**
+ * A extração estruturada é deliberadamente conservadora. Esta inferência cobre
+ * expressões comerciais comuns que não declaram "contratar" literalmente, sem
+ * substituir a decisão final: o backend ainda valida perfil, território e funil.
+ */
+export function inferirComercialDaMensagem(
+  mensagem: string,
+  historico: string[] = [],
+  atual: {
+    intencao?: IntencaoComercial | string | null;
+    tipoCliente?: TipoClienteComercial | string | null;
+    marcaInteresse?: 'ton' | 'stone' | null;
+    negocioEmOperacao?: boolean | null;
+  } = {},
+): InferenciaComercial {
+  const texto = normalizarTexto(mensagem);
+  const anteriores = historico.map(normalizarTexto).slice(-6).join(' ');
+  const contexto = `${anteriores} ${texto}`.trim();
+  const resultado: InferenciaComercial = {};
+
+  const clienteStone = PADRAO_CLIENTE_STONE.test(texto) || atual.tipoCliente === 'cliente_stone';
+  const clienteTon = PADRAO_CLIENTE_TON.test(texto) || atual.tipoCliente === 'cliente_ton';
+  if (clienteStone || clienteTon) {
+    resultado.tipoCliente = clienteStone && clienteTon ? 'cliente_ambos' : clienteStone ? 'cliente_stone' : 'cliente_ton';
+  }
+
+  if (/\b(nao comecei|ainda nao abri|ainda nao comecei|vou abrir|vou comecar|negocio novo|ainda nao opera)\b/.test(texto)) {
+    resultado.negocioEmOperacao = false;
+  } else if (/\b(ja funciona|funciona|ja tenho|estou aberto|aberto|opero|em operacao|no mercado)\b/.test(texto)) {
+    resultado.negocioEmOperacao = true;
+  }
+
+  if (/\bton\b/.test(texto)) resultado.marcaInteresse = 'ton';
+  else if (/\bstone\b/.test(texto)) resultado.marcaInteresse = 'stone';
+
+  if (PADRAO_NAO_COMERCIAL.test(texto)) {
+    if (/\b(curriculo|vaga|trabalhar)\b/.test(texto)) resultado.intencao = 'recrutamento';
+    else if (/\b(cancelar|cancelamento|encerrar conta)\b/.test(texto)) resultado.intencao = 'cancelamento';
+    else if (/\b(reclamacao|relacionamento)\b/.test(texto)) resultado.intencao = 'relacionamento';
+    else resultado.intencao = 'suporte';
+    return resultado;
+  }
+
+  const maquininha = PADRAO_MAQUININHA.test(texto);
+  const compra = PADRAO_COMPRA.test(texto);
+  const acompanhamentoComercial = PADRAO_PRECO.test(texto)
+    && (PADRAO_MAQUININHA.test(contexto) || /\b(maquininha|maquina|ton|stone|contratar|comprar)\b/.test(anteriores));
+  const primeira = /\b(a primeira|primeira opcao|a que voce indicou|essa mesma)\b/.test(texto)
+    && /\b(maquininha|maquina|ton|stone|opcao)\b/.test(anteriores);
+
+  if (maquininha || compra || acompanhamentoComercial || primeira
+    || atual.intencao === 'nova_contratacao' || atual.intencao === 'contratacao_adicional') {
+    resultado.intencao = clienteStone || clienteTon ? 'contratacao_adicional' : 'nova_contratacao';
+    if (!resultado.tipoCliente && !clienteStone && !clienteTon) resultado.tipoCliente = 'novo';
+  }
+
+  return resultado;
+}

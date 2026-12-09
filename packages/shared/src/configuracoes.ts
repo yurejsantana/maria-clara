@@ -109,6 +109,9 @@ export const DEFINICOES_CONFIGURACAO: Record<string, DefinicaoConfiguracao> = {
   'ia.preco_entrada_por_milhao': {
     ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada', 'R$/1M'),
   },
+  'ia.preco_entrada_cache_por_milhao': {
+    ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada cacheados', 'R$/1M'),
+  },
   'ia.preco_saida_por_milhao': {
     ...numero(0, 1_000, 'Estimativa por milhão de tokens de saída', 'R$/1M'),
   },

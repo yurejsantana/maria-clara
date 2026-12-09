@@ -113,6 +113,37 @@ export const FERRAMENTAS_IA = [
 
 export const NOMES_FERRAMENTAS = FERRAMENTAS_IA.map((ferramenta) => ferramenta.name);
 
+export interface ContextoFerramentas {
+  perfil: 'indefinido' | 'ton' | 'stone' | null;
+  intencaoComercial: boolean;
+  podeApresentarOferta: boolean;
+}
+
+/**
+ * O modelo não recebe ferramentas que poderiam induzir uma oferta incompatível.
+ * A extração já acontece antes da resposta; não há uma segunda ferramenta de
+ * extração concorrendo com ela.
+ */
+export function selecionarFerramentas(
+  contexto: ContextoFerramentas,
+): Array<(typeof FERRAMENTAS_IA)[number]> {
+  const nomes = new Set<string>([
+    'consultar_regras_comerciais',
+    'consultar_base_conhecimento',
+    'propor_acao',
+    'solicitar_intervencao_humana',
+  ]);
+  if (contexto.perfil === 'ton' || contexto.perfil === 'stone') {
+    nomes.add('consultar_canais_oficiais');
+  }
+  if (contexto.podeApresentarOferta && (contexto.perfil === 'ton' || contexto.perfil === 'stone')) {
+    nomes.add('consultar_produtos');
+    nomes.add('consultar_ofertas_e_taxas');
+    nomes.add('calcular_comercial');
+  }
+  return FERRAMENTAS_IA.filter((ferramenta) => nomes.has(ferramenta.name));
+}
+
 /** Schema estrito para a extração de fatos pela Responses API. */
 export const ESQUEMA_EXTRACAO_FATOS = {
   type: 'object',

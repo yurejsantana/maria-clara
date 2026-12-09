@@ -22,7 +22,10 @@ interface SaidaOpenAI {
     arguments?: string;
     call_id?: string;
   }>;
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: {
+    input_tokens?: number; output_tokens?: number;
+    input_tokens_details?: { cached_tokens?: number };
+  };
   error?: { message?: string; code?: string };
 }
 
@@ -94,6 +97,7 @@ export class ProvedorOpenAI implements ProvedorIA {
     return {
       fatos: fatos as Record<string, unknown>,
       tokensEntrada: dados.usage?.input_tokens ?? 0,
+      tokensEntradaCache: dados.usage?.input_tokens_details?.cached_tokens ?? 0,
       tokensSaida: dados.usage?.output_tokens ?? 0,
       modelo: chamada.modelo,
       simulado: false,
@@ -151,6 +155,7 @@ export class ProvedorOpenAI implements ProvedorIA {
       texto: extrairTexto(dados).trim(),
       ferramentas,
       tokensEntrada: dados.usage?.input_tokens ?? 0,
+      tokensEntradaCache: dados.usage?.input_tokens_details?.cached_tokens ?? 0,
       tokensSaida: dados.usage?.output_tokens ?? 0,
       modelo: chamada.modelo,
       simulado: false,

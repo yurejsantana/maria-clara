@@ -2,7 +2,7 @@
 
 Plataforma de inteligência comercial com atendimento pelo WhatsApp para as marcas Stone e Ton. A agente qualifica leads, apresenta a oferta adequada e encaminha cada oportunidade para o time certo; a operação acompanha tudo em um painel único.
 
-**Status: Etapa 3.1 — revisão da inteligência e preparação para homologação real.** A extração no modo OpenAI passou a usar saída estruturada e validada; ofertas, taxas, links e contatos são autorizados por contexto; o orçamento por turno e o consumo separado (simulado/real) foram implementados; o painel ganhou login pelo Supabase. A Etapa 3 foi aprovada com ressalvas e a Etapa 4 não foi iniciada. O roteiro de homologação está em `docs/12-guia-implantacao.md`.
+**Status: Etapa 3.2 — correção da autoridade, intenção e consumo da inteligência.** A homologação real expôs recomendação Ton para perfil Stone; o backend passou a filtrar autorizações por marca e elegibilidade, selecionar ferramentas por perfil, compor prompts por blocos pertinentes, validar produto/marca mesmo sem preço, inferir intenção contextual e registrar diagnóstico por turno no laboratório. A Etapa 3.1 foi aprovada com ressalvas, a Etapa 4 não foi iniciada e a homologação real da 3.2 aguarda o proprietário. O roteiro está em `docs/12-guia-implantacao.md`.
 
 ## Requisitos
 
@@ -19,7 +19,7 @@ packages/core     regras puras: dinheiro, credenciais, comercial e motor de IA
 packages/db       pool, migrations, seed, repositórios
 packages/shared   schemas Zod e registry de configurações
 worker            processo contínuo (heartbeat nesta etapa)
-supabase/migrations  DDL versionado (0001_init a 0007_consumo_separado)
+supabase/migrations  DDL versionado (0001_init a 0008_diagnostico_turno)
 db                seed idempotente, base IBGE e bootstrap local
 docs              especificação, plano, revisão 1.1, estado e evidências
 tests             suíte de API, banco, core e RLS
@@ -159,7 +159,7 @@ npm test
 npm run typecheck
 ```
 
-A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2 e a inteligência/laboratório da Etapa 3. Resultado atual: **79 testes, todos aprovados** (39 da Etapa 1, 11 da Etapa 2, 15 da Etapa 3 e 14 da Etapa 3.1). As saídas finais estão em `docs/evidencias/etapa-3.1-testes.txt`, `docs/evidencias/etapa-3.1-typecheck.txt`, `docs/evidencias/etapa-3.1-build.txt` e `docs/evidencias/etapa-3.1-conversas.txt`.
+A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2 e a inteligência/laboratório da Etapa 3. Resultado atual: **87 testes, todos aprovados** (39 da Etapa 1, 11 da Etapa 2, 15 da Etapa 3, 14 da Etapa 3.1 e 8 da Etapa 3.2). As saídas finais estão em `docs/evidencias/etapa-3.2-testes.txt`, `docs/evidencias/etapa-3.2-typecheck.txt` e `docs/evidencias/etapa-3.2-build.txt`.
 
 O workflow `.github/workflows/ci.yml` executa typecheck, testes e build com um serviço PostgreSQL 16. A execução remota no GitHub ainda é pendência de homologação.
 
@@ -172,7 +172,7 @@ Papéis: `admin` (edita tudo), `gestor` e `atendente` (leitura; alterações exi
 
 ## Documentação
 
-Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo de homologação, em `docs/12-guia-implantacao.md`; os critérios da Etapa 3.1, em `docs/evidencias/etapa-3.1-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
+Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo de homologação, em `docs/12-guia-implantacao.md`; o diagnóstico e os critérios da Etapa 3.2, em `docs/evidencias/etapa-3.2-diagnostico.md` e `docs/evidencias/etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
 
 ## Princípios
 
@@ -189,6 +189,18 @@ Parâmetros comerciais ficam no banco e são editáveis pelo painel com auditori
 - O worker ainda não processa fila; ele apenas verifica a conexão com o banco.
 - Não há credenciais reais de WhatsApp, OpenAI ou Supabase neste ambiente; o guia explica como configurá-las sem versioná-las. O Supabase Storage ainda não substituiu o volume local de fotos.
 - Os percentuais de taxa continuam em rascunho até a conferência da planilha oficial da operação.
+
+## Evidências da Etapa 3.2
+
+| Evidência | Arquivo |
+|---|---|
+| Diagnóstico da causa raiz e correções | [`docs/evidencias/etapa-3.2-diagnostico.md`](docs/evidencias/etapa-3.2-diagnostico.md) |
+| Critérios e checklist da Etapa 3.2 | [`docs/evidencias/etapa-3.2-criterios.md`](docs/evidencias/etapa-3.2-criterios.md) |
+| Saída final de `npm test` (87/87) | [`docs/evidencias/etapa-3.2-testes.txt`](docs/evidencias/etapa-3.2-testes.txt) |
+| Typecheck final | [`docs/evidencias/etapa-3.2-typecheck.txt`](docs/evidencias/etapa-3.2-typecheck.txt) |
+| Build final | [`docs/evidencias/etapa-3.2-build.txt`](docs/evidencias/etapa-3.2-build.txt) |
+| Comparação de composição de tokens | [`docs/evidencias/etapa-3.2-tokens.json`](docs/evidencias/etapa-3.2-tokens.json) |
+| Laboratório com inspeção por turno | [`docs/evidencias/etapa-3.2-laboratorio.webp`](docs/evidencias/etapa-3.2-laboratorio.webp) |
 
 ## Evidências da Etapa 3.1
 
