@@ -34,7 +34,7 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_produtos',
-    description: 'Lista produtos publicados, características e benefícios. Não retorna condições inventadas.',
+    description: 'Lista produtos ativos, características e benefícios para informação geral. Não retorna preços, taxas, cupons nem links.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { marca: { type: 'string', enum: ['ton', 'stone'] }, termo: { type: 'string' } },
@@ -120,9 +120,10 @@ export interface ContextoFerramentas {
 }
 
 /**
- * O modelo não recebe ferramentas que poderiam induzir uma oferta incompatível.
- * A extração já acontece antes da resposta; não há uma segunda ferramenta de
- * extração concorrendo com ela.
+ * O catálogo é informativo e pode ser consultado antes da classificação. Já as
+ * ferramentas de oferta, taxa e cálculo só aparecem quando o backend liberou a
+ * apresentação comercial. A extração já acontece antes da resposta; não há uma
+ * segunda ferramenta de extração concorrendo com ela.
  */
 export function selecionarFerramentas(
   contexto: ContextoFerramentas,
@@ -130,6 +131,7 @@ export function selecionarFerramentas(
   const nomes = new Set<string>([
     'consultar_regras_comerciais',
     'consultar_base_conhecimento',
+    'consultar_produtos',
     'propor_acao',
     'solicitar_intervencao_humana',
   ]);
@@ -137,7 +139,6 @@ export function selecionarFerramentas(
     nomes.add('consultar_canais_oficiais');
   }
   if (contexto.podeApresentarOferta && (contexto.perfil === 'ton' || contexto.perfil === 'stone')) {
-    nomes.add('consultar_produtos');
     nomes.add('consultar_ofertas_e_taxas');
     nomes.add('calcular_comercial');
   }

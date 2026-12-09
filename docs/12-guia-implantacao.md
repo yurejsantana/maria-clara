@@ -162,6 +162,19 @@ A Etapa 3.2 não altera prompts, versões ativas, credenciais, configurações c
 5. Confirme que os prompts e as versões ativas continuam iguais aos anteriores. A tela Inteligência não é alterada pela 3.2.
 6. O consumo do laboratório continua sendo estimativa configurável; não compare com a fatura da OpenAI sem ler os tokens reais retornados pelo provedor.
 
+### Atualização da Etapa 3.3
+
+A Etapa 3.3 não adiciona migration. O diagnóstico continua na coluna `mensagens_teste.diagnostico` da `0008_diagnostico_turno.sql`. A versão altera o validador semântico, a seleção de ferramentas, as restrições do turno, o fallback comercial, o prompt dinâmico e o painel do laboratório. Nenhum prompt V2 publicado, rascunho existente, credencial, configuração comercial ou dado é alterado.
+
+1. No GitHub, envie o commit da Etapa 3.3 para a branch conectada ao Railway (terminal ou GitHub Desktop).
+2. No Railway, confirme o novo deploy da API e do worker. O entrypoint não encontra migration pendente e mantém o banco como está.
+3. Faça backup pelo Supabase antes do deploy. Para reverter a aplicação, use **Deployments → Rollback**; não há schema novo a desfazer.
+4. No Laboratório, use o modo simulado e uma sessão nova. Envie “oi, quero uma máquina”. O diagnóstico deve mostrar informação geral `sim`, recomendação/oferta/execução `não`, próxima ação `coletar_faturamento` como pendência e a ferramenta `consultar_produtos` com catálogo informativo. A resposta pode explicar as maquininhas e perguntar como o cliente vende.
+5. Envie “ainda não sei meu faturamento, estou começando agora”. A conversa deve continuar, sem resposta segura e sem `encaminhamentoHumano`; o perfil permanece indefinido e a qualificação pode seguir por outro caminho.
+6. Repita com o modelo real configurado (`OPENAI_MODEL`, por exemplo `gpt-5.2` ou `gpt-4.1-mini`). Confira se a resposta não inventa taxas, descontos ou links e se o diagnóstico registra eventuais rejeições em `respostasRejeitadas`.
+7. Confirme que a tela Inteligência continua com os mesmos prompts V2 e versões ativas. A 3.3 não publica rascunhos.
+8. O consumo do laboratório continua sendo estimativa configurável; o diagnóstico mostra tokens e custo do turno, não a fatura da OpenAI.
+
 ### Vínculo do administrador com o Supabase Auth
 
 O entrypoint executa `admin` em toda inicialização. A rotina procura o perfil pelo `ADMIN_EMAIL`; se ele já existe, **não altera `auth_user_id`** e retorna. O seed também não escreve na tabela `perfis`. Assim, reinícios e novos deploys preservam o vínculo com o usuário do Supabase, desde que `ADMIN_EMAIL` continue sendo o mesmo.
@@ -219,6 +232,9 @@ Acesse `http://localhost:3000`. O serviço `api` executa migrations, seed e admi
 - [ ] Login pelo Supabase funciona e o painel abre sem erro 403.
 - [ ] Laboratório simulado executado; depois, uma conversa real controlada e revisada.
 - [ ] Custos simulados e reais aparecem separados no laboratório.
+- [ ] Cenário “oi, quero uma máquina” mostra informação geral liberada, oferta/execução bloqueadas e catálogo informativo.
+- [ ] Cenário “ainda não sei meu faturamento” continua a conversa sem encaminhamento humano.
+- [ ] Diagnóstico do laboratório exibe os quatro níveis de permissão e eventuais respostas rejeitadas.
 - [ ] Nenhuma taxa, oferta, link ou condição comercial provisória foi publicada sem confirmação da operação.
 
 ## 12. Pendências que continuam abertas

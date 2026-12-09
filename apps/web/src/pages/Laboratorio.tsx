@@ -22,8 +22,12 @@ interface Diagnostico {
   fatos?: Record<string, unknown>;
   avaliacao?: { classificacao?: { perfil?: string; status?: string; motivo?: string }; territorio?: { resultado?: string } | null; intencao?: { intencao?: string }; funil?: string | null; proximaAcao?: string | null; camposFaltantes?: string[]; podeApresentarOferta?: boolean };
   prompt?: { blocos?: string[]; principal?: string };
-  permissoes?: { podeApresentarOferta?: boolean; podeEnviarLink?: boolean; produtosPermitidos?: Array<{ nome: string; marca?: string | null }> };
-  bloqueios?: string[]; correcoes?: number;
+  permissoes?: {
+    niveis?: { informacaoGeral?: boolean; recomendacao?: boolean; oferta?: boolean; execucao?: boolean };
+    podeApresentarOferta?: boolean; podeEnviarLink?: boolean; produtosPermitidos?: Array<{ nome: string; marca?: string | null }>;
+  };
+  bloqueios?: string[]; correcoes?: number; encaminhamentoHumano?: boolean;
+  respostasRejeitadas?: Array<{ passo: number; texto: string; problemas: string[] }>;
   uso?: { tokensEntrada?: number; tokensEntradaCache?: number; tokensSaida?: number; custoEstimado?: number };
 }
 interface Avaliacao {
@@ -325,6 +329,25 @@ export function Laboratorio() {
                   ))}
                   {ferramentasTurno.length === 0 && <p className="text-xs text-slate-500">nenhuma ferramenta registrada.</p>}
                   {bloqueiosTurno.map((bloqueio) => <p key={bloqueio} className="rounded-lg bg-red-50 px-2 py-1 text-xs text-red-700">{bloqueio}</p>)}
+                  {diagnostico?.permissoes?.niveis && (
+                    <div className="flex flex-wrap gap-1 text-[10px] text-slate-600">
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5">informação geral: {diagnostico.permissoes.niveis.informacaoGeral ? 'sim' : 'não'}</span>
+                      <span className="rounded bg-sky-50 px-1.5 py-0.5">recomendação: {diagnostico.permissoes.niveis.recomendacao ? 'sim' : 'não'}</span>
+                      <span className="rounded bg-amber-50 px-1.5 py-0.5">oferta: {diagnostico.permissoes.niveis.oferta ? 'sim' : 'não'}</span>
+                      <span className="rounded bg-violet-50 px-1.5 py-0.5">execução: {diagnostico.permissoes.niveis.execucao ? 'sim' : 'não'}</span>
+                    </div>
+                  )}
+                  {diagnostico?.respostasRejeitadas && diagnostico.respostasRejeitadas.length > 0 && (
+                    <details className="rounded-xl bg-amber-50 p-2 text-xs">
+                      <summary className="cursor-pointer font-medium text-amber-800">respostas rejeitadas ({diagnostico.respostasRejeitadas.length})</summary>
+                      {diagnostico.respostasRejeitadas.map((rejeitada) => (
+                        <div key={`${rejeitada.passo}-${rejeitada.texto.slice(0, 12)}`} className="mt-2 rounded bg-white/70 p-2">
+                          <p className="text-[10px] text-amber-700">tentativa {rejeitada.passo}: {rejeitada.problemas.join(', ')}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-[11px] text-slate-600">{rejeitada.texto}</p>
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {turnoAtual && <p className="text-[11px] text-slate-500">custo do turno: r$ {Number(turnoAtual.custo_estimado).toFixed(5)}</p>}
                 </div>
               </section>

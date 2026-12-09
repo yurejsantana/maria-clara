@@ -22,6 +22,14 @@ export interface DadosClientePrompt {
   resumo?: string | null;
   ferramentas?: unknown;
   objecao?: boolean;
+  niveisPermissao?: NiveisPermissaoComercial;
+}
+
+export interface NiveisPermissaoComercial {
+  informacaoGeral: boolean;
+  recomendacao: boolean;
+  oferta: boolean;
+  execucao: boolean;
 }
 
 export interface MemoriaComercial extends FatosExtraidosIA {

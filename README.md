@@ -2,7 +2,7 @@
 
 Plataforma de inteligência comercial com atendimento pelo WhatsApp para as marcas Stone e Ton. A agente qualifica leads, apresenta a oferta adequada e encaminha cada oportunidade para o time certo; a operação acompanha tudo em um painel único.
 
-**Status: Etapa 3.2 — correção da autoridade, intenção e consumo da inteligência.** A homologação real expôs recomendação Ton para perfil Stone; o backend passou a filtrar autorizações por marca e elegibilidade, selecionar ferramentas por perfil, compor prompts por blocos pertinentes, validar produto/marca mesmo sem preço, inferir intenção contextual e registrar diagnóstico por turno no laboratório. A Etapa 3.1 foi aprovada com ressalvas, a Etapa 4 não foi iniciada e a homologação real da 3.2 aguarda o proprietário. O roteiro está em `docs/12-guia-implantacao.md`.
+**Status: Etapa 3.3 — autonomia conversacional e informação geral.** A homologação real da 3.2 mostrou comportamento burocrático e bloqueio indevido de informação geral. O backend passou a separar controle comercial determinístico de autonomia conversacional, com quatro níveis de permissão, catálogo informativo antes da classificação, qualificação flexível, validador com menos falsos positivos e registro de respostas rejeitadas. Os prompts V2 foram preservados. A Etapa 4 não foi iniciada e a homologação real da 3.3 aguarda o proprietário. O roteiro está em `docs/12-guia-implantacao.md`.
 
 ## Requisitos
 
@@ -159,7 +159,7 @@ npm test
 npm run typecheck
 ```
 
-A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2 e a inteligência/laboratório da Etapa 3. Resultado atual: **87 testes, todos aprovados** (39 da Etapa 1, 11 da Etapa 2, 15 da Etapa 3, 14 da Etapa 3.1 e 8 da Etapa 3.2). As saídas finais estão em `docs/evidencias/etapa-3.2-testes.txt`, `docs/evidencias/etapa-3.2-typecheck.txt` e `docs/evidencias/etapa-3.2-build.txt`.
+A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2 e a inteligência/laboratório da Etapa 3. Resultado atual: **90 testes, todos aprovados** (39 da Etapa 1, 11 da Etapa 2, 15 da Etapa 3, 14 da Etapa 3.1, 8 da Etapa 3.2 e 3 da Etapa 3.3). As saídas finais estão em `docs/evidencias/etapa-3.3-testes.txt`, `docs/evidencias/etapa-3.3-typecheck.txt` e `docs/evidencias/etapa-3.3-build.txt`.
 
 O workflow `.github/workflows/ci.yml` executa typecheck, testes e build com um serviço PostgreSQL 16. A execução remota no GitHub ainda é pendência de homologação.
 
@@ -172,13 +172,13 @@ Papéis: `admin` (edita tudo), `gestor` e `atendente` (leitura; alterações exi
 
 ## Documentação
 
-Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo de homologação, em `docs/12-guia-implantacao.md`; o diagnóstico e os critérios da Etapa 3.2, em `docs/evidencias/etapa-3.2-diagnostico.md` e `docs/evidencias/etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
+Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo de homologação, em `docs/12-guia-implantacao.md`; o diagnóstico e os critérios da Etapa 3.3, em `docs/evidencias/etapa-3.3-diagnostico.md` e `docs/evidencias/etapa-3.3-criterios.md`; os da Etapa 3.2, em `etapa-3.2-diagnostico.md` e `etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
 
 ## Princípios
 
 O sistema pertence à operação. Nenhum componente depende do Manus em tempo de execução, não há autenticação da plataforma nem IA proprietária obrigatória, e os dados permanecem em PostgreSQL com exportação integral.
 
-As regras comerciais rodam em código determinístico; a IA apenas redige, extrai informação e propõe ação dentro de limites validados. Preço, taxa, desconto e classificação nunca dependem da interpretação do modelo.
+O backend controla permissões comerciais; a IA controla a conversa. As regras comerciais rodam em código determinístico e a IA apenas redige, extrai informação e propõe ação dentro de limites validados. Preço, taxa, desconto e classificação nunca dependem da interpretação do modelo.
 
 Parâmetros comerciais ficam no banco e são editáveis pelo painel com auditoria. Decisões ainda não confirmadas pela operação permanecem parametrizáveis e marcadas como pendentes em `docs/05-pendencias.md`.
 
@@ -189,6 +189,17 @@ Parâmetros comerciais ficam no banco e são editáveis pelo painel com auditori
 - O worker ainda não processa fila; ele apenas verifica a conexão com o banco.
 - Não há credenciais reais de WhatsApp, OpenAI ou Supabase neste ambiente; o guia explica como configurá-las sem versioná-las. O Supabase Storage ainda não substituiu o volume local de fotos.
 - Os percentuais de taxa continuam em rascunho até a conferência da planilha oficial da operação.
+
+## Evidências da Etapa 3.3
+
+| Evidência | Arquivo |
+|---|---|
+| Diagnóstico da causa raiz e correções | [`docs/evidencias/etapa-3.3-diagnostico.md`](docs/evidencias/etapa-3.3-diagnostico.md) |
+| Critérios e checklist da Etapa 3.3 | [`docs/evidencias/etapa-3.3-criterios.md`](docs/evidencias/etapa-3.3-criterios.md) |
+| Saída final de `npm test` (90/90) | [`docs/evidencias/etapa-3.3-testes.txt`](docs/evidencias/etapa-3.3-testes.txt) |
+| Typecheck final | [`docs/evidencias/etapa-3.3-typecheck.txt`](docs/evidencias/etapa-3.3-typecheck.txt) |
+| Build final | [`docs/evidencias/etapa-3.3-build.txt`](docs/evidencias/etapa-3.3-build.txt) |
+| Laboratório com níveis de permissão e catálogo informativo | [`docs/evidencias/etapa-3.3-laboratorio.webp`](docs/evidencias/etapa-3.3-laboratorio.webp) |
 
 ## Evidências da Etapa 3.2
 

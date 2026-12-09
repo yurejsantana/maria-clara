@@ -582,15 +582,16 @@ test('validador bloqueia recomendação de produto Ton para perfil Stone sem pre
   assert.equal(neutra.valido, true, JSON.stringify(neutra.problemas));
 });
 
-test('ferramentas não expõem oferta nem produto antes da elegibilidade', () => {
+test('ferramentas expõem catálogo informativo, mas não oferta antes da elegibilidade', () => {
   const semPerfil = selecionarFerramentas({ perfil: 'indefinido', intencaoComercial: true, podeApresentarOferta: false });
   const nomesSemPerfil = semPerfil.map((ferramenta) => ferramenta.name);
-  assert.ok(!nomesSemPerfil.includes('consultar_produtos'));
+  assert.ok(nomesSemPerfil.includes('consultar_produtos'));
   assert.ok(!nomesSemPerfil.includes('consultar_ofertas_e_taxas'));
   assert.ok(!nomesSemPerfil.includes('calcular_comercial'));
   assert.ok(!nomesSemPerfil.includes('extrair_informacoes'));
 
   const stoneBloqueado = selecionarFerramentas({ perfil: 'stone', intencaoComercial: true, podeApresentarOferta: false });
+  assert.ok(stoneBloqueado.some((ferramenta) => ferramenta.name === 'consultar_produtos'));
   assert.ok(!stoneBloqueado.some((ferramenta) => ferramenta.name === 'consultar_ofertas_e_taxas'));
   const stoneElegivel = selecionarFerramentas({ perfil: 'stone', intencaoComercial: true, podeApresentarOferta: true });
   assert.ok(stoneElegivel.some((ferramenta) => ferramenta.name === 'consultar_ofertas_e_taxas'));
@@ -642,6 +643,9 @@ test('cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton �
   assert.equal(ultimo!.avaliacao.podeApresentarOferta, false);
   assert.equal(ultimo!.respostaSegura, true);
   assert.ok(ultimo!.bloqueios.some((motivo) => /produto_nao_autorizado|recomendacao_marca_incompativel|oferta_incompativel/.test(motivo)));
+  assert.ok(ultimo!.respostasRejeitadas.length > 0);
+  assert.match(ultimo!.respostasRejeitadas[0]!.texto, /t3 smart/i);
+  assert.ok(ultimo!.respostasRejeitadas[0]!.problemas.length > 0);
   const diagnostico = ultimo!.diagnostico as { prompt?: { blocos?: string[] }; permissoes?: { produtosPermitidos?: unknown[] } };
   assert.ok(diagnostico.prompt?.blocos?.includes('stone'));
   assert.ok(!diagnostico.prompt?.blocos?.includes('ton'));
@@ -704,8 +708,57 @@ test('modo simulado também respeita as permissões de ferramentas do turno', as
   const corpo = resposta.json();
   assert.equal(corpo.avaliacao.podeApresentarOferta, false);
   const nomes = corpo.ferramentas.map((ferramenta: { nome: string }) => ferramenta.nome);
-  assert.ok(!nomes.includes('consultar_produtos'));
+  assert.ok(nomes.includes('consultar_produtos'));
   assert.ok(!nomes.includes('consultar_ofertas_e_taxas'));
   assert.ok(!nomes.includes('calcular_comercial'));
   assert.ok(nomes.includes('consultar_regras_comerciais'));
+  const catalogo = corpo.ferramentas.find((ferramenta: { nome: string }) => ferramenta.nome === 'consultar_produtos');
+  assert.ok(Array.isArray(catalogo?.resultado?.produtos));
+  assert.ok(catalogo.resultado.produtos.length > 0);
+  assert.equal(catalogo.resultado.nivel, 'informacao_geral');
+});
+
+test('validador permite informação geral sobre produto e taxas sem valores', () => {
+  const resposta = validarSaidaIA(
+    'a t3 smart é uma maquininha da ton com taxas competitivas; posso explicar as características e, para indicar uma opção adequada, me conta como você vende hoje?',
+    { marcaAtendimento: null, podeApresentarOferta: false, produtosPermitidos: [{ nome: 'T3 Smart T3-SMART', marca: 'ton' }] },
+  );
+  assert.equal(resposta.valido, true, JSON.stringify(resposta.problemas));
+});
+
+test('cliente sem faturamento recebe explicação e continua a conversa sem encaminhamento humano', async () => {
+  const sessao = await db.inteligenciaRepo.criarSessao({
+    nome: 'qualificação flexível', promptVersaoId: null, criadoPor: null, modo: 'openai',
+    modelo: 'gpt-4.1-mini', promptRascunho: null,
+  });
+  const provedor = provedorFake({
+    responder: async (chamada) => ({
+      texto: 'sem problema! dá para começar entendendo como você vende. você já vende presencial, online ou os dois?',
+      ferramentas: [], tokensEntrada: 100, tokensSaida: 20, modelo: chamada.modelo, simulado: false,
+    }),
+  });
+  const resultado = await processarTurno(sessao.id, 'ainda não sei, estou começando agora e queria saber mais sobre as maquininhas', null, { provedor });
+  assert.equal(resultado.avaliacao.classificacao.perfil, 'indefinido');
+  assert.equal(resultado.respostaSegura, false);
+  assert.equal(resultado.encaminhamentoHumano, false);
+  const mensagem = (await db.inteligenciaRepo.listarMensagens(sessao.id)).filter((item) => item.papel === 'maria_clara').at(-1);
+  assert.match(mensagem?.conteudo ?? '', /sem problema/);
+});
+
+test('resposta que tenta explicar produto antes da classificação não é interrompida por menção a taxas', async () => {
+  const sessao = await db.inteligenciaRepo.criarSessao({
+    nome: 'informação geral', promptVersaoId: null, criadoPor: null, modo: 'openai',
+    modelo: 'gpt-4.1-mini', promptRascunho: null,
+  });
+  const provedor = provedorFake({
+    responder: async (chamada) => ({
+      texto: 'a t3 smart é uma maquininha da ton com taxas competitivas; posso explicar as características e, para indicar uma opção adequada, me conta como você vende hoje?',
+      ferramentas: [], tokensEntrada: 100, tokensSaida: 20, modelo: chamada.modelo, simulado: false,
+    }),
+  });
+  const resultado = await processarTurno(sessao.id, 'oi, quero uma máquina', null, { provedor });
+  assert.equal(resultado.respostaSegura, false, JSON.stringify(resultado.bloqueios));
+  assert.equal(resultado.encaminhamentoHumano, false);
+  const mensagem = (await db.inteligenciaRepo.listarMensagens(sessao.id)).filter((item) => item.papel === 'maria_clara').at(-1);
+  assert.match(mensagem?.conteudo ?? '', /t3 smart/);
 });

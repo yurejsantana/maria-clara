@@ -10,6 +10,7 @@ import {
   inferirComercialDaMensagem,
   mascararDadosSensiveis,
   mesclarMemoria,
+  orientacaoCorrecao,
   perguntaSobreIdentidade,
   respostaSegura,
   resumirConversa,
@@ -48,6 +49,11 @@ import { ProvedorOpenAI } from './provedor-openai';
 import { ProvedorSimulado } from './provedor-simulado';
 
 const provedorSimulado = new ProvedorSimulado();
+
+const RESPOSTA_COMERCIAL_SEGURA = 'posso te explicar as soluções e características, mas não consigo confirmar valores ou condições neste momento. quer que eu te conte como funcionam?';
+const MOTIVOS_ENCAMINHAMENTO = new Set([
+  'dados_sensiveis', 'revelacao_interna', 'promessa_nao_validada',
+]);
 
 /** Reservas em andamento por sessão; evita turnos concorrentes no processo. */
 const turnosEmAndamento = new Map<string, { modo: ModoIA; custo: number }>();
@@ -139,6 +145,13 @@ function taxaVigente(taxa: { estado: string; ativo: boolean; vigencia_inicio: st
     && dataValida(taxa.promocao_inicio, taxa.promocao_fim, hoje);
 }
 
+function niveisPermissaoDaAvaliacao(avaliacao: AvaliacaoComercial) {
+  const oferta = avaliacao.podeApresentarOferta === true;
+  const execucao = oferta && avaliacao.funil === 'ton'
+    && Boolean(avaliacao.estagioInicial && ['em_negociacao', 'aguardando_pagamento'].includes(avaliacao.estagioInicial));
+  return { informacaoGeral: true, recomendacao: oferta, oferta, execucao };
+}
+
 function resumoAvaliacao(avaliacao: AvaliacaoComercial): Record<string, unknown> {
   return {
     classificacao: avaliacao.classificacao,
@@ -147,6 +160,8 @@ function resumoAvaliacao(avaliacao: AvaliacaoComercial): Record<string, unknown>
     funil: avaliacao.funil,
     estagioInicial: avaliacao.estagioInicial,
     proximaAcao: avaliacao.proximaAcao,
+    objetivoPendente: avaliacao.proximaAcao,
+    niveisPermissao: niveisPermissaoDaAvaliacao(avaliacao),
     motivo: avaliacao.classificacao.motivo,
     camposFaltantes: avaliacao.contextoIA.camposFaltantes,
     restricoes: avaliacao.contextoIA.restricoes,
@@ -198,6 +213,19 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   const mapaFaixas = new Map(faixas.map((faixa) => [faixa.id, faixa]));
   const linkLiberado = podeEnviarLink(estado);
   const podeOfertar = estado.avaliacao.podeApresentarOferta === true;
+
+  // Catálogo informativo: o cliente pode conhecer características e benefícios
+  // antes da classificação. A marca do atendimento continua limitando o que a
+  // IA pode recomendar, mas não impede uma menção neutra.
+  for (const produto of produtos) {
+    if (!produto.ativo) continue;
+    const marca = marcaDoProduto(produto.marca);
+    if (marcaAtendimento && marca && marca !== marcaAtendimento) continue;
+    const nome = `${produto.nome} ${produto.codigo}`;
+    if (!produtosPermitidos.some((item) => normalizar(item.nome) === normalizar(nome))) {
+      produtosPermitidos.push({ nome, marca });
+    }
+  }
 
   for (const oferta of ofertas) {
     if (!podeOfertar) continue;
@@ -280,16 +308,18 @@ function restricoesDoTurno(estado: EstadoTurno): string[] {
   const territorio = estado.avaliacao.territorio?.resultado ?? 'desconhecido';
   const restricoes: string[] = [];
   if (!estado.avaliacao.podeApresentarOferta) {
-    restricoes.push('não apresente oferta, preço, produto específico ou recomendação comercial; execute primeiro a próxima ação pendente');
+    restricoes.push('informações gerais sobre produtos e características são permitidas; não apresente preço, taxa, desconto, cupom, link ou condição comercial');
+    restricoes.push('a próxima ação é uma necessidade pendente, não uma pergunta obrigatória; responda o que o cliente perguntou e retome a qualificação com naturalidade');
+    restricoes.push('se o cliente não souber o faturamento, não encerre nem encaminhe a uma pessoa; explique as soluções e continue a conversa');
   }
   if (perfil === 'indefinido') {
-    restricoes.push('perfil comercial indefinido: qualifique faturamento e necessidade antes de recomendar ton ou stone');
+    restricoes.push('perfil comercial ainda indefinido: pode explicar ton e stone em nível geral, sem recomendar uma marca antes de entender a necessidade');
   }
   if (perfil === 'stone' && territorio === 'desconhecido') {
-    restricoes.push('perfil stone sem território validado: priorize perguntar a cidade e não apresente oferta');
+    restricoes.push('perfil stone sem território validado: quando fizer sentido, pergunte a cidade para validar o atendimento; ainda pode explicar características gerais');
   }
   if (perfil === 'stone' && territorio === 'fora') {
-    restricoes.push('perfil stone fora do território: não ofereça produto; use somente o canal oficial validado ou intervenção humana');
+    restricoes.push('perfil stone fora do território: não ofereça produto nem link; explique o direcionamento autorizado ou intervenção humana');
   }
   if (perfil === 'ton') {
     restricoes.push('não recomende produtos ou condições stone enquanto o perfil for ton');
@@ -373,35 +403,42 @@ async function executarFerramenta(
       return resultado;
     }
     if (nome === 'consultar_produtos') {
-      const marca = argumentos.marca;
+      const marcaSolicitada = argumentos.marca === 'ton' || argumentos.marca === 'stone' ? argumentos.marca : null;
       const termo = typeof argumentos.termo === 'string' ? normalizar(argumentos.termo) : '';
       const perfil = estado.avaliacao.classificacao.perfil;
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
-      if (!marcaAtendimento) {
-        return {
-          produtos: [], motivo: 'perfil_indefinido', proximaAcao: estado.avaliacao.proximaAcao,
-          aviso: 'não recomende produtos antes da classificação comercial',
+      if (marcaAtendimento && marcaSolicitada && marcaSolicitada !== marcaAtendimento) {
+        resultado = {
+          produtos: [], motivo: 'marca_incompativel_com_perfil',
+          aviso: 'o perfil atual só permite explicar a marca do atendimento; não recomende outra marca',
         };
+        return resultado;
       }
+      const marcaFiltro = marcaAtendimento ?? marcaSolicitada;
       resultado = (await produtosRepo.listar(false))
         .filter((produto) => produto.ativo)
-        .filter((produto) => produto.marca === marcaAtendimento)
-        .filter((produto) => marca === undefined || produto.marca === marca)
+        .filter((produto) => !marcaFiltro || produto.marca === marcaFiltro)
         .filter((produto) => !termo || normalizar(`${produto.nome} ${produto.codigo}`).includes(termo))
         .slice(0, 8)
         .map((produto) => ({
           id: produto.id, codigo: produto.codigo, marca: produto.marca, nome: produto.nome,
-          caracteristicas: produto.caracteristicas, beneficios: produto.beneficios,
+          descricao: produto.descricao, caracteristicas: produto.caracteristicas, beneficios: produto.beneficios,
         }));
+      resultado = {
+        produtos: resultado,
+        nivel: 'informacao_geral',
+        aviso: 'use apenas para explicar características e benefícios; preços, taxas e links exigem elegibilidade',
+      };
       return resultado;
     }
     if (nome === 'consultar_ofertas_e_taxas') {
       if (!estado.avaliacao.podeApresentarOferta) {
-        return {
+        resultado = {
           ofertas: [], taxas: [], motivo: 'oferta_bloqueada',
           proximaAcao: estado.avaliacao.proximaAcao,
-          aviso: 'não apresente oferta, produto ou recomendação comercial enquanto a próxima ação pendente não for concluída',
+          aviso: 'não apresente preços, taxas, descontos ou links; características gerais podem ser explicadas',
         };
+        return resultado;
       }
       const [ofertas, taxas, faixas, produtos] = await Promise.all([
         ofertasRepo.listar(), taxasRepo.listar(), faixasRepo.listar(), produtosRepo.listar(false),
@@ -590,6 +627,8 @@ export interface TurnoResultado {
   correcoes: number;
   uso: UsoIA;
   respostaSegura: boolean;
+  encaminhamentoHumano: boolean;
+  respostasRejeitadas: Array<{ passo: number; texto: string; problemas: string[] }>;
   diagnostico: Record<string, unknown>;
 }
 
@@ -677,6 +716,7 @@ export async function processarTurno(
     let ultimaResposta: RespostaProvedor | null = null;
     let validacao = { valido: false, partes: [] as string[], problemas: ['nao_executado'], texto: '' };
     let correcoes = 0;
+    const respostasRejeitadas: Array<{ passo: number; texto: string; problemas: string[] }> = [];
     let promptBlocos: string[] = [];
     let continuacao: { saidaAnterior: unknown; resultados: Array<{ chamadaId: string; nome: string; resultado: unknown }> } | null = null;
 
@@ -762,6 +802,7 @@ export async function processarTurno(
           resumo: sessao.resumo,
           ferramentas: ferramentasParaPrompt(estado.ferramentas),
           objecao: detectarObjecao(mensagemSegura),
+          niveisPermissao: niveisPermissaoDaAvaliacao(estado.avaliacao),
         }, restricoesDoTurno(estado));
         promptBlocos = prompt.blocos;
         const ferramentasDoTurno = selecionarFerramentas({
@@ -778,7 +819,9 @@ export async function processarTurno(
             modelo: sessao.modelo ?? parametros.modelo,
             temperatura: parametros.temperatura,
             maxTokens: parametros.maxTokens,
-            correcao: correcoes > 0 ? validacao.problemas.join(', ') : null,
+            correcao: correcoes > 0
+              ? `${validacao.problemas.join(', ')}; ${orientacaoCorrecao(validacao.problemas)}`
+              : null,
             continuacao,
           });
         } catch (erro) {
@@ -842,6 +885,11 @@ export async function processarTurno(
           perguntaIdentidade: perguntaSobreIdentidade(mensagemSegura),
         });
         if (validacao.valido) break;
+        respostasRejeitadas.push({
+          passo: correcoes + 1,
+          texto: mascararDadosSensiveis(resposta.texto).replace(/\s+/g, ' ').trim().slice(0, 600),
+          problemas: [...validacao.problemas],
+        });
         correcoes += 1;
         if (correcoes >= Math.max(1, parametros.maxTentativas)) break;
       }
@@ -850,8 +898,10 @@ export async function processarTurno(
     const uso = somarUso(usos);
     uso.chamadasFerramenta = estado.ferramentas.length;
     uso.simulado = extracaoSimulada;
-    const textoFinal = !falha && validacao.valido ? validacao.texto : respostaSegura();
-    const partes = !falha && validacao.valido ? validacao.partes : [respostaSegura()];
+    const exigeHumano = Boolean(falha) || validacao.problemas.some((motivo) => MOTIVOS_ENCAMINHAMENTO.has(motivo));
+    const textoFallback = exigeHumano ? respostaSegura() : RESPOSTA_COMERCIAL_SEGURA;
+    const textoFinal = !falha && validacao.valido ? validacao.texto : textoFallback;
+    const partes = !falha && validacao.valido ? validacao.partes : [textoFallback];
     const bloqueios = falha ? [falha] : (validacao.valido ? [] : validacao.problemas);
     const diagnostico = {
       fatos: estado.fatos,
@@ -862,15 +912,18 @@ export async function processarTurno(
         principal: principal ? `${principal.nome} v${principal.versao}` : 'ativo',
       },
       permissoes: {
+        niveis: niveisPermissaoDaAvaliacao(estado.avaliacao),
         podeApresentarOferta: estado.avaliacao.podeApresentarOferta,
         podeEnviarLink: podeEnviarLink(estado),
         produtosPermitidos: estado.produtosPermitidos,
       },
       ferramentas: estado.ferramentas,
       bloqueios,
+      respostasRejeitadas,
       correcoes,
       uso: { ...uso },
       respostaSegura: Boolean(falha) || !validacao.valido,
+      encaminhamentoHumano: exigeHumano,
     };
 
     const ordemResposta = await inteligenciaRepo.proximaOrdem(sessaoId);
@@ -904,7 +957,8 @@ export async function processarTurno(
     const mensagens = await inteligenciaRepo.listarMensagens(sessaoId);
     return {
       sessao: atualizada!, mensagens, avaliacao: estado.avaliacao, ferramentas: estado.ferramentas,
-      bloqueios, correcoes, uso, respostaSegura: Boolean(falha) || !validacao.valido, diagnostico,
+      bloqueios, correcoes, uso, respostaSegura: Boolean(falha) || !validacao.valido,
+      encaminhamentoHumano: exigeHumano, respostasRejeitadas, diagnostico,
     };
   } finally {
     turnosEmAndamento.delete(sessaoId);

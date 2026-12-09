@@ -4,7 +4,21 @@ Atualizado em: 2026-12-09
 
 ## Fase atual
 
-**Etapa 3.2 — correção da autoridade, intenção e consumo da inteligência.** A Etapa 3.1 foi aprovada com ressalvas e a homologação real expôs recomendações Ton para perfil Stone. A causa raiz foi corrigida no backend: autorizações filtradas por marca e elegibilidade, ferramentas selecionadas por perfil, prompt composto por blocos pertinentes, validador semântico de produto/marca, intenção contextual e diagnóstico por turno no laboratório. A Etapa 4 não foi iniciada. O guia de homologação está em `docs/12-guia-implantacao.md`.
+**Etapa 3.3 — autonomia conversacional e informação geral.** A homologação real da Etapa 3.2 mostrou comportamento burocrático, bloqueio indevido de informação geral e encaminhamento humano por falta de faturamento. O backend passou a separar controle comercial determinístico de autonomia conversacional, com quatro níveis de permissão, catálogo informativo antes da classificação, qualificação flexível, validador com menos falsos positivos e registro de respostas rejeitadas. Os prompts V2 foram preservados. A Etapa 4 não foi iniciada. O guia de homologação está em `docs/12-guia-implantacao.md`.
+
+## Entregue na Etapa 3.3
+
+**Princípio.** O backend controla permissões comerciais; a IA controla a conversa. Classificação, território, elegibilidade, condições, descontos, links, transições e ações externas continuam determinísticos. A próxima ação passou a indicar uma necessidade pendente, não a próxima mensagem obrigatória.
+
+**Quatro níveis.** `avaliacao.niveisPermissao` separa informação geral, recomendação personalizada, oferta comercial e execução comercial. O laboratório exibe os níveis no diagnóstico. É possível explicar sem recomendar, recomendar sem ofertar e ofertar sem executar.
+
+**Catálogo e validador.** `consultar_produtos` é sempre exposto como catálogo informativo, sem preços, taxas ou links. O validador deixou de bloquear qualquer menção a “taxa”, “oferta” ou “promoção”: a oferta só é bloqueada com valor, desconto, cupom, promoção, link ou condição numérica. Menção neutra a produto é permitida; recomendação exige marcador de escolha ou indicação. `orientacaoCorrecao` oferece alternativas ao modelo.
+
+**Qualificação flexível.** O prompt prioriza responder à dúvida do cliente antes de retomar a qualificação. Ausência de faturamento não encerra a conversa nem aciona humano; o fallback comercial explica soluções e retoma a coleta. Objeções foram ampliadas para “mercado pago”, “já uso” e “outra maquininha”.
+
+**Diagnóstico.** `respostasRejeitadas` são mascaradas e persistidas com motivo, problemas e texto recusado. `encaminhamentoHumano` e `objetivoPendente` entram no diagnóstico. A correção do registro de resultados de ferramentas elimina retorno antecipado.
+
+**Prompts.** Os prompts V2 publicados e seus rascunhos existentes não foram alterados. Nenhuma versão foi publicada automaticamente. A suíte passou de 87 para 90 testes, todos aprovados. O diagnóstico e o checklist estão em `docs/evidencias/etapa-3.3-diagnostico.md` e `docs/evidencias/etapa-3.3-criterios.md`.
 
 ## Entregue na Etapa 3.2
 
@@ -86,6 +100,12 @@ Atualizado em: 2026-12-09
 | Evidência | Arquivo |
 |---|---|
 | Guia de implantação para homologação | [`12-guia-implantacao.md`](12-guia-implantacao.md) |
+| Diagnóstico da causa raiz e correções da Etapa 3.3 | [`evidencias/etapa-3.3-diagnostico.md`](evidencias/etapa-3.3-diagnostico.md) |
+| Checklist de aceitação da Etapa 3.3 | [`evidencias/etapa-3.3-criterios.md`](evidencias/etapa-3.3-criterios.md) |
+| Saída final de `npm test` (90/90) | [`evidencias/etapa-3.3-testes.txt`](evidencias/etapa-3.3-testes.txt) |
+| Typecheck da Etapa 3.3 | [`evidencias/etapa-3.3-typecheck.txt`](evidencias/etapa-3.3-typecheck.txt) |
+| Build da Etapa 3.3 | [`evidencias/etapa-3.3-build.txt`](evidencias/etapa-3.3-build.txt) |
+| Laboratório com níveis de permissão e catálogo informativo | [`evidencias/etapa-3.3-laboratorio.webp`](evidencias/etapa-3.3-laboratorio.webp) |
 | Diagnóstico da causa raiz e correções da Etapa 3.2 | [`evidencias/etapa-3.2-diagnostico.md`](evidencias/etapa-3.2-diagnostico.md) |
 | Checklist de aceitação da Etapa 3.2 | [`evidencias/etapa-3.2-criterios.md`](evidencias/etapa-3.2-criterios.md) |
 | Saída final de `npm test` (87/87) | [`evidencias/etapa-3.2-testes.txt`](evidencias/etapa-3.2-testes.txt) |
@@ -143,10 +163,10 @@ A suíte completa continua passando: autenticação local, RLS, configurações,
 | Primeiro login real pelo Supabase e vínculo do administrador | O código do painel e da API está pronto; falta configurar o projeto e validar com credenciais reais | Homologação |
 | Número e token do WhatsApp Business | Integração real | Etapa 5 |
 | Chave da OpenAI e validação do modelo real | O modo simulado cobre desenvolvimento e testes; a qualidade do modelo real não foi validada | Atendimento real |
-| Homologação real da Etapa 3.2 pelo proprietário | A correção foi validada por testes adversariais e modo simulado; falta repetir o cenário Stone/Ton com a chave e os dados reais | Aceite da etapa |
+| Homologação real da Etapa 3.3 pelo proprietário | A autonomia conversacional foi validada por testes adversariais e modo simulado; falta repetir “quero uma máquina” / “ainda não sei meu faturamento” com GPT-5.2/GPT-4.1 Mini no Railway | Aceite da etapa |
 | Link do banco de currículos e valores definitivos de desconto, parcelamento e cadência | Parâmetros parametrizáveis; nenhum valor definitivo foi inventado | Definição pela operação |
 
-Nenhuma pendência impede o desenvolvimento local da Etapa 4; a chave real é necessária para validar a qualidade do modelo em produção.
+A homologação real da 3.3 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
 
 ## Limitações conhecidas
 
