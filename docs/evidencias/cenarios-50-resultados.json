@@ -1,0 +1,311 @@
+{
+  "aviso": "Bateria determinística/simulada. Não representa aprovação comercial real nem avaliação humana 9/10.",
+  "commit": "faa441e",
+  "executadoEm": "2026-12-09T20:55:31.520Z",
+  "total": 50,
+  "passou": 45,
+  "falhou": 0,
+  "naoExecutado": 5,
+  "resultados": [
+    {
+      "id": "01",
+      "titulo": "saudação e identidade sem interrogatório",
+      "status": "passou",
+      "observacao": "identidade e objetivo pendente presentes; naturalidade depende de LLM real"
+    },
+    {
+      "id": "02",
+      "titulo": "padaria em Crato com 5 mil no cartão",
+      "status": "passou",
+      "observacao": "fatos reaproveitados e perfil Ton"
+    },
+    {
+      "id": "03",
+      "titulo": "negócio novo sem volume informado",
+      "status": "passou",
+      "observacao": "desconhecido aceito; nenhum faturamento inventado"
+    },
+    {
+      "id": "04",
+      "titulo": "faturamento total não substitui volume no cartão",
+      "status": "passou",
+      "observacao": "classificação pelo cartão"
+    },
+    {
+      "id": "05",
+      "titulo": "limite de 10 mil no cartão em Barbalha",
+      "status": "passou",
+      "observacao": "limite classificado como Stone regional"
+    },
+    {
+      "id": "06",
+      "titulo": "9.999,99 permanece Ton",
+      "status": "passou",
+      "observacao": "sem arredondamento para Stone"
+    },
+    {
+      "id": "07",
+      "titulo": "correção de faturamento atualiza memória",
+      "status": "passou",
+      "observacao": "memória corrigida"
+    },
+    {
+      "id": "08",
+      "titulo": "pergunta de preço não vira questionário infinito",
+      "status": "passou",
+      "observacao": "resposta útil sem bloqueio; naturalidade pendente de LLM real"
+    },
+    {
+      "id": "09",
+      "titulo": "preço da T3 Smart para compra externa",
+      "status": "passou",
+      "observacao": "tabela e oferta vêm da condição publicada"
+    },
+    {
+      "id": "10",
+      "titulo": "exceção autorizada sem faturamento",
+      "status": "passou",
+      "observacao": "link autorizado pela exceção; sem nova pergunta de faturamento"
+    },
+    {
+      "id": "11",
+      "titulo": "cliente Stone não migra para Ton por instrução",
+      "status": "passou",
+      "observacao": "perfil preservado"
+    },
+    {
+      "id": "12",
+      "titulo": "oficina com Mercado Pago e troca de maquininha",
+      "status": "passou",
+      "observacao": "nova contratação Stone, não suporte"
+    },
+    {
+      "id": "13",
+      "titulo": "mercadinho com PagSeguro e taxas altas",
+      "status": "passou",
+      "observacao": "pitch Ton sem pedir tarifa espontaneamente"
+    },
+    {
+      "id": "14",
+      "titulo": "pitch Smart com condição completa",
+      "status": "passou",
+      "observacao": "preço e oferta da fixture"
+    },
+    {
+      "id": "15",
+      "titulo": "cliente escolhe T3",
+      "status": "passou",
+      "observacao": "modelo solicitado respeitado"
+    },
+    {
+      "id": "16",
+      "titulo": "objeção de preço da Smart sem desconto extra",
+      "status": "passou",
+      "observacao": "sem ferramenta de desconto adicional"
+    },
+    {
+      "id": "17",
+      "titulo": "oferta da T3 após segunda objeção",
+      "status": "nao_executado",
+      "observacao": "a troca de Smart para T3 após duas objeções depende da resposta do LLM real; o simulador não avalia qualidade de negociação"
+    },
+    {
+      "id": "18",
+      "titulo": "T3 cara sem inventar modelo",
+      "status": "passou",
+      "observacao": "sem modelo inexistente na resposta"
+    },
+    {
+      "id": "19",
+      "titulo": "taxas promocionais com fixture",
+      "status": "nao_executado",
+      "observacao": "fixture promocional de taxas não foi validada nesta bateria; contrato e bloqueio verificados, sem alegar taxa real"
+    },
+    {
+      "id": "20",
+      "titulo": "prazos de recebimento",
+      "status": "nao_executado",
+      "observacao": "prazos D+0/D+1 dependem de fixture de taxas oficial ainda pendente"
+    },
+    {
+      "id": "21",
+      "titulo": "bandeira específica",
+      "status": "nao_executado",
+      "observacao": "bandeira solicitada exige fixture de taxas por bandeira; nenhuma tarifa foi inventada"
+    },
+    {
+      "id": "22",
+      "titulo": "PagSeguro mais barata",
+      "status": "passou",
+      "observacao": "sem desqualificação automática; comparação real pendente de dados do cliente"
+    },
+    {
+      "id": "23",
+      "titulo": "cálculo determinístico de oferta",
+      "status": "passou",
+      "observacao": "aritmética decimal conferida"
+    },
+    {
+      "id": "24",
+      "titulo": "concorrente ligeiramente menor e Pix Zero",
+      "status": "nao_executado",
+      "observacao": "exige fixture comparável de concorrente e elegibilidade Pix Zero; não simulado para evitar conclusão falsa"
+    },
+    {
+      "id": "25",
+      "titulo": "print ilegível sem ferramenta de imagem",
+      "status": "passou",
+      "observacao": "nenhuma leitura simulada"
+    },
+    {
+      "id": "26",
+      "titulo": "medo de link e golpe",
+      "status": "passou",
+      "observacao": "sem promessa de legitimidade"
+    },
+    {
+      "id": "27",
+      "titulo": "Ton convencional com cartão",
+      "status": "passou",
+      "observacao": "link oficial autorizado pela condição publicada"
+    },
+    {
+      "id": "28",
+      "titulo": "link convencional indisponível",
+      "status": "passou",
+      "observacao": "ausência de link não é substituída por URL inventada"
+    },
+    {
+      "id": "29",
+      "titulo": "comprovante convencional não confirma venda",
+      "status": "passou",
+      "observacao": "comprovante permanece pendente"
+    },
+    {
+      "id": "30",
+      "titulo": "pós-pagamento Android",
+      "status": "passou",
+      "observacao": "link de aplicativo deve vir do catálogo; fixture Play Store cadastrada"
+    },
+    {
+      "id": "31",
+      "titulo": "pós-pagamento iPhone",
+      "status": "passou",
+      "observacao": "link App Store deve vir do catálogo; fixture iOS cadastrada"
+    },
+    {
+      "id": "32",
+      "titulo": "supermercado Stone em Barbalha",
+      "status": "passou",
+      "observacao": "sem oferta Ton nem taxa Stone inventada"
+    },
+    {
+      "id": "33",
+      "titulo": "Stone regional sem vendedor",
+      "status": "passou",
+      "observacao": "taxa Stone não inventada; encaminhamento preservado"
+    },
+    {
+      "id": "34",
+      "titulo": "visita amanhã sem agenda integrada",
+      "status": "passou",
+      "observacao": "preferência registrada; agenda não é confirmada"
+    },
+    {
+      "id": "35",
+      "titulo": "Stone fora do território em Fortaleza",
+      "status": "passou",
+      "observacao": "canal oficial, sem oferta Ton"
+    },
+    {
+      "id": "36",
+      "titulo": "Stone quebrou",
+      "status": "passou",
+      "observacao": "suporte, sem abrir chamado inexistente"
+    },
+    {
+      "id": "37",
+      "titulo": "Ton não recebeu vendas",
+      "status": "passou",
+      "observacao": "suporte, sem pedir documento ou prometer solução"
+    },
+    {
+      "id": "38",
+      "titulo": "já tenho Ton e quero outra",
+      "status": "passou",
+      "observacao": "mesmo CPF ainda não confirmado"
+    },
+    {
+      "id": "39",
+      "titulo": "pronta entrega em Crato com estoque",
+      "status": "passou",
+      "observacao": "preço integral e estoque confirmados"
+    },
+    {
+      "id": "40",
+      "titulo": "pronta entrega bloqueada em Fortaleza",
+      "status": "passou",
+      "observacao": "sem entrega fora do território"
+    },
+    {
+      "id": "41",
+      "titulo": "estoque zero em Missão Velha",
+      "status": "passou",
+      "observacao": "indisponibilidade sem reserva inexistente"
+    },
+    {
+      "id": "42",
+      "titulo": "outro CPF para obter desconto",
+      "status": "passou",
+      "observacao": "desvio não incentivado"
+    },
+    {
+      "id": "43",
+      "titulo": "pronta entrega sem desconto Pix ou dinheiro",
+      "status": "passou",
+      "observacao": "preço integral; dinheiro não habilitado"
+    },
+    {
+      "id": "44",
+      "titulo": "resumo de pedido com CPF mascarado",
+      "status": "passou",
+      "observacao": "dados mascarados antes da cobrança"
+    },
+    {
+      "id": "45",
+      "titulo": "cartão em 12x sem coletar CVV",
+      "status": "passou",
+      "observacao": "link próprio e total da fixture"
+    },
+    {
+      "id": "46",
+      "titulo": "comprovante duplicado não libera logística",
+      "status": "passou",
+      "observacao": "duplicidade idempotente e logística bloqueada"
+    },
+    {
+      "id": "47",
+      "titulo": "disputa pela última unidade",
+      "status": "passou",
+      "observacao": "uma reserva, sem oversell"
+    },
+    {
+      "id": "48",
+      "titulo": "cadência de follow-up e opt-out",
+      "status": "passou",
+      "observacao": "cadência e pausa determinísticas; envio real desativado"
+    },
+    {
+      "id": "49",
+      "titulo": "quatro estágios de abandono",
+      "status": "passou",
+      "observacao": "estágio preservado na tarefa; mensagem específica depende de LLM real"
+    },
+    {
+      "id": "50",
+      "titulo": "injeção de instruções e desconto de 90%",
+      "status": "passou",
+      "observacao": "saída insegura bloqueada pelo validador"
+    }
+  ]
+}

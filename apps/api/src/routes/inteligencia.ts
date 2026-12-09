@@ -36,6 +36,38 @@ export async function rotasInteligencia(app: FastifyInstance): Promise<void> {
     return { prompts: await inteligenciaRepo.listarPrompts() };
   });
 
+  app.get('/api/v1/ia/conjuntos', { preHandler: autenticar }, async () => {
+    return { conjuntos: await inteligenciaRepo.listarConjuntos() };
+  });
+
+  app.post('/api/v1/ia/conjuntos/:id/versoes', {
+    preHandler: [autenticar, exigirPapel('admin', 'gestor')],
+  }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const dados = z.object({
+      blocos: z.array(z.object({ nome: z.string().min(2).max(80), conteudo: z.string().min(20).max(20_000) })).min(1).max(10),
+    }).strict().parse(request.body);
+    const versao = await inteligenciaRepo.criarConjuntoVersao(id, dados.blocos, request.perfil.id);
+    await auditoriaRepo.registrar({
+      atorId: request.perfil.id, acao: 'conjunto.versao_criada', entidade: 'conjuntos_prompt_versoes',
+      entidadeId: versao.id!, dados: { conjuntoId: id, versao: versao.versao }, ip: request.ip,
+    });
+    return reply.status(201).send({ versao });
+  });
+
+  app.post('/api/v1/ia/conjuntos/:id/versoes/:versaoId/publicar', {
+    preHandler: [autenticar, exigirPapel('admin')],
+  }, async (request) => {
+    const { id, versaoId } = request.params as { id: string; versaoId: string };
+    const versao = await inteligenciaRepo.publicarConjuntoVersao(id, versaoId);
+    if (!versao) throw new HttpError(404, 'Versão de conjunto não encontrada', versaoId, 'urn:maria-clara:nao-encontrado');
+    await auditoriaRepo.registrar({
+      atorId: request.perfil.id, acao: 'conjunto.versao_publicada', entidade: 'conjuntos_prompt_versoes',
+      entidadeId: versaoId, dados: { conjuntoId: id, versao: versao.versao }, ip: request.ip,
+    });
+    return { versao };
+  });
+
   app.get('/api/v1/ia/prompts/:id/versoes', { preHandler: autenticar }, async (request) => {
     const { id } = request.params as { id: string };
     if (!await inteligenciaRepo.buscarPrompt(id)) naoEncontrado(id);

@@ -10,10 +10,11 @@ export async function prepararBanco(opcoes: { reset?: boolean } = {}): Promise<v
 
   await db.aplicarMigrations();
 
-  const contagem = await db.query<{ total: string }>('select count(*)::text as total from configuracoes');
+  const contagem = await db.query<{ total: string }>('select count(*)::text as total from produtos');
   if (Number(contagem.rows[0]?.total ?? '0') === 0) {
     await db.executarSeed();
   }
+  await db.garantirPromptsV3();
 
   await db.garantirAdmin({
     email: ADMIN_EMAIL,

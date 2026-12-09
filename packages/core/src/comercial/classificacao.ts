@@ -7,6 +7,9 @@ export type FonteFaturamento = 'informado' | 'projetado' | 'faixa' | 'ausente';
 
 export interface FatosFaturamento {
   negocioEmOperacao?: boolean | null;
+  /** Vendas mensais no cartão; tem precedência sobre o faturamento total. */
+  volumeCartaoMensal?: Decimal.Value | null;
+  volumeCartaoProjetado?: Decimal.Value | null;
   faturamentoInformado?: Decimal.Value | null;
   faturamentoProjetado?: Decimal.Value | null;
   faturamentoMin?: Decimal.Value | null;
@@ -54,8 +57,10 @@ export function classificarFaturamento(
     ? limiteDecimal.toNumber()
     : LIMITE_STONE_PADRAO;
 
-  const informado = positivoOuNulo(numero(fatos.faturamentoInformado));
-  const projetado = positivoOuNulo(numero(fatos.faturamentoProjetado));
+  const volumeCartao = positivoOuNulo(numero(fatos.volumeCartaoMensal));
+  const volumeCartaoProjetado = positivoOuNulo(numero(fatos.volumeCartaoProjetado));
+  const informado = volumeCartao ?? positivoOuNulo(numero(fatos.faturamentoInformado));
+  const projetado = volumeCartaoProjetado ?? positivoOuNulo(numero(fatos.faturamentoProjetado));
   const minimo = positivoOuNulo(numero(fatos.faturamentoMin));
   const maximo = positivoOuNulo(numero(fatos.faturamentoMax));
   const faixaMin = positivoOuNulo(numero(fatos.faixaMin));

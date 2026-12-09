@@ -6,8 +6,13 @@ import { api, ApiError } from '../lib/api';
 
 interface Prompt { id: string; nome: string; versao_id: string | null; versao: number | null; }
 interface Versao { id: string; prompt_id: string; versao: number; conteudo: string; ativo: boolean; }
+interface Conjunto {
+  id: string; codigo: string; nome: string; versao_id: string | null; versao: number | null;
+  blocos: Array<{ nome: string; conteudo: string }> | null; publicado: boolean | null;
+}
 interface Sessao {
   id: string; nome: string; modo: 'simulado' | 'openai'; modelo: string | null; prompt_versao_id: string | null;
+  conjunto_versao_id?: string | null; conjunto_codigo?: string | null; conjunto_versao?: number | null;
   criado_em: string; memoria: Record<string, unknown>; resumo: string | null; tokens_entrada: number;
   tokens_saida: number; custo_estimado: string; avaliacao: string | null; observacoes: string | null;
   lead_perfil?: string; prompt_nome?: string | null; prompt_versao?: number | null;
@@ -21,10 +26,11 @@ interface Mensagem {
 interface Diagnostico {
   fatos?: Record<string, unknown>;
   avaliacao?: { classificacao?: { perfil?: string; status?: string; motivo?: string }; territorio?: { resultado?: string } | null; intencao?: { intencao?: string }; funil?: string | null; proximaAcao?: string | null; camposFaltantes?: string[]; podeApresentarOferta?: boolean };
-  prompt?: { blocos?: string[]; principal?: string };
+  prompt?: { blocos?: string[]; principal?: string; conjunto?: 'v2' | 'v3'; conjuntoVersao?: string | null };
   permissoes?: {
     niveis?: { informacaoGeral?: boolean; recomendacao?: boolean; oferta?: boolean; execucao?: boolean };
     podeApresentarOferta?: boolean; podeEnviarLink?: boolean; produtosPermitidos?: Array<{ nome: string; marca?: string | null }>;
+    v3?: { fluxo?: string; precoPublico?: boolean; oferta?: boolean; link?: boolean; execucao?: boolean; encaminhamento?: boolean };
   };
   bloqueios?: string[]; correcoes?: number; encaminhamentoHumano?: boolean;
   respostasRejeitadas?: Array<{ passo: number; texto: string; problemas: string[] }>;
@@ -59,11 +65,13 @@ export function Laboratorio() {
   const [parametros, setParametros] = useState<Parametros | null>(null);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [versoes, setVersoes] = useState<Versao[]>([]);
+  const [conjuntos, setConjuntos] = useState<Conjunto[]>([]);
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null);
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [nome, setNome] = useState('conversa de teste');
   const [modo, setModo] = useState<'simulado' | 'openai'>('simulado');
   const [versaoId, setVersaoId] = useState('');
+  const [conjuntoVersaoId, setConjuntoVersaoId] = useState('');
   const [rascunho, setRascunho] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [observacoes, setObservacoes] = useState('');
@@ -78,14 +86,16 @@ export function Laboratorio() {
   async function carregar() {
     setCarregando(true);
     try {
-      const [lista, p] = await Promise.all([
+      const [lista, p, c] = await Promise.all([
         api<{ sessoes: Sessao[]; uso: Uso; parametros: Parametros } & UsoSeparado>('/api/v1/laboratorio/sessoes', { token }),
         api<{ prompts: Prompt[] }>('/api/v1/ia/prompts', { token }),
+        api<{ conjuntos: Conjunto[] }>('/api/v1/ia/conjuntos', { token }),
       ]);
       setSessoes(lista.sessoes);
       setUso({ ...lista.uso, usoSimulado: lista.usoSimulado, usoReal: lista.usoReal });
       setParametros(lista.parametros);
       setPrompts(p.prompts);
+      setConjuntos(c.conjuntos);
       const todas = await Promise.all(p.prompts.map((prompt) => api<{ versoes: Versao[] }>(`/api/v1/ia/prompts/${prompt.id}/versoes`, { token })));
       setVersoes(todas.flatMap((resposta) => resposta.versoes));
       if (!selecionada && lista.sessoes[0]) {
@@ -117,7 +127,9 @@ export function Laboratorio() {
   async function criarSessao() {
     setErro(null);
     try {
-      const corpo: Record<string, unknown> = { nome, modo, promptVersaoId: versaoId || null };
+      const corpo: Record<string, unknown> = {
+        nome, modo, promptVersaoId: versaoId || null, conjuntoVersaoId: conjuntoVersaoId || null,
+      };
       if (rascunho.trim()) corpo.promptRascunho = { identidade: rascunho };
       const resposta = await api<{ sessao: Sessao }>('/api/v1/laboratorio/sessoes', { metodo: 'POST', corpo, token });
       setSelecionada(resposta.sessao.id);
@@ -222,6 +234,16 @@ export function Laboratorio() {
                   {versoesPorPrompt.map((versao) => <option key={versao.id} value={versao.id}>{versao.nome} v{versao.versao}{versao.ativo ? ' (ativa)' : ' (rascunho)'}</option>)}
                 </select>
               </Campo>
+              <Campo rotulo="conjunto comercial" dica="V3 permanece em rascunho até publicação explícita">
+                <select className={entrada} value={conjuntoVersaoId} onChange={(e) => setConjuntoVersaoId(e.target.value)}>
+                  <option value="">V2 — blocos ativos</option>
+                  {conjuntos.filter((conjunto) => conjunto.versao_id).map((conjunto) => (
+                    <option key={conjunto.versao_id!} value={conjunto.versao_id!}>
+                      {conjunto.codigo} v{conjunto.versao} {conjunto.publicado ? '(publicado)' : '(rascunho)'}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
               <Campo rotulo="rascunho de identidade" dica="opcional; não altera a versão publicada">
                 <textarea className={`${entrada} min-h-20`} value={rascunho} onChange={(e) => setRascunho(e.target.value)} placeholder="teste uma redação nova aqui" />
               </Campo>
@@ -251,7 +273,7 @@ export function Laboratorio() {
               <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
                 <div className="flex items-center gap-2">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-white"><Bot size={17} /></div>
-                  <div><p className="text-sm font-semibold text-slate-900">maria clara <span className="text-xs font-normal text-slate-500">· laboratório</span></p><p className="text-[11px] text-slate-500">{detalhe.sessao.modo} · {detalhe.sessao.modelo ?? 'modelo configurado'} · prompt {detalhe.sessao.prompt_versao ? `v${detalhe.sessao.prompt_versao}` : 'ativo'}</p></div>
+                  <div><p className="text-sm font-semibold text-slate-900">maria clara <span className="text-xs font-normal text-slate-500">· laboratório</span></p><p className="text-[11px] text-slate-500">{detalhe.sessao.modo} · {detalhe.sessao.modelo ?? 'modelo configurado'} · {detalhe.sessao.conjunto_codigo ? `${detalhe.sessao.conjunto_codigo} v${detalhe.sessao.conjunto_versao}` : 'V2'} · prompt {detalhe.sessao.prompt_versao ? `v${detalhe.sessao.prompt_versao}` : 'ativo'}</p></div>
                 </div>
                 <Botao variante="secundario" onClick={() => void reiniciar()}><RotateCcw size={14} /> reiniciar</Botao>
               </header>
@@ -311,9 +333,11 @@ export function Laboratorio() {
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">próxima ação</span><p className="font-semibold">{diagnostico?.avaliacao?.proximaAcao ?? detalhe.avaliacao.proximaAcao ?? '—'}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">oferta</span><p className="font-semibold">{diagnostico?.permissoes?.podeApresentarOferta ?? detalhe.avaliacao.podeApresentarOferta ? 'liberada' : 'bloqueada'}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">link</span><p className="font-semibold">{diagnostico?.permissoes?.podeEnviarLink ? 'liberado' : 'bloqueado'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">fluxo V3</span><p className="font-semibold">{diagnostico?.permissoes?.v3?.fluxo ?? 'V2'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">preço público</span><p className="font-semibold">{diagnostico?.permissoes?.v3?.precoPublico ? 'liberado' : 'bloqueado'}</p></div>
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">motivo: {diagnostico?.avaliacao?.classificacao?.motivo ?? detalhe.avaliacao.classificacao.motivo}</p>
-                <p className="mt-1 text-[11px] text-slate-500">blocos: {diagnostico?.prompt?.blocos?.join(', ') || '—'}</p>
+                <p className="mt-1 text-[11px] text-slate-500">conjunto: {diagnostico?.prompt?.conjuntoVersao ?? 'V2'} · blocos: {diagnostico?.prompt?.blocos?.join(', ') || '—'}</p>
                 <p className="mt-1 text-[11px] text-slate-500">pendências: {diagnostico?.avaliacao?.camposFaltantes?.join(', ') || '—'}</p>
                 {diagnostico?.uso && <p className="mt-1 text-[11px] text-slate-500">tokens: {diagnostico.uso.tokensEntrada ?? 0} entrada ({diagnostico.uso.tokensEntradaCache ?? 0} cache) + {diagnostico.uso.tokensSaida ?? 0} saída · r$ {Number(diagnostico.uso.custoEstimado ?? 0).toFixed(5)}</p>}
               </section>

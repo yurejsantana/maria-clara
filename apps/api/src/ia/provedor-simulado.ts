@@ -155,7 +155,7 @@ export function extrairFatosSimulados(texto: string): Record<string, unknown> {
   if (cidade?.[1]) {
     fatos.cidade = cidade[1].replace(/\b(?:e|é|no|na|de)\b.*$/i, '').trim().slice(0, 80);
   }
-  if (/(nao comecei|ainda nao (?:abri|comecei)|vou (?:abrir|comecar)|negocio novo|ainda nao opera)/.test(normal)) {
+  if (/(nao comecei|ainda nao (?:abri|comecei)|estou abrindo|abrindo (?:uma )?loja|vou (?:abrir|comecar)|negocio novo|ainda nao opera)/.test(normal)) {
     fatos.negocioEmOperacao = false;
   } else if (/(ja (?:tenho|funciona|opero)|meu negocio funciona|estou no mercado)/.test(normal)) {
     fatos.negocioEmOperacao = true;
@@ -177,6 +177,8 @@ export function extrairFatosSimulados(texto: string): Record<string, unknown> {
   }
   if (/(quero|preciso|penso em|pensando em)\s+(?:uma\s+)?stone|stone/.test(normal)) fatos.marcaInteresse = 'stone';
   else if (/(quero|preciso|penso em|pensando em)\s+(?:uma\s+)?ton|ton/.test(normal)) fatos.marcaInteresse = 'ton';
+  const modelo = texto.match(/\b(t3 smart|t3|t2|t1)\b/i);
+  if (modelo?.[1]) fatos.modelo = modelo[1].toUpperCase();
   if (/(contratar|nova maquininha|maquininha nova|quero uma maquin|quero uma maquina)/.test(normal)) {
     fatos.intencao = fatos.tipoCliente === 'cliente_stone' || fatos.tipoCliente === 'cliente_ton' ? 'contratacao_adicional' : 'nova_contratacao';
     if (!fatos.tipoCliente) fatos.tipoCliente = 'novo';

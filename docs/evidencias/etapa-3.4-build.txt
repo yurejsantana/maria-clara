@@ -1,0 +1,47 @@
+
+> maria-clara@0.1.0 build
+> npm run build --workspace @maria-clara/web && npm run build --workspace @maria-clara/api && npm run build --workspace @maria-clara/worker
+
+
+> @maria-clara/web@0.1.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1649 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.55 kB │ gzip:   0.34 kB
+dist/assets/index-Cfl9yYGU.css   29.21 kB │ gzip:   6.25 kB
+dist/assets/index-B340B-ZM.js   954.39 kB │ gzip: 243.47 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 4.47s
+
+> @maria-clara/api@0.1.0 build
+> esbuild src/server.ts src/cli/migrate.ts src/cli/seed.ts src/cli/admin.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:fastify --external:@fastify/* --external:jose --external:pg --external:zod --external:dotenv
+
+
+  dist/server.js           405.2kb
+  dist/cli/seed.js          91.7kb
+  dist/cli/admin.js         88.4kb
+  dist/cli/migrate.js       88.3kb
+  dist/server.js.map       819.2kb
+  dist/cli/seed.js.map     266.3kb
+  dist/cli/admin.js.map    244.3kb
+  dist/cli/migrate.js.map  242.3kb
+
+⚡ Done in 38ms
+
+> @maria-clara/worker@0.1.0 build
+> esbuild src/worker.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:pg --external:dotenv
+
+
+  dist/worker.js      107.8kb
+  dist/worker.js.map  284.0kb
+
+⚡ Done in 17ms
+BUILD_EXIT=0

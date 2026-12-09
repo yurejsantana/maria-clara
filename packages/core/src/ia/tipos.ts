@@ -1,4 +1,5 @@
 import type { ContextoDecisaoIA, FatosExtraidosIA } from '../comercial/ia';
+import type { ContextoComercialV3, PermissoesComerciaisV3 } from '../comercial/v3';
 
 export type ModoIA = 'simulado' | 'openai';
 export type PapelMensagemIA = 'cliente' | 'maria_clara' | 'sistema';
@@ -22,7 +23,11 @@ export interface DadosClientePrompt {
   resumo?: string | null;
   ferramentas?: unknown;
   objecao?: boolean;
+  objecaoV3?: string | null;
   niveisPermissao?: NiveisPermissaoComercial;
+  conjunto?: 'v2' | 'v3';
+  contextoV3?: ContextoComercialV3 | null;
+  permissoesV3?: PermissoesComerciaisV3 | null;
 }
 
 export interface NiveisPermissaoComercial {

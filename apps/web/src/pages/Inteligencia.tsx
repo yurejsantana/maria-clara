@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, GitCompareArrows, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { BookOpen, GitCompareArrows, RotateCcw, Save, ShieldCheck, Sparkles, Truck } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { Alerta, BadgeEstado, Botao, Campo, entrada, Modal, Vazio } from '../components/ui';
 import { api, ApiError } from '../lib/api';
@@ -15,11 +15,26 @@ interface Versao {
 interface Objecao {
   id: string; categoria: string; gatilhos: string[]; orientacao: string; exemplo: string | null; ativo: boolean;
 }
+interface Condicao {
+  id: string; codigo: 'ton_convencional' | 'ton_pronta_entrega'; versao: number; produto_id: string | null;
+  produto_nome: string | null; valor_tabela: string | null; desconto_percentual: string; parcelas_max: number;
+  link_contratacao: string | null; link_cartao: string | null; frete_gratis: boolean; prazo_min_dias: number | null;
+  prazo_max_dias: number | null; simulacao: boolean; publicada: boolean; vigencia_inicio: string;
+  vigencia_fim: string | null; territorio: string[];
+}
+interface Produto { id: string; codigo: string; nome: string; marca: string; ativo: boolean; }
+interface Estoque { produtoId: string; codigo: string; nome: string; quantidade: number; reservado: number; disponivel: number; }
 interface Conhecimento {
   id: string; titulo: string; conteudo: string; marca: 'ton' | 'stone' | null; tags: string[]; ativo: boolean;
 }
+interface Pedido {
+  id: string; leadId: string; produtoId: string; status: string; nomeCompleto: string;
+  cpfMascarado: string; valorTabela: number; descontoPercentual: number; parcelas: number;
+  total: number; frete: number; meioPagamento: 'pix' | 'cartao'; reservaExpiraEm: string | null;
+  pagamentoConfirmadoEm: string | null; simulado: boolean; criadoEm: string;
+}
 
-const ABAS = ['prompts', 'objecoes', 'conhecimento'] as const;
+const ABAS = ['prompts', 'condicoes', 'pedidos', 'objecoes', 'conhecimento'] as const;
 type Aba = (typeof ABAS)[number];
 
 export function Inteligencia() {
@@ -29,6 +44,11 @@ export function Inteligencia() {
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [objecoes, setObjecoes] = useState<Objecao[]>([]);
   const [conhecimentos, setConhecimentos] = useState<Conhecimento[]>([]);
+  const [condicoes, setCondicoes] = useState<Condicao[]>([]);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [estoque, setEstoque] = useState<Estoque[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [condicaoEditando, setCondicaoEditando] = useState<Record<string, unknown> | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState<string | null>(null);
@@ -43,14 +63,22 @@ export function Inteligencia() {
   async function carregar() {
     setCarregando(true);
     try {
-      const [p, o, c] = await Promise.all([
+      const [p, o, c, v, pr, es, pe] = await Promise.all([
         api<{ prompts: Prompt[] }>('/api/v1/ia/prompts', { token }),
         api<{ objecoes: Objecao[] }>('/api/v1/ia/objecoes', { token }),
         api<{ conhecimentos: Conhecimento[] }>('/api/v1/ia/conhecimento', { token }),
+        api<{ condicoes: Condicao[] }>('/api/v1/comercial/v3/condicoes', { token }),
+        api<{ produtos: Produto[] }>('/api/v1/produtos', { token }),
+        api<{ estoque: Estoque[] }>('/api/v1/comercial/v3/estoque', { token }),
+        api<{ pedidos: Pedido[] }>('/api/v1/comercial/v3/pedidos', { token }),
       ]);
       setPrompts(p.prompts);
       setObjecoes(o.objecoes);
       setConhecimentos(c.conhecimentos);
+      setCondicoes(v.condicoes);
+      setProdutos(pr.produtos);
+      setEstoque(es.estoque);
+      setPedidos(pe.pedidos);
       if (!selecionado && p.prompts[0]) {
         setSelecionado(p.prompts[0].id);
         setTexto(p.prompts[0].conteudo ?? '');
@@ -121,6 +149,50 @@ export function Inteligencia() {
       await carregar();
     } catch (falha) {
       setErro(falha instanceof ApiError ? falha.message : 'Falha ao restaurar versão');
+    }
+  }
+
+  async function salvarCondicao() {
+    if (!condicaoEditando) return;
+    try {
+      await api('/api/v1/comercial/v3/condicoes', { metodo: 'POST', corpo: condicaoEditando, token });
+      setCondicaoEditando(null);
+      setAviso('nova versão da condição criada; versões anteriores permanecem no histórico');
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao salvar condição');
+    }
+  }
+
+  async function salvarEstoque(item: Estoque, quantidade: number) {
+    try {
+      await api('/api/v1/comercial/v3/estoque', {
+        metodo: 'POST', corpo: { produtoId: item.produtoId, quantidade }, token,
+      });
+      setAviso(`estoque de ${item.nome} atualizado`);
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao atualizar estoque');
+    }
+  }
+
+  async function confirmarPagamentoPedido(pedido: Pedido) {
+    try {
+      await api(`/api/v1/comercial/v3/pedidos/${pedido.id}/pagamento/confirmar`, { metodo: 'POST', token });
+      setAviso(`pagamento de ${pedido.nomeCompleto} confirmado manualmente`);
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao confirmar pagamento');
+    }
+  }
+
+  async function cancelarPedido(pedido: Pedido) {
+    try {
+      await api(`/api/v1/comercial/v3/pedidos/${pedido.id}/cancelar`, { metodo: 'POST', token });
+      setAviso(`pedido de ${pedido.nomeCompleto} cancelado`);
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao cancelar pedido');
     }
   }
 
@@ -196,7 +268,7 @@ export function Inteligencia() {
             onClick={() => setAba(item)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${aba === item ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
           >
-            {item === 'prompts' ? 'prompts e personalidade' : item === 'objecoes' ? 'objeções' : 'base de conhecimento'}
+            {item === 'prompts' ? 'prompts e personalidade' : item === 'condicoes' ? 'condições V3' : item === 'pedidos' ? 'pedidos e reservas' : item === 'objecoes' ? 'objeções' : 'base de conhecimento'}
           </button>
         ))}
       </div>
@@ -254,6 +326,79 @@ export function Inteligencia() {
             )}
           </section>
         </div>
+      ) : aba === 'condicoes' ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">condições por fluxo</h2>
+              <p className="text-sm text-slate-500">versões imutáveis e publicadas explicitamente. valores simulados não podem ser publicados.</p>
+            </div>
+            {podeEditar && <Botao onClick={() => setCondicaoEditando({
+              codigo: 'ton_convencional', produtoId: produtos.find((p) => p.codigo === 't3_smart')?.id ?? null,
+              valorTabela: null, descontoPercentual: 0, parcelasMax: 12, jurosPercentual: 0,
+              freteGratis: false, prazoMinDias: null, prazoMaxDias: null, linkContratacao: null,
+              linkCartao: null, pixChaveMascarada: null, pixBeneficiario: null, territorio: ['crato', 'barbalha', 'jardim', 'porteiras', 'missao velha'],
+              aplicativos: {}, canais: {}, simulacao: true, vigenciaInicio: new Date().toISOString().slice(0, 10),
+              vigenciaFim: null, publicada: false,
+            })}>nova versão</Botao>}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {condicoes.map((item) => (
+              <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">{item.codigo === 'ton_pronta_entrega' ? <Truck size={16} className="text-brand-600" /> : <ShieldCheck size={16} className="text-brand-600" />}<h3 className="text-sm font-semibold">{item.codigo}</h3></div>
+                  <div className="flex gap-1"><BadgeEstado estado={`v${item.versao}`} /><BadgeEstado estado={item.publicada ? 'publicado' : 'rascunho'} /></div>
+                </div>
+                <p className="mt-2 text-sm text-slate-700">{item.produto_nome ?? 'sem produto'} · r$ {Number(item.valor_tabela ?? 0).toFixed(2)} · {Number(item.desconto_percentual)}% · até {item.parcelas_max}x</p>
+                <p className="mt-1 text-xs text-slate-500">{item.simulacao ? 'simulação' : 'condição real'} · frete {item.frete_gratis ? 'grátis' : 'não incluído'} · vigência {item.vigencia_inicio}{item.vigencia_fim ? ` a ${item.vigencia_fim}` : ''}</p>
+                {item.link_contratacao && <p className="mt-1 truncate text-xs text-brand-700">{item.link_contratacao}</p>}
+              </article>
+            ))}
+            {condicoes.length === 0 && <Vazio titulo="nenhuma condição" descricao="cadastre uma versão simulada para homologar os fluxos." />}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <h3 className="text-sm font-semibold">estoque local</h3>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              {estoque.map((item) => (
+                <div key={item.produtoId} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+                  <span>{item.nome} <span className="text-xs text-slate-500">({item.disponivel} disponíveis, {item.reservado} reservados)</span></span>
+                  {podeEditar && <input type="number" min={0} defaultValue={item.quantidade} className="w-24 rounded-lg border border-slate-300 px-2 py-1" onBlur={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n !== item.quantidade) void salvarEstoque(item, n); }} />}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : aba === 'pedidos' ? (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">pedidos e reservas</h2>
+            <p className="text-sm text-slate-500">a IA nunca confirma pagamento. comprovantes ficam pendentes até validação humana nesta tela.</p>
+          </div>
+          {pedidos.length === 0 ? <Vazio titulo="nenhum pedido" descricao="pedidos de pronta entrega aparecerão aqui após a confirmação dos dados." /> : (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr><th className="p-3">cliente</th><th className="p-3">status</th><th className="p-3">valor</th><th className="p-3">pagamento</th><th className="p-3">reserva</th><th className="p-3">ações</th></tr>
+                </thead>
+                <tbody>
+                  {pedidos.map((pedido) => (
+                    <tr key={pedido.id} className="border-t border-slate-100">
+                      <td className="p-3"><p className="font-medium text-slate-800">{pedido.nomeCompleto}</p><p className="text-xs text-slate-500">{pedido.cpfMascarado} · {pedido.parcelas}x {pedido.meioPagamento}</p></td>
+                      <td className="p-3"><BadgeEstado estado={pedido.status} />{pedido.simulado && <p className="mt-1 text-xs text-amber-700">simulado</p>}</td>
+                      <td className="p-3">r$ {pedido.total.toFixed(2)}<p className="text-xs text-slate-500">frete r$ {pedido.frete.toFixed(2)}</p></td>
+                      <td className="p-3 text-xs text-slate-600">{pedido.pagamentoConfirmadoEm ? new Date(pedido.pagamentoConfirmadoEm).toLocaleString('pt-BR') : 'não confirmado'}</td>
+                      <td className="p-3 text-xs text-slate-600">{pedido.reservaExpiraEm ? new Date(pedido.reservaExpiraEm).toLocaleString('pt-BR') : 'sem reserva'}</td>
+                      <td className="p-3"><div className="flex flex-wrap gap-2">
+                        {podeEditar && pedido.status !== 'cancelado' && !pedido.pagamentoConfirmadoEm && <Botao variante="secundario" onClick={() => void confirmarPagamentoPedido(pedido)}>confirmar pagamento</Botao>}
+                        {podeEditar && pedido.status !== 'cancelado' && <Botao variante="secundario" onClick={() => void cancelarPedido(pedido)}>cancelar</Botao>}
+                      </div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       ) : aba === 'objecoes' ? (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
@@ -326,6 +471,24 @@ export function Inteligencia() {
             </article>
           ))}
         </div>
+      </Modal>
+
+      <Modal aberto={Boolean(condicaoEditando)} titulo="nova versão de condição" descricao="não altera versões anteriores nem vendas registradas" onFechar={() => setCondicaoEditando(null)} largura="max-w-3xl">
+        {condicaoEditando && (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Campo rotulo="fluxo"><select className={entrada} value={String(condicaoEditando.codigo)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, codigo: e.target.value })}><option value="ton_convencional">Ton convencional</option><option value="ton_pronta_entrega">Ton pronta entrega</option></select></Campo>
+            <Campo rotulo="produto"><select className={entrada} value={String(condicaoEditando.produtoId ?? '')} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, produtoId: e.target.value || null })}>{produtos.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome}</option>)}</select></Campo>
+            <Campo rotulo="valor de tabela"><input type="number" step="0.01" className={entrada} value={String(condicaoEditando.valorTabela ?? '')} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, valorTabela: e.target.value ? Number(e.target.value) : null })} /></Campo>
+            <Campo rotulo="desconto (%)"><input type="number" step="0.01" className={entrada} value={Number(condicaoEditando.descontoPercentual ?? 0)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, descontoPercentual: Number(e.target.value) })} /></Campo>
+            <Campo rotulo="parcelas máximas"><input type="number" className={entrada} value={Number(condicaoEditando.parcelasMax ?? 12)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, parcelasMax: Number(e.target.value) })} /></Campo>
+            <Campo rotulo="vigência inicial"><input type="date" className={entrada} value={String(condicaoEditando.vigenciaInicio)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, vigenciaInicio: e.target.value })} /></Campo>
+            <Campo rotulo="link de contratação"><input className={entrada} value={String(condicaoEditando.linkContratacao ?? '')} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, linkContratacao: e.target.value || null })} /></Campo>
+            <Campo rotulo="link de cartão"><input className={entrada} value={String(condicaoEditando.linkCartao ?? '')} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, linkCartao: e.target.value || null })} /></Campo>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(condicaoEditando.simulacao)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, simulacao: e.target.checked })} /> simulação</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(condicaoEditando.publicada)} onChange={(e) => setCondicaoEditando({ ...condicaoEditando, publicada: e.target.checked })} /> publicar</label>
+            <div className="flex justify-end gap-2 md:col-span-2"><Botao variante="secundario" onClick={() => setCondicaoEditando(null)}>cancelar</Botao><Botao onClick={() => void salvarCondicao()}>salvar versão</Botao></div>
+          </div>
+        )}
       </Modal>
 
       <Modal aberto={Boolean(objecaoEditando)} titulo="objeção" onFechar={() => setObjecaoEditando(null)}>

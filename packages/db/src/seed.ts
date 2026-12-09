@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { normalizarTexto } from '@maria-clara/core';
+import { BLOCOS_PROMPT_V3, normalizarTexto } from '@maria-clara/core';
 import { getPool, query } from './client';
+import { garantirConjuntoV3 } from './repos/inteligencia';
 
 const ARQUIVO_MUNICIPIOS = process.env.MUNICIPIOS_FILE
   ?? path.resolve(process.cwd(), 'db/data/municipios.csv');
@@ -92,6 +93,11 @@ export async function carregarMunicipios(): Promise<number> {
 export async function carregarSeed(): Promise<void> {
   const sql = await readFile(ARQUIVO_SEED, 'utf8');
   await query(sql);
+  await garantirPromptsV3();
+}
+
+export async function garantirPromptsV3(): Promise<void> {
+  await garantirConjuntoV3(BLOCOS_PROMPT_V3.map((bloco) => ({ nome: bloco.nome, conteudo: bloco.conteudo })));
 }
 
 export async function executarSeed(): Promise<{ municipios: number }> {

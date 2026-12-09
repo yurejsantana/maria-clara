@@ -1,6 +1,6 @@
 export { getPool, query, withTransaction, fecharPool } from './client';
 export { aplicarMigrations, resetarBanco } from './migrate';
-export { executarSeed, carregarMunicipios, contarRegistros } from './seed';
+export { executarSeed, carregarMunicipios, contarRegistros, garantirPromptsV3 } from './seed';
 export { garantirAdmin, garantirAdminDoAmbiente } from './admin';
 export * as perfisRepo from './repos/perfis';
 export type { PerfilRow } from './repos/perfis';
@@ -16,3 +16,7 @@ export * as comercialRepo from './repos/comercial';
 export type { LeadComercialRow, MunicipioRow, CanalRow } from './repos/comercial';
 export * as inteligenciaRepo from './repos/inteligencia';
 export type { PromptRow, PromptVersaoRow, SessaoTesteRow, MensagemTesteRow } from './repos/inteligencia';
+export * as v3Repo from './repos/v3';
+export type { CondicaoFluxoRow, CodigoFluxo } from './repos/v3';
+export * as pedidosRepo from './repos/pedidos';
+export type { PedidoRow, ReservaRow } from './repos/pedidos';

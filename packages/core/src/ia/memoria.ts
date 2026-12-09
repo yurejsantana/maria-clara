@@ -3,9 +3,12 @@ import { mascararDadosSensiveis } from './validacao';
 import type { MemoriaComercial, MensagemIA } from './tipos';
 
 const CAMPOS_MEMORIA = new Set([
-  'nome', 'estabelecimento', 'cidade', 'uf', 'negocioEmOperacao', 'faturamentoInformado',
+  'nome', 'estabelecimento', 'segmento', 'cidade', 'uf', 'negocioEmOperacao',
+  'volumeCartaoMensal', 'volumeCartaoProjetado', 'faturamentoTotal', 'faturamentoInformado',
   'faturamentoProjetado', 'faturamentoMin', 'faturamentoMax', 'tipoCliente', 'intencao',
-  'marcaInteresse', 'preferenciaAtendimento', 'disponibilidade', 'retornoCombinadoEm', 'observacoes',
+  'marcaInteresse', 'marcaAtual', 'marcaDesejada', 'mesmoCpfTon', 'modelo', 'objecao',
+  'estadoPedido', 'acoesRealizadas', 'origem', 'preferenciaAtendimento', 'disponibilidade',
+  'retornoCombinadoEm', 'observacoes',
 ]);
 
 export interface ResultadoMemoria {

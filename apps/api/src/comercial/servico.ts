@@ -6,12 +6,14 @@ import {
   decidirIntencao,
   estagioInicial,
   funilDoPerfil,
+  montarContextoV3,
   montarContextoIA,
   normalizarCidade,
   normalizarIntencao,
   normalizarTelefone,
   normalizarTipoCliente,
   proximaAcaoPermitida,
+  permissoesV3,
   validarTerritorio,
   validarTransicao,
   type FatosFaturamento,
@@ -24,7 +26,7 @@ import {
   type EstagioFunil,
   type Funil,
 } from '@maria-clara/core';
-import { comercialRepo, configuracoesRepo, taxasRepo } from '@maria-clara/db';
+import { comercialRepo, configuracoesRepo, ofertasRepo, produtosRepo, taxasRepo, v3Repo } from '@maria-clara/db';
 import { HttpError } from '../errors';
 
 export interface FatosComerciais extends FatosFaturamento {
@@ -35,6 +37,16 @@ export interface FatosComerciais extends FatosFaturamento {
   tipoCliente?: TipoClienteComercial | string | null;
   intencao?: IntencaoComercial | string | null;
   marcaInteresse?: 'ton' | 'stone' | null;
+  marcaAtual?: 'ton' | 'stone' | 'concorrente' | null;
+  marcaDesejada?: 'ton' | 'stone' | null;
+  mesmoCpfTon?: boolean | null;
+  modelo?: string | null;
+  segmento?: string | null;
+  faturamentoTotal?: number | string | null;
+  objecao?: string | null;
+  estadoPedido?: string | null;
+  acoesRealizadas?: string[] | null;
+  origem?: string | null;
   preferenciaAtendimento?: 'whatsapp' | 'visita' | 'indefinida' | null;
   disponibilidade?: string | null;
   observacoes?: string | null;
@@ -51,6 +63,9 @@ export interface AvaliacaoComercial {
   podeCriarOportunidadeStone: boolean;
   canalEncaminhamento: CanalOficial | null;
   contextoIA: ReturnType<typeof montarContextoIA>;
+  contextoV3: ReturnType<typeof montarContextoV3>;
+  permissoesV3: ReturnType<typeof permissoesV3>;
+  conjunto: 'v2' | 'v3';
 }
 
 async function limiteConfigurado(): Promise<number> {
@@ -61,11 +76,27 @@ async function limiteConfigurado(): Promise<number> {
   return 10_000;
 }
 
-export async function avaliarComercial(fatos: FatosComerciais): Promise<AvaliacaoComercial> {
-  const [limite, canais, municipiosTerritorio] = await Promise.all([
+function dataISO(valor: string | Date | null | undefined): string | null {
+  if (!valor) return null;
+  if (valor instanceof Date) {
+    const mes = String(valor.getMonth() + 1).padStart(2, '0');
+    const dia = String(valor.getDate()).padStart(2, '0');
+    return `${valor.getFullYear()}-${mes}-${dia}`;
+  }
+  return String(valor).slice(0, 10);
+}
+
+export async function avaliarComercial(
+  fatos: FatosComerciais,
+  opcoes: { conjunto?: 'v2' | 'v3'; hoje?: string } = {},
+): Promise<AvaliacaoComercial> {
+  const hoje = opcoes.hoje ?? new Date().toISOString().slice(0, 10);
+  const [limite, canais, municipiosTerritorio, produtos, ofertas] = await Promise.all([
     limiteConfigurado(),
     comercialRepo.listarCanaisOficiais(),
     comercialRepo.listarMunicipiosDoTerritorio(),
+    produtosRepo.listar(false),
+    ofertasRepo.listar(),
   ]);
 
   const classificacao = classificarFaturamento(fatos, limite);
@@ -160,6 +191,73 @@ export async function avaliarComercial(fatos: FatosComerciais): Promise<Avaliaca
     canalEncaminhamento,
   });
 
+  const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
+  const ofertaTonVigente = ofertas.some((oferta) => {
+    const produto = mapaProdutos.get(oferta.produto_id);
+    const inicio = dataISO(oferta.vigencia_inicio);
+    const fim = dataISO(oferta.vigencia_fim);
+    return produto?.marca === 'ton'
+      && oferta.estado === 'publicado' && oferta.ativo
+      && (!inicio || inicio <= hoje)
+      && (!fim || fim >= hoje);
+  });
+  const linkTonConfigurado = ofertas.some((oferta) => {
+    const produto = mapaProdutos.get(oferta.produto_id);
+    return produto?.marca === 'ton' && Boolean(oferta.link_contratacao)
+      && oferta.estado === 'publicado' && oferta.ativo;
+  });
+  const contextoV3 = montarContextoV3({
+    fatos: {
+      nome: fatos.nome ?? null,
+      segmento: fatos.segmento ?? null,
+      cidade: fatos.cidade ?? null,
+      uf: fatos.uf ?? null,
+      negocioEmOperacao: fatos.negocioEmOperacao ?? null,
+      volumeCartaoMensal: fatos.volumeCartaoMensal != null ? Number(fatos.volumeCartaoMensal) : null,
+      volumeCartaoProjetado: fatos.volumeCartaoProjetado != null ? Number(fatos.volumeCartaoProjetado) : null,
+      faturamentoTotal: fatos.faturamentoTotal != null ? Number(fatos.faturamentoTotal) : null,
+      marcaAtual: fatos.marcaAtual ?? null,
+      marcaDesejada: fatos.marcaDesejada ?? null,
+      mesmoCpfTon: fatos.mesmoCpfTon ?? null,
+      preferenciaAtendimento: fatos.preferenciaAtendimento ?? null,
+      modelo: fatos.modelo ?? null,
+      objecao: fatos.objecao ?? null,
+      estadoPedido: fatos.estadoPedido ?? null,
+      acoesRealizadas: fatos.acoesRealizadas ?? [],
+      origem: fatos.origem ?? null,
+    },
+    classificacao,
+    intencao,
+    territorio,
+    tipoCliente: intencao.tipoCliente,
+    estagio: estagioInicial,
+    objecao: fatos.objecao ?? null,
+  });
+  const produtoProntaEntrega = contextoV3.fluxo === 'ton_pronta_entrega'
+    ? produtos.find((produto) => produto.codigo === 't3_smart' && produto.ativo) ?? null
+    : null;
+  const condicaoProntaEntrega = produtoProntaEntrega
+    ? await v3Repo.buscarCondicaoFluxo('ton_pronta_entrega', hoje, produtoProntaEntrega.id)
+    : null;
+  const estoqueProntaEntrega = produtoProntaEntrega
+    ? await v3Repo.obterEstoque(produtoProntaEntrega.id)
+    : null;
+  const permissoes = permissoesV3({
+    contexto: contextoV3,
+    classificacao,
+    territorio,
+    tipoCliente: intencao.tipoCliente,
+    estagio: estagioInicial,
+    produtoSolicitado: fatos.modelo ?? null,
+    precoConfigurado: ofertaTonVigente,
+    linkConvencionalConfigurado: linkTonConfigurado,
+    linkDiretoConfigurado: Boolean(condicaoProntaEntrega?.link_contratacao || condicaoProntaEntrega?.link_cartao),
+    estoqueConfirmado: Boolean(condicaoProntaEntrega && estoqueProntaEntrega
+      && estoqueProntaEntrega.disponivel > 0),
+    canalOficialValidado: Boolean(canalEncaminhamento),
+    fechamentoConfirmado: fatos.estadoPedido === 'dados_confirmados',
+  });
+
   return {
     classificacao,
     territorio,
@@ -171,6 +269,9 @@ export async function avaliarComercial(fatos: FatosComerciais): Promise<Avaliaca
     podeCriarOportunidadeStone,
     canalEncaminhamento,
     contextoIA,
+    contextoV3,
+    permissoesV3: permissoes,
+    conjunto: opcoes.conjunto ?? 'v2',
   };
 }
 

@@ -4,7 +4,27 @@ Atualizado em: 2026-12-09
 
 ## Fase atual
 
-**Etapa 3.3 — autonomia conversacional e informação geral.** A homologação real da Etapa 3.2 mostrou comportamento burocrático, bloqueio indevido de informação geral e encaminhamento humano por falta de faturamento. O backend passou a separar controle comercial determinístico de autonomia conversacional, com quatro níveis de permissão, catálogo informativo antes da classificação, qualificação flexível, validador com menos falsos positivos e registro de respostas rejeitadas. Os prompts V2 foram preservados. A Etapa 4 não foi iniciada. O guia de homologação está em `docs/12-guia-implantacao.md`.
+**Etapa 3.4 — Inteligência Comercial V3 (candidata à homologação).** A Etapa 3.3 foi homologada tecnicamente, mas a qualidade comercial permaneceu abaixo do esperado. A 3.4 implementa os incrementos A, B e C da especificação: intenção e contexto V3, permissões comerciais independentes, prompts V3 preservando V2, condições por fluxo, Ton convencional, Ton pronta entrega, pré-venda Stone, pedidos/reservas/pagamentos, logística, follow-up e bateria de 50 cenários. A suíte está em 165/165, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.md`.
+
+## Entregue na Etapa 3.4
+
+**Intenção e contexto.** `packages/core/src/comercial/v3.ts` separa aquisição inicial, troca de concorrente, compra adicional Ton, suporte, onboarding e desistência. O contexto compacto leva ao modelo fatos já conhecidos, objetivo pendente, perfil e território, reduzindo perguntas repetidas. Troca de concorrente não é suporte; compra adicional Ton não é venda convencional automática.
+
+**Permissões independentes.** Informação geral, recomendação, preço público, oferta, link, execução e encaminhamento têm autorizações separadas e motivo de bloqueio. É possível explicar sem recomendar, recomendar sem ofertar e ofertar sem executar. A IA não ganha autoridade sobre classificação, território, elegibilidade, preço, desconto ou pagamento.
+
+**Prompts V2 e V3.** Os seis blocos V3 foram extraídos exatamente do arquivo aprovado. O V2 continua disponível no laboratório e permanece como conjunto padrão; o V3 nasce em rascunho e só é publicado por ato explícito do administrador. Nenhuma publicação automática ocorreu.
+
+**Fluxos comerciais.** Ton convencional prioriza T3 Smart, usa T3 como alternativa e só apresenta 25% com link oficial vigente, até 12x. Pronta entrega exige mesmo CPF, T3 Smart, preço integral, Pix/cartão antecipado, frete grátis, 1–5 dias úteis e uma das cinco cidades. Stone é pré-venda/encaminhamento, sem taxa, proposta ou checkout. Cidades brasileiras válidas fora do território são distinguidas de nomes desconhecidos.
+
+**Pedidos e reservas.** As tabelas `pedidos_diretos`, `reservas_estoque`, `pagamentos_pedido`, `eventos_comerciais`, `encaminhamentos` e `tarefas_followup` foram criadas na migration `0009_v3_fluxos_pedidos.sql`. A criação é idempotente; a reserva é transacional e não deixa estoque negativo; CPF é armazenado apenas como hash e máscara; não há cartão, CVV ou senha. Comprovante não confirma pagamento: a confirmação é manual, exclusiva de admin/gestor, auditada e sem ferramenta exposta à IA. Logística só é liberada após pagamento confirmado e reserva válida.
+
+**Follow-up e worker.** A cadência é 30 min, +2h, dia seguinte, +1 dia e +12h, em `America/Fortaleza`, com horário comercial para envios ativos; o atendimento receptivo continua 24h. Resposta, opt-out, comprovante pendente, pagamento ou encaminhamento pausam a cadência. O worker expira reservas e enfileira mensagem candidata em simulação, sem enviar WhatsApp real.
+
+**Painel e API.** A aba “condições V3” edita condições, links, estoque e status. A aba “pedidos e reservas” lista pedidos, confirma pagamento e cancela com papel admin/gestor e auditoria.
+
+**Correções durante a bateria.** Eventos comerciais passaram a participar da mesma transação do pedido; datas `date` do PostgreSQL passaram a ser normalizadas antes da comparação de vigência; a busca de produto prioriza código/nome exatos para não confundir T3 com T3 Smart; a extração simulada reconhece “estou abrindo uma loja”.
+
+**Testes.** A suíte passou de 90 para **165/165**. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados (17, 19, 20, 21 e 24), por dependerem de LLM real ou fixture comercial oficial. Typecheck e build retornam EXIT=0. A qualidade comercial **não** está aprovada: depende da homologação humana.
 
 ## Entregue na Etapa 3.3
 
@@ -99,6 +119,16 @@ Atualizado em: 2026-12-09
 
 | Evidência | Arquivo |
 |---|---|
+| Guia da Etapa 3.4 | [`13-guia-3.4.md`](13-guia-3.4.md) |
+| Diagnóstico da Etapa 3.4 | [`evidencias/etapa-3.4-diagnostico.md`](evidencias/etapa-3.4-diagnostico.md) |
+| Checklist de homologação da Etapa 3.4 | [`evidencias/etapa-3.4-checklist-homologacao.md`](evidencias/etapa-3.4-checklist-homologacao.md) |
+| Relatório dos 50 cenários | [`evidencias/etapa-3.4-relatorio-cenarios.md`](evidencias/etapa-3.4-relatorio-cenarios.md) |
+| Resultados brutos dos 50 cenários | [`evidencias/cenarios-50-resultados.json`](evidencias/cenarios-50-resultados.json) |
+| Pendências e limitações | [`evidencias/etapa-3.4-pendencias.md`](evidencias/etapa-3.4-pendencias.md) |
+| Notas de implementação da Etapa 3.4 | [`evidencias/etapa-3.4-notas-implementacao.md`](evidencias/etapa-3.4-notas-implementacao.md) |
+| Saída final de `npm test` (165/165) | [`evidencias/etapa-3.4-testes.txt`](evidencias/etapa-3.4-testes.txt) |
+| Typecheck da Etapa 3.4 | [`evidencias/etapa-3.4-typecheck.txt`](evidencias/etapa-3.4-typecheck.txt) |
+| Build da Etapa 3.4 | [`evidencias/etapa-3.4-build.txt`](evidencias/etapa-3.4-build.txt) |
 | Guia de implantação para homologação | [`12-guia-implantacao.md`](12-guia-implantacao.md) |
 | Diagnóstico da causa raiz e correções da Etapa 3.3 | [`evidencias/etapa-3.3-diagnostico.md`](evidencias/etapa-3.3-diagnostico.md) |
 | Checklist de aceitação da Etapa 3.3 | [`evidencias/etapa-3.3-criterios.md`](evidencias/etapa-3.3-criterios.md) |

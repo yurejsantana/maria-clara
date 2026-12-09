@@ -22,7 +22,7 @@ test('migrations são idempotentes', async () => {
 test('carga inicial tem configurações, cidades, produtos e taxas', async () => {
   const contagens = await db.contarRegistros();
 
-  assert.equal(contagens.configuracoes, 33);
+  assert.equal(contagens.configuracoes, 42);
   assert.equal(contagens.municipios_brasil, 5571);
   assert.equal(contagens.cidades_territorio, 5);
   assert.equal(contagens.produtos, 4);

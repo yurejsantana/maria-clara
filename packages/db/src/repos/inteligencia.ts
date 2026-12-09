@@ -11,11 +11,19 @@ export interface PromptVersaoRow {
 }
 export interface SessaoTesteRow {
   id: string; nome: string; lead_id: string; prompt_versao_id: string | null; criado_por: string | null;
+  conjunto_versao_id: string | null;
   criado_em: Date; encerrado_em: Date | null; modo: 'simulado' | 'openai'; modelo: string | null;
   prompt_rascunho: Record<string, string> | null; memoria: Record<string, unknown>; resumo: string | null;
   tokens_entrada: number; tokens_saida: number; custo_estimado: string; avaliacao: string | null;
   observacoes: string | null; atualizado_em: Date; lead?: Record<string, unknown>;
   prompt_nome?: string | null; prompt_versao?: number | null;
+  conjunto_codigo?: string | null; conjunto_versao?: number | null;
+}
+
+export interface ConjuntoPromptRow {
+  id: string; codigo: string; nome: string; descricao: string | null; ativo: boolean;
+  versao_id: string | null; versao: number | null; blocos: Array<{ nome: string; conteudo: string }> | null;
+  publicado: boolean | null; criado_em: Date | null;
 }
 export interface MensagemTesteRow {
   id: string; sessao_id: string; ordem: number; papel: string; conteudo: string; partes: unknown;
@@ -59,6 +67,79 @@ export async function buscarVersao(id: string): Promise<(PromptVersaoRow & { pro
      from prompt_versoes v join prompts p on p.id = v.prompt_id where v.id = $1`, [id],
   );
   return rows[0] ?? null;
+}
+
+export async function listarConjuntos(): Promise<ConjuntoPromptRow[]> {
+  const { rows } = await query<ConjuntoPromptRow>(
+    `select c.id, c.codigo, c.nome, c.descricao, c.ativo,
+       v.id as versao_id, v.versao, v.blocos, v.publicado, v.criado_em
+     from conjuntos_prompt c
+     left join conjuntos_prompt_versoes v on v.conjunto_id = c.id
+       and (v.publicado or v.versao = (select max(v2.versao) from conjuntos_prompt_versoes v2 where v2.conjunto_id = c.id))
+     where c.ativo order by c.nome, v.versao desc`,
+  );
+  return rows;
+}
+
+export async function buscarConjuntoVersao(id: string): Promise<(ConjuntoPromptRow & { codigo: string; blocos: Array<{ nome: string; conteudo: string }> }) | null> {
+  const { rows } = await query<ConjuntoPromptRow & { codigo: string; blocos: Array<{ nome: string; conteudo: string }> }>(
+    `select c.id, c.codigo, c.nome, c.descricao, c.ativo, v.id as versao_id, v.versao, v.blocos, v.publicado, v.criado_em
+     from conjuntos_prompt_versoes v join conjuntos_prompt c on c.id = v.conjunto_id where v.id = $1`, [id],
+  );
+  return rows[0] ?? null;
+}
+
+export async function criarConjuntoVersao(
+  conjuntoId: string,
+  blocos: Array<{ nome: string; conteudo: string }>,
+  criadoPor: string | null,
+): Promise<ConjuntoPromptRow> {
+  return withTransaction(async (client) => {
+    const conjunto = await client.query('select id from conjuntos_prompt where id = $1 and ativo', [conjuntoId]);
+    if (!conjunto.rowCount) throw new Error('CONJUNTO_NAO_ENCONTRADO');
+    const proxima = await client.query<{ proxima: number }>(
+      'select coalesce(max(versao), 0) + 1 as proxima from conjuntos_prompt_versoes where conjunto_id = $1', [conjuntoId],
+    );
+    const { rows } = await client.query<ConjuntoPromptRow>(
+      `insert into conjuntos_prompt_versoes (conjunto_id, versao, blocos, publicado, criado_por)
+       values ($1, $2, $3::jsonb, false, $4) returning id, versao, blocos, publicado, criado_em`,
+      [conjuntoId, proxima.rows[0]?.proxima ?? 1, JSON.stringify(blocos), criadoPor],
+    );
+    return rows[0]!;
+  });
+}
+
+export async function publicarConjuntoVersao(conjuntoId: string, versaoId: string): Promise<ConjuntoPromptRow | null> {
+  return withTransaction(async (client) => {
+    const alvo = await client.query<ConjuntoPromptRow>(
+      'select id, versao, blocos, publicado, criado_em from conjuntos_prompt_versoes where id = $1 and conjunto_id = $2',
+      [versaoId, conjuntoId],
+    );
+    if (!alvo.rowCount) return null;
+    await client.query('update conjuntos_prompt_versoes set publicado = false where conjunto_id = $1 and publicado', [conjuntoId]);
+    const { rows } = await client.query<ConjuntoPromptRow>(
+      `update conjuntos_prompt_versoes set publicado = true, publicado_em = now()
+       where id = $1 returning id, versao, blocos, publicado, criado_em`, [versaoId],
+    );
+    return rows[0]!;
+  });
+}
+
+export async function garantirConjuntoV3(blocos: Array<{ nome: string; conteudo: string }>): Promise<void> {
+  const conjunto = await query<{ id: string }>(
+    `insert into conjuntos_prompt (codigo, nome, descricao)
+     values ('v3_comercial', 'V3 — inteligência comercial', 'Candidato à homologação; não publicado automaticamente.')
+     on conflict (codigo) do update set nome = excluded.nome returning id`,
+  );
+  const id = conjunto.rows[0]?.id;
+  if (!id) return;
+  const existente = await query<{ id: string }>('select id from conjuntos_prompt_versoes where conjunto_id = $1', [id]);
+  if (!existente.rowCount) {
+    await query(
+      `insert into conjuntos_prompt_versoes (conjunto_id, versao, blocos, publicado)
+       values ($1, 1, $2::jsonb, false)`, [id, JSON.stringify(blocos)],
+    );
+  }
 }
 
 export async function criarVersao(
@@ -114,13 +195,14 @@ export async function criarLeadTeste(nome: string): Promise<string> {
 export async function criarSessao(dados: {
   nome: string; promptVersaoId: string | null; criadoPor: string | null;
   modo: 'simulado' | 'openai'; modelo: string | null; promptRascunho: Record<string, string> | null;
+  conjuntoVersaoId?: string | null;
 }): Promise<SessaoTesteRow> {
   const leadId = await criarLeadTeste(dados.nome);
   const { rows } = await query<SessaoTesteRow>(
-    `insert into sessoes_teste (nome, lead_id, prompt_versao_id, criado_por, modo, modelo, prompt_rascunho)
-     values ($1, $2, $3, $4, $5, $6, $7) returning *`,
-    [dados.nome, leadId, dados.promptVersaoId, dados.criadoPor, dados.modo, dados.modelo,
-      dados.promptRascunho ? JSON.stringify(dados.promptRascunho) : null],
+    `insert into sessoes_teste (nome, lead_id, prompt_versao_id, conjunto_versao_id, criado_por, modo, modelo, prompt_rascunho)
+     values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+    [dados.nome, leadId, dados.promptVersaoId, dados.conjuntoVersaoId ?? null, dados.criadoPor,
+      dados.modo, dados.modelo, dados.promptRascunho ? JSON.stringify(dados.promptRascunho) : null],
   );
   return rows[0]!;
 }
@@ -129,9 +211,12 @@ export async function listarSessoes(limite = 30): Promise<SessaoTesteRow[]> {
   const { rows } = await query<SessaoTesteRow>(
     `select s.*, l.nome as lead_nome, l.cidade as lead_cidade, l.perfil as lead_perfil,
        p.nome as prompt_nome, v.versao as prompt_versao
+       , cv.versao as conjunto_versao, cp.codigo as conjunto_codigo
      from sessoes_teste s join leads l on l.id = s.lead_id
      left join prompt_versoes v on v.id = s.prompt_versao_id
      left join prompts p on p.id = v.prompt_id
+     left join conjuntos_prompt_versoes cv on cv.id = s.conjunto_versao_id
+     left join conjuntos_prompt cp on cp.id = cv.conjunto_id
      order by s.criado_em desc limit $1`, [Math.min(Math.max(limite, 1), 100)],
   );
   return rows;
@@ -141,9 +226,12 @@ export async function buscarSessao(id: string): Promise<SessaoTesteRow | null> {
   const { rows } = await query<SessaoTesteRow>(
     `select s.*, l.nome as lead_nome, l.cidade as lead_cidade, l.perfil as lead_perfil,
        p.nome as prompt_nome, v.versao as prompt_versao
+       , cv.versao as conjunto_versao, cp.codigo as conjunto_codigo
      from sessoes_teste s join leads l on l.id = s.lead_id
      left join prompt_versoes v on v.id = s.prompt_versao_id
-     left join prompts p on p.id = v.prompt_id where s.id = $1`, [id],
+     left join prompts p on p.id = v.prompt_id
+     left join conjuntos_prompt_versoes cv on cv.id = s.conjunto_versao_id
+     left join conjuntos_prompt cp on cp.id = cv.conjunto_id where s.id = $1`, [id],
   );
   return rows[0] ?? null;
 }

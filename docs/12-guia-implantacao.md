@@ -2,6 +2,8 @@
 
 Este guia leva o projeto do computador para uma instalação acessível pela internet, usando GitHub privado, Railway (API e worker), Supabase (PostgreSQL e autenticação) e OpenAI. Ele foi escrito para quem não tem experiência com servidores. **Não cole senhas, chaves ou tokens em conversas, issues ou commits.** Guarde-os apenas nos painéis dos provedores e nas variáveis do Railway.
 
+> **Atualização 3.4:** para migrar da 3.3, aplicar a migration `0009_v3_fluxos_pedidos.sql`, operar condições/pedidos e revisar o V3 antes de qualquer publicação, use primeiro o [`13-guia-3.4.md`](13-guia-3.4.md). Este guia continua válido para a infraestrutura de hospedagem.
+
 > **Antes de começar:** Railway e OpenAI podem gerar despesas. Não contrate nada sem autorização da operação. O Supabase tem plano gratuito, mas confirme os limites atuais. O sistema continua funcional sem o Manus: GitHub, Railway, Supabase e OpenAI são serviços comuns, sem autenticação ou runtime proprietário do Manus.
 
 ## 1. O que será montado

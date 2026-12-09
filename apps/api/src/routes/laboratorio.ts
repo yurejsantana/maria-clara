@@ -9,6 +9,7 @@ import { chaveOpenAIConfigurada, parametrosIA, processarTurno, validarRascunho }
 const criarSessaoSchema = z.object({
   nome: z.string().trim().min(2).max(100),
   promptVersaoId: z.string().uuid().nullish(),
+  conjuntoVersaoId: z.string().uuid().nullish(),
   modo: z.enum(['simulado', 'openai']).default('simulado'),
   modelo: z.string().trim().max(100).nullish(),
   promptRascunho: z.record(z.string(), z.string()).nullish(),
@@ -41,6 +42,9 @@ export async function rotasLaboratorio(app: FastifyInstance): Promise<void> {
     if (dados.promptVersaoId && !await inteligenciaRepo.buscarVersao(dados.promptVersaoId)) {
       throw new HttpError(404, 'Versão de prompt não encontrada', dados.promptVersaoId, 'urn:maria-clara:nao-encontrado');
     }
+    if (dados.conjuntoVersaoId && !await inteligenciaRepo.buscarConjuntoVersao(dados.conjuntoVersaoId)) {
+      throw new HttpError(404, 'Versão de conjunto não encontrada', dados.conjuntoVersaoId, 'urn:maria-clara:nao-encontrado');
+    }
     if (dados.modo === 'openai' && !chaveOpenAIConfigurada()) {
       throw new HttpError(422, 'OpenAI não configurada', 'Use o modo simulado ou configure a chave somente no backend', 'urn:maria-clara:ia-nao-configurada');
     }
@@ -49,6 +53,7 @@ export async function rotasLaboratorio(app: FastifyInstance): Promise<void> {
     const sessao = await inteligenciaRepo.criarSessao({
       nome: dados.nome,
       promptVersaoId: dados.promptVersaoId ?? null,
+      conjuntoVersaoId: dados.conjuntoVersaoId ?? null,
       criadoPor: request.perfil.id,
       modo: dados.modo,
       modelo: dados.modelo ?? parametros.modelo,

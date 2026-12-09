@@ -204,7 +204,10 @@ const PADRAO_COMPRA = /\b(quero|queria|preciso|penso em|pensando em|pretendo|vou
 const PADRAO_PRECO = /\b(preco|valor|taxa|condicoes|quanto fica|simular|simulacao|indique|indicar|recomende|recomendar|explica|explicar|melhor opcao)\b/;
 const PADRAO_CLIENTE_STONE = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?stone\b/;
 const PADRAO_CLIENTE_TON = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?ton\b/;
-const PADRAO_NAO_COMERCIAL = /\b(suporte|problema|nao funciona|defeito|trocar|troca|cancelar|cancelamento|encerrar conta|curriculo|vaga|trabalhar|reclamacao)\b/;
+const PADRAO_PROBLEMA = /\b(suporte|problema|nao funciona|defeito|quebrou|parou|nao recebeu|nao caiu|reclamacao|troca de aparelho|garantia)\b/;
+const PADRAO_CONCORRENTE = /\b(mercado pago|mercadopago|pagseguro|cielo|getnet|rede|sumup|outra maquininha|outra maquina|concorrente)\b/;
+const PADRAO_TROCA = /\b(trocar|troca)\b/;
+const PADRAO_OUTRA_MAQUINA = /\b(quero outra|outra maquina|mais uma|quero mais uma|outra maquininha)\b/;
 
 /**
  * A extração estruturada é deliberadamente conservadora. Esta inferência cobre
@@ -241,22 +244,30 @@ export function inferirComercialDaMensagem(
   if (/\bton\b/.test(texto)) resultado.marcaInteresse = 'ton';
   else if (/\bstone\b/.test(texto)) resultado.marcaInteresse = 'stone';
 
-  if (PADRAO_NAO_COMERCIAL.test(texto)) {
-    if (/\b(curriculo|vaga|trabalhar)\b/.test(texto)) resultado.intencao = 'recrutamento';
-    else if (/\b(cancelar|cancelamento|encerrar conta)\b/.test(texto)) resultado.intencao = 'cancelamento';
-    else if (/\b(reclamacao|relacionamento)\b/.test(texto)) resultado.intencao = 'relacionamento';
-    else resultado.intencao = 'suporte';
-    return resultado;
-  }
-
   const maquininha = PADRAO_MAQUININHA.test(texto);
   const compra = PADRAO_COMPRA.test(texto);
+  const trocaComercial = PADRAO_TROCA.test(texto)
+    && (PADRAO_CONCORRENTE.test(contexto) || PADRAO_MAQUININHA.test(contexto));
+  const outraMaquina = PADRAO_OUTRA_MAQUINA.test(texto) && (clienteStone || clienteTon || PADRAO_MAQUININHA.test(contexto));
+
+  if (/\b(curriculo|vaga|trabalhar)\b/.test(texto)) {
+    resultado.intencao = 'recrutamento';
+    return resultado;
+  }
+  if (/\b(cancelar|cancelamento|encerrar conta)\b/.test(texto)) {
+    resultado.intencao = 'cancelamento';
+    return resultado;
+  }
+  if (PADRAO_PROBLEMA.test(texto) && !compra && !trocaComercial && !outraMaquina) {
+    resultado.intencao = /\b(reclamacao|relacionamento)\b/.test(texto) ? 'relacionamento' : 'suporte';
+    return resultado;
+  }
   const acompanhamentoComercial = PADRAO_PRECO.test(texto)
     && (PADRAO_MAQUININHA.test(contexto) || /\b(maquininha|maquina|ton|stone|contratar|comprar)\b/.test(anteriores));
   const primeira = /\b(a primeira|primeira opcao|a que voce indicou|essa mesma)\b/.test(texto)
     && /\b(maquininha|maquina|ton|stone|opcao)\b/.test(anteriores);
 
-  if (maquininha || compra || acompanhamentoComercial || primeira
+  if (maquininha || compra || trocaComercial || outraMaquina || acompanhamentoComercial || primeira
     || atual.intencao === 'nova_contratacao' || atual.intencao === 'contratacao_adicional') {
     resultado.intencao = clienteStone || clienteTon ? 'contratacao_adicional' : 'nova_contratacao';
     if (!resultado.tipoCliente && !clienteStone && !clienteTon) resultado.tipoCliente = 'novo';
