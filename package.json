@@ -1,0 +1,35 @@
+{
+  "name": "maria-clara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plataforma de inteligência comercial Maria Clara",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "worker"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "npm run dev --workspace @maria-clara/api",
+    "dev:web": "npm run dev --workspace @maria-clara/web",
+    "dev:worker": "npm run dev --workspace @maria-clara/worker",
+    "build": "npm run build --workspace @maria-clara/web && npm run build --workspace @maria-clara/api && npm run build --workspace @maria-clara/worker",
+    "start": "node apps/api/dist/server.js",
+    "db:migrate": "tsx packages/db/src/cli.ts migrate",
+    "db:seed": "tsx packages/db/src/cli.ts seed",
+    "db:reset": "tsx packages/db/src/cli.ts reset",
+    "db:admin": "tsx packages/db/src/cli.ts admin",
+    "test": "NODE_ENV=test AUTH_PROVIDER=local AUTH_JWT_SECRET=chave-de-teste-com-mais-de-32-caracteres DATABASE_URL=${TEST_DATABASE_URL:-postgres://maria_clara:maria_clara@localhost:5432/maria_clara_test} node --test --import tsx --test-concurrency=1 tests/core.test.ts tests/db.test.ts tests/api.test.ts tests/rls.test.ts tests/comercial.test.ts tests/regras-comerciais.test.ts tests/inteligencia.test.ts tests/openai.test.ts",
+    "typecheck": "npm run typecheck --workspace @maria-clara/api && npm run typecheck --workspace @maria-clara/web",
+    "lint": "tsc -p apps/api/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

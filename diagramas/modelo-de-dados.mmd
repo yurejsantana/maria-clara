@@ -1,0 +1,104 @@
+erDiagram
+  CAMPANHAS ||--o{ LEADS : "origina"
+  LEADS ||--o{ CONVERSAS : "abre"
+  CONVERSAS ||--o{ MENSAGENS : "contem"
+  LEADS ||--o{ FOLLOWUP_AGENDAMENTOS : "recebe"
+  FOLLOWUP_CADENCIAS ||--o{ FOLLOWUP_PASSOS : "define"
+  FOLLOWUP_PASSOS ||--o{ FOLLOWUP_AGENDAMENTOS : "instancia"
+  LEADS ||--o| OPORTUNIDADES_STONE : "gera"
+  LEADS ||--o{ VENDAS_TON : "converte"
+  PRODUTOS ||--o{ OFERTAS : "precifica"
+  PRODUTOS ||--o{ PRODUTO_MIDIAS : "ilustra"
+  OFERTAS ||--o{ VENDAS_TON : "fecha"
+  FAIXAS_FATURAMENTO ||--o{ TAXAS : "enquadra"
+  REGULAMENTOS ||--o{ TAXAS : "fundamenta"
+  PROMPTS ||--o{ PROMPT_VERSOES : "versiona"
+  LEADS ||--o{ SESSOES_TESTE : "simula"
+
+  LEADS {
+    uuid id PK
+    text telefone UK
+    text nome
+    text cidade
+    boolean territorio_ok
+    numeric faturamento_base
+    perfil_lead perfil
+    estagio_ton estagio_ton
+    estagio_stone estagio_stone
+    status_ia status_ia
+    boolean is_teste
+    jsonb memoria
+    timestamptz proximo_followup_em
+  }
+
+  CONVERSAS {
+    uuid id PK
+    uuid lead_id FK
+    timestamptz janela_expira_em
+    timestamptz encerrada_em
+  }
+
+  MENSAGENS {
+    uuid id PK
+    uuid conversa_id FK
+    direcao_mensagem direcao
+    tipo_mensagem tipo
+    text conteudo
+    status_mensagem status
+    text wamid UK
+    timestamptz ocorrida_em
+  }
+
+  TAXAS {
+    uuid id PK
+    text plano
+    bandeira bandeira
+    prazo_recebimento prazo
+    modalidade_pagamento modalidade
+    int parcelas
+    uuid faixa_id FK
+    periodo_taxa periodo
+    numeric percentual
+    date vigencia_inicio
+    text fonte
+  }
+
+  OFERTAS {
+    uuid id PK
+    uuid produto_id FK
+    numeric valor_tabela
+    numeric desconto_percentual
+    numeric valor_final
+    int parcelas_max
+    text link_contratacao
+    text cupom
+  }
+
+  FOLLOWUP_AGENDAMENTOS {
+    uuid id PK
+    uuid lead_id FK
+    uuid passo_id FK
+    timestamptz agendado_para
+    status_followup status
+    int ciclo
+  }
+
+  OPORTUNIDADES_STONE {
+    uuid id PK
+    uuid lead_id FK
+    text estabelecimento
+    text cidade
+    preferencia_atendimento preferencia
+    status_oportunidade status
+    text notificacao_wamid
+  }
+
+  VENDAS_TON {
+    uuid id PK
+    uuid lead_id FK
+    uuid oferta_id FK
+    numeric valor_venda
+    status_venda status
+    timestamptz link_enviado_em
+    timestamptz pagamento_confirmado_em
+  }

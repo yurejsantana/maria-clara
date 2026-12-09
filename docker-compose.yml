@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: maria_clara_dev
+      POSTGRES_USER: maria_clara
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/local-bootstrap.sql:/docker-entrypoint-initdb.d/00-bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maria_clara -d maria_clara_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  api:
+    build: .
+    command: ["node", "apps/api/dist/server.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://maria_clara:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/maria_clara_dev
+      NODE_ENV: production
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    build: .
+    command: ["node", "worker/dist/worker.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://maria_clara:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/maria_clara_dev
+      NODE_ENV: production
+      SKIP_SETUP: "true"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

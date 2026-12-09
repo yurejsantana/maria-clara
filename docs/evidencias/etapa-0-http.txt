@@ -1,0 +1,49 @@
+Evidência — Etapa 0: ambiente compilado (node dist/server.js, NODE_ENV=production)
+Data: 2026-12-08T22:52:05+00:00
+
+## GET /health
+{"status":"ok","versao":"0.1.0","banco":"ok","horario":"2026-12-08T22:52:05.559Z"}
+
+## GET / (painel compilado)
+HTTP 200 — text/html; charset=utf-8
+
+## POST /api/v1/auth/login (credenciais válidas) — token truncado
+{"token": "eyJhbGciOiJIUzI1NiJ9.eyJ...", "expiraEm": "2026-12-09T06:52:05.623Z", "perfil": {"id": "23724fbc-0037-4fc0-9ae2-ca3c157c93d4", "nome": "Administrador", "email": "admin@maria.local", "papel": "admin", "ativo": true}}
+
+## GET /api/v1/auth/me
+{"perfil":{"id":"23724fbc-0037-4fc0-9ae2-ca3c157c93d4","nome":"Administrador","email":"admin@maria.local","papel":"admin","ativo":true}}
+
+## GET /api/v1/configuracoes (quantidade e amostra)
+total: 24
+[
+  {
+    "chave": "classificacao.limite_stone",
+    "valor": 10000,
+    "categoria": "comercial",
+    "descricao": "Faturamento mínimo (R$) para perfil Stone",
+    "atualizadoEm": "2026-12-08T22:49:08.187Z"
+  },
+  {
+    "chave": "comercial.desconto_adesao_percentual",
+    "valor": 25,
+    "categoria": "comercial",
+    "descricao": "Desconto aplicado somente à adesão",
+    "atualizadoEm": "2026-12-08T22:49:08.187Z"
+  },
+  {
+    "chave": "comercial.followup_max_dias",
+    "valor": 7,
+    "categoria": "comercial",
+    "descricao": "Prazo máximo padrão de cadência",
+    "atualizadoEm": "2026-12-08T22:49:08.187Z"
+  }
+]
+
+## POST /api/v1/auth/login (senha curta — validação)
+{"type":"urn:maria-clara:validacao","title":"Dados inválidos","status":422,"detail":"A senha deve ter pelo menos 8 caracteres","traceId":"req-d"}
+
+## POST /api/v1/auth/login (senha incorreta)
+{"type":"urn:maria-clara:credenciais","title":"Credenciais inválidas","status":401,"detail":"E-mail ou senha incorretos","traceId":"req-e"}
+
+## GET /api/v1/configuracoes sem token
+{"type":"urn:maria-clara:nao-autenticado","title":"Não autenticado","status":401,"detail":"Informe o token de acesso","traceId":"req-f"}

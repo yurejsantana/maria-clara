@@ -1,0 +1,72 @@
+Maria Clara — evidências HTTP da Etapa 1
+Base: http://localhost:8787
+Data: 2026-12-08T23:24:46+00:00
+
+### Login do administrador
+{"token":"<omitido>","expiraEm":"2026-12-09T07:24:46.405Z","perfil":{"id":"ca8714b1-e18c-474f-a8c1-d9a57353dc48","nome":"Administrador","email":"admin@maria.local","papel":"admin","ativo":true}}
+HTTP 200
+
+### Produtos do catálogo
+{"produtos":[{"id":"d186fe42-7819-40a1-821c-6a9664da22f4","codigo":"t3_smart","marca":"ton","nome":"T3 Smart","descricao":null,"caracteristicas":[],"beneficios":[],"prioridade":1,"ativo":true,"criadoEm":"2026-12-08T22:54:25.775Z","atualizadoEm":"2026-12-08T22:54:25.775Z","midias":[],"ofertas":[{"id":"abd66214-929c-496d-9ee7-02faaafcc142","produtoId":"d186fe42-7819-40a1-821c-6a9664da22f4","produtoNome":"T3 Smart","linkContratacao":null,"valorTabela":"191.88","descontoPercentual":"25.00","valorFinal":"143.91","estado":"rascunho","parcelasMax":12,"vigenciaInicio":null,"vigenciaFim":null}]},{"id":"0237e20d-f833-4a10-8842-2a943fd0a94d","codigo":"t3","marca":"ton","nome":"T3","descricao":null,"caracteristicas":[],"beneficios":[],"prioridade":2,"ativo":true,"criadoEm":"2026-12-08T22:54:25.775Z","atualizadoEm":"2026-12-08T22:54:25.775Z","midias":[],"ofertas":[{"id":"c1ee54d1-9446-4875-8a66-0d93b81338cb","produtoId":"0237e20d-f833-4a10-8842-2a943fd0a94d","produtoNome":"T3","linkContratacao":null,"valorTabela":"108.00","descontoPercentual":"25.00","valorFinal":"81.00","estado":"rascunho","parcelasMax":12,"vigenciaInicio":null,"vigenciaFim":null}]},{"id":"1df07498-a283-4a29-bec3-2bdc2828a744","codigo":"t2","marca":"ton","nome":"T2","descricao":null,"caracteristicas":[],"beneficios":[],"prioridade":3,"ativo":true,"criadoEm":"2026-12-08T22:54:25.775Z","atualizadoEm":"2026-12-08T22:54:25.775Z","midias":[],"ofertas":[{"id":"5e3da0fd-bbdf-4943-8571-707dca12e51c","produtoId":"1df07498-a283-4a29-bec3-2bdc2828a744","produtoNome":"T2","linkContratacao":null,"valorTabela":"42.36","descontoPercentual":"25.00","valorFinal":"31.77","estado":"rascunho","parcelasMax":12,"vigenciaInicio":null,"vigenciaFim":null}]},{"id":"a573bc23-b6d4-4f62-81c6-4a0f1914ffc4","codigo":"t1","marca":"ton","nome":"T1","descricao":null,"caracteristicas":[],"beneficios":[],"prioridade":4,"ativo":true,"criadoEm":"2026-12-08T22:54:25.775Z","atualizadoEm":"2026-12-08T22:54:25.775Z","midias":[],"ofertas":[{"id":"70399626-2177-4d8f-a2e2-f4c90bd6284f","produtoId":"a573bc23-b6d4-4f62-81c6-4a0f1914ffc4","produtoNome":"T1","linkContratacao":null,"valorTabela":"16.80","descontoPercentual":"25.00","valorFinal":"12.60","estado":"rascunho","parcelasMax":12,"vigenciaInicio":null,"vigenciaFim":null}]}]}
+HTTP 200
+
+### Faixas de faturamento
+{"faixas":[{"id":"9677e0c8-ab93-400c-ac16-d98fe412b162","rotulo":"Até R$ 3.000","minimo":"0.00","maximo":"3000.00","perfilSugerido":"ton","ordem":1},{"id":"7cf132d3-e4f6-4a02-b677-3f1c1979db9f","rotulo":"R$ 3.000,01 a R$ 6.000","minimo":"3000.01","maximo":"6000.00","perfilSugerido":"ton","ordem":2},{"id":"8ccca30a-c5e8-4e0a-a402-2dfff92614ab","rotulo":"R$ 6.000,01 a R$ 10.000","minimo":"6000.01","maximo":"10000.00","perfilSugerido":"ton","ordem":3}]}
+HTTP 200
+
+### Criar produto
+{"produto":{"id":"d0d17790-684c-4689-a933-5e5326ea8e26","codigo":"evidencia_1796772286","marca":"ton","nome":"Produto evidência","descricao":null,"caracteristicas":["característica de teste"],"beneficios":["benefício de teste"],"prioridade":9,"ativo":true,"criadoEm":"2026-12-08T23:24:46.441Z","atualizadoEm":"2026-12-08T23:24:46.441Z"}}
+HTTP 201
+
+produto criado: d0d17790-684c-4689-a933-5e5326ea8e26
+
+### Editar produto
+{"produto":{"id":"d0d17790-684c-4689-a933-5e5326ea8e26","codigo":"evidencia_1796772286","marca":"ton","nome":"Produto evidência editado","descricao":null,"caracteristicas":["característica de teste"],"beneficios":["benefício de teste"],"prioridade":9,"ativo":true,"criadoEm":"2026-12-08T23:24:46.441Z","atualizadoEm":"2026-12-08T23:24:46.466Z"}}
+HTTP 200
+
+### Desativar produto
+{"produto":{"id":"d0d17790-684c-4689-a933-5e5326ea8e26","codigo":"evidencia_1796772286","marca":"ton","nome":"Produto evidência editado","descricao":null,"caracteristicas":["característica de teste"],"beneficios":["benefício de teste"],"prioridade":9,"ativo":false,"criadoEm":"2026-12-08T23:24:46.441Z","atualizadoEm":"2026-12-08T23:24:46.477Z"}}
+HTTP 200
+
+### Oferta sem link não publica
+{"oferta":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorTabela":"100.00","descontoPercentual":"25.00","valorFinal":"75.00","parcelasMax":12,"linkContratacao":null,"cupom":null,"vigenciaInicio":null,"vigenciaFim":null,"estado":"rascunho","ativo":false,"atualizadoEm":"2026-12-08T23:24:46.488Z"}}
+HTTP 201
+
+### Publicação rejeitada por falta de link
+{"type":"urn:maria-clara:validacao","title":"Oferta incompleta","status":422,"detail":"Informe o link de contratação antes de publicar a oferta","traceId":"req-15"}
+HTTP 422
+
+### Editar oferta com link
+{"oferta":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorTabela":"100.00","descontoPercentual":"25.00","valorFinal":"75.00","parcelasMax":12,"linkContratacao":"https://exemplo.invalid/contratar","cupom":null,"vigenciaInicio":null,"vigenciaFim":null,"estado":"rascunho","ativo":false,"atualizadoEm":"2026-12-08T23:24:46.522Z"}}
+HTTP 200
+
+### Publicar oferta
+{"oferta":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorTabela":"100.00","descontoPercentual":"25.00","valorFinal":"75.00","parcelasMax":12,"linkContratacao":"https://exemplo.invalid/contratar","cupom":null,"vigenciaInicio":null,"vigenciaFim":null,"estado":"publicado","ativo":true,"atualizadoEm":"2026-12-08T23:24:46.533Z"}}
+HTTP 200
+
+### Versões congeladas da oferta
+{"versoes":[{"id":"3aa08dfb-2991-41d6-8b70-7271d62b6525","ofertaId":"503483f4-bbb5-442a-bec7-45151c8a1e03","versao":1,"dados":{"cupons":[],"oferta":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","cupom":null,"produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorFinal":"75.00","parcelasMax":12,"produtoNome":"Produto evidência editado","valorTabela":"100.00","vigenciaFim":null,"produtoCodigo":"evidencia_1796772286","vigenciaInicio":null,"linkContratacao":"https://exemplo.invalid/contratar","descontoPercentual":"25.00"},"congeladaEm":"2026-12-08T23:24:46.536Z"},"valorFinal":"75.00","criadaEm":"2026-12-08T23:24:46.533Z"}]}
+HTTP 200
+
+### Calculadora 1000 a 1,99%
+{"resultado":{"valor":"1000.00","percentual":"1.99","valorTaxa":"19.90","valorLiquido":"980.10"}}
+HTTP 200
+
+### Taxa sobreposta é rejeitada
+{"type":"urn:maria-clara:taxa-sobreposta","title":"Vigência sobreposta","status":409,"detail":"Já existe uma taxa com a mesma combinação comercial e vigência sobreposta","traceId":"req-1a"}
+HTTP 409
+
+### Importação CSV parcial
+{"importadas":1,"rejeitadas":[{"linha":3,"motivo":"Informe o percentual"}]}
+HTTP 207
+
+### Parâmetro fora do limite
+{"type":"urn:maria-clara:validacao","title":"Valor inválido","status":422,"detail":"Valor deve estar entre 0 e 2","traceId":"req-1c"}
+HTTP 422
+
+### Histórico comercial
+{"registros":[{"id":"36","acao":"taxa.importada","entidade":"taxas","entidadeId":null,"dados":{"importadas":1,"rejeitadas":1},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.590Z"},{"id":"35","acao":"oferta.publicado","entidade":"ofertas","entidadeId":"503483f4-bbb5-442a-bec7-45151c8a1e03","dados":{"estado":"publicado","estadoAnterior":"rascunho"},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.537Z"},{"id":"34","acao":"oferta.atualizada","entidade":"ofertas","entidadeId":"503483f4-bbb5-442a-bec7-45151c8a1e03","dados":{"novo":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","ativo":false,"cupom":null,"estado":"rascunho","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorFinal":"75.00","parcelasMax":12,"valorTabela":"100.00","vigenciaFim":null,"atualizadoEm":"2026-12-08T23:24:46.522Z","vigenciaInicio":null,"linkContratacao":"https://exemplo.invalid/contratar","descontoPercentual":"25.00"},"anterior":{"id":"503483f4-bbb5-442a-bec7-45151c8a1e03","ativo":false,"cupom":null,"estado":"rascunho","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorFinal":"75.00","parcelasMax":12,"valorTabela":"100.00","vigenciaFim":null,"atualizadoEm":"2026-12-08T23:24:46.488Z","vigenciaInicio":null,"linkContratacao":null,"descontoPercentual":"25.00"}},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.523Z"},{"id":"33","acao":"oferta.criada","entidade":"ofertas","entidadeId":"503483f4-bbb5-442a-bec7-45151c8a1e03","dados":{"estado":"rascunho","produtoId":"d0d17790-684c-4689-a933-5e5326ea8e26","valorTabela":100},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.490Z"},{"id":"32","acao":"produto.desativado","entidade":"produtos","entidadeId":"d0d17790-684c-4689-a933-5e5326ea8e26","dados":{"ativo":false},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.478Z"},{"id":"31","acao":"produto.atualizado","entidade":"produtos","entidadeId":"d0d17790-684c-4689-a933-5e5326ea8e26","dados":{"novo":{"id":"d0d17790-684c-4689-a933-5e5326ea8e26","nome":"Produto evidência editado","ativo":true,"marca":"ton","codigo":"evidencia_1796772286","criadoEm":"2026-12-08T23:24:46.441Z","descricao":null,"beneficios":["benefício de teste"],"prioridade":9,"atualizadoEm":"2026-12-08T23:24:46.466Z","caracteristicas":["característica de teste"]},"anterior":{"id":"d0d17790-684c-4689-a933-5e5326ea8e26","nome":"Produto evidência","ativo":true,"marca":"ton","codigo":"evidencia_1796772286","criadoEm":"2026-12-08T23:24:46.441Z","descricao":null,"beneficios":["benefício de teste"],"prioridade":9,"atualizadoEm":"2026-12-08T23:24:46.441Z","caracteristicas":["característica de teste"]}},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.467Z"},{"id":"30","acao":"produto.criado","entidade":"produtos","entidadeId":"d0d17790-684c-4689-a933-5e5326ea8e26","dados":{"nome":"Produto evidência","codigo":"evidencia_1796772286","prioridade":9},"autor":"Administrador","criadoEm":"2026-12-08T23:24:46.442Z"},{"id":"29","acao":"taxa.importada","entidade":"taxas","entidadeId":null,"dados":{"importadas":1,"rejeitadas":1},"autor":"Administrador","criadoEm":"2026-12-08T23:20:15.076Z"},{"id":"28","acao":"oferta.publicado","entidade":"ofertas","entidadeId":"ea6570ce-25df-44a3-a116-4e646547de2f","dados":{"estado":"publicado","estadoAnterior":"rascunho"},"autor":"Administrador","criadoEm":"2026-12-08T23:20:15.024Z"},{"id":"27","acao":"oferta.atualizada","entidade":"ofertas","entidadeId":"ea6570ce-25df-44a3-a116-4e646547de2f","dados":{"novo":{"id":"ea6570ce-25df-44a3-a116-4e646547de2f","ativo":false,"cupom":null,"estado":"rascunho","produtoId":"a8a94192-3d81-4129-912a-27c88dec83b5","valorFinal":"75.00","parcelasMax":12,"valorTabela":"100.00","vigenciaFim":null,"atualizadoEm":"2026-12-08T23:20:15.008Z","vigenciaInicio":null,"linkContratacao":"https://exemplo.invalid/contratar","descontoPercentual":"25.00"},"anterior":{"id":"ea6570ce-25df-44a3-a116-4e646547de2f","ativo":false,"cupom":null,"estado":"rascunho","produtoId":"a8a94192-3d81-4129-912a-27c88dec83b5","valorFinal":"75.00","parcelasMax":12,"valorTabela":"100.00","vigenciaFim":null,"atualizadoEm":"2026-12-08T23:20:14.976Z","vigenciaInicio":null,"linkContratacao":null,"descontoPercentual":"25.00"}},"autor":"Administrador","criadoEm":"2026-12-08T23:20:15.009Z"}]}
+HTTP 200
+
+### Limpeza das linhas de evidência
+linhas de evidência removidas

@@ -1,0 +1,178 @@
+Evidência — Etapa 0: suíte automatizada (npm test)
+Data: 2026-12-08T22:53:59+00:00
+Ambiente: sandbox Linux, Node v22.23.4, PostgreSQL 16 local
+
+
+> maria-clara@0.1.0 test
+> NODE_ENV=test AUTH_PROVIDER=local AUTH_JWT_SECRET=chave-de-teste-com-mais-de-32-caracteres DATABASE_URL=${TEST_DATABASE_URL:-postgres://maria_clara:maria_clara@localhost:5432/maria_clara_test} node --test --import tsx --test-concurrency=1 tests/core.test.ts tests/db.test.ts tests/api.test.ts tests/rls.test.ts
+
+TAP version 13
+# {"level":30,"time":1796770440496,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"GET","url":"/health","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440504,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":7.012264000000073,"msg":"request completed"}
+# Subtest: health responde com banco conectado
+ok 1 - health responde com banco conectado
+  ---
+  duration_ms: 673.841146
+  type: 'test'
+  ...
+# {"level":30,"time":1796770440506,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440559,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":401},"responseTime":52.33788400000003,"msg":"request completed"}
+# Subtest: login com senha errada retorna 401
+ok 2 - login com senha errada retorna 401
+  ---
+  duration_ms: 53.478244
+  type: 'test'
+  ...
+# {"level":30,"time":1796770440560,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440610,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":49.8156130000001,"msg":"request completed"}
+# Subtest: login correto devolve token e perfil
+ok 3 - login correto devolve token e perfil
+  ---
+  duration_ms: 50.925189
+  type: 'test'
+  ...
+# Subtest: configurações exigem autenticação
+ok 4 - configurações exigem autenticação
+  ---
+  duration_ms: 2.391228
+  type: 'test'
+  ...
+# {"level":30,"time":1796770440611,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"GET","url":"/api/v1/configuracoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440612,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":401},"responseTime":1.0472670000001472,"msg":"request completed"}
+# {"level":30,"time":1796770440613,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440660,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":200},"responseTime":46.621335000000045,"msg":"request completed"}
+# {"level":30,"time":1796770440661,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"GET","url":"/api/v1/configuracoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440667,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":6.026847000000089,"msg":"request completed"}
+# {"level":30,"time":1796770440668,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"PUT","url":"/api/v1/configuracoes/comercial.desconto_adesao_percentual","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440674,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":5.837835999999925,"msg":"request completed"}
+# {"level":30,"time":1796770440675,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"PUT","url":"/api/v1/configuracoes/comercial.desconto_adesao_percentual","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440679,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":200},"responseTime":3.8232530000000224,"msg":"request completed"}
+# Subtest: administrador lê e altera configuração com auditoria
+ok 5 - administrador lê e altera configuração com auditoria
+  ---
+  duration_ms: 66.518939
+  type: 'test'
+  ...
+# {"level":30,"time":1796770440681,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440730,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":48.2912980000001,"msg":"request completed"}
+# {"level":30,"time":1796770440731,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"POST","url":"/api/v1/usuarios","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440781,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":201},"responseTime":49.50117999999998,"msg":"request completed"}
+# {"level":30,"time":1796770440781,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440827,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":200},"responseTime":45.49865599999998,"msg":"request completed"}
+# {"level":30,"time":1796770440827,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"PUT","url":"/api/v1/configuracoes/classificacao.limite_stone","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440830,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":403},"responseTime":2.624226000000135,"msg":"request completed"}
+# Subtest: atendente não altera configuração
+ok 6 - atendente não altera configuração
+  ---
+  duration_ms: 151.126666
+  type: 'test'
+  ...
+# {"level":30,"time":1796770440831,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440877,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":45.98921799999994,"msg":"request completed"}
+# {"level":30,"time":1796770440878,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"GET","url":"/api/v1/auth/me","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1796770440880,"pid":7916,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":403},"responseTime":1.7368589999998676,"msg":"request completed"}
+# Subtest: perfil inativo recebe 403 mesmo com token válido
+ok 7 - perfil inativo recebe 403 mesmo com token válido
+  ---
+  duration_ms: 50.619363
+  type: 'test'
+  ...
+# Subtest: hash de senha confere e rejeita senha errada
+ok 8 - hash de senha confere e rejeita senha errada
+  ---
+  duration_ms: 142.737276
+  type: 'test'
+  ...
+# Subtest: normalização de cidade remove acento, caixa e sufixo de UF
+ok 9 - normalização de cidade remove acento, caixa e sufixo de UF
+  ---
+  duration_ms: 0.890107
+  type: 'test'
+  ...
+# Subtest: minúsculas preservam links, cupons e códigos
+ok 10 - minúsculas preservam links, cupons e códigos
+  ---
+  duration_ms: 0.635931
+  type: 'test'
+  ...
+# Subtest: migrations são idempotentes
+ok 11 - migrations são idempotentes
+  ---
+  duration_ms: 519.139693
+  type: 'test'
+  ...
+# Subtest: carga inicial tem configurações, cidades, produtos e taxas
+ok 12 - carga inicial tem configurações, cidades, produtos e taxas
+  ---
+  duration_ms: 2.047452
+  type: 'test'
+  ...
+# Subtest: valor final da oferta é calculado pelo banco
+ok 13 - valor final da oferta é calculado pelo banco
+  ---
+  duration_ms: 1.579905
+  type: 'test'
+  ...
+# Subtest: base do IBGE distingue cidade atendida, fora do território e inexistente
+ok 14 - base do IBGE distingue cidade atendida, fora do território e inexistente
+  ---
+  duration_ms: 1.815743
+  type: 'test'
+  ...
+# Subtest: taxas com vigência sobreposta são rejeitadas
+ok 15 - taxas com vigência sobreposta são rejeitadas
+  ---
+  duration_ms: 2.482984
+  type: 'test'
+  ...
+# Subtest: taxas adjacentes sem sobreposição são aceitas
+ok 16 - taxas adjacentes sem sobreposição são aceitas
+  ---
+  duration_ms: 5.204226
+  type: 'test'
+  ...
+# Subtest: prompt base identifica a agente como assistente virtual da operação
+ok 17 - prompt base identifica a agente como assistente virtual da operação
+  ---
+  duration_ms: 1.819402
+  type: 'test'
+  ...
+# Subtest: anon não acessa a tabela de leads
+ok 18 - anon não acessa a tabela de leads
+  ---
+  duration_ms: 156.494674
+  type: 'test'
+  ...
+# Subtest: authenticated sem vínculo de perfil não vê leads
+ok 19 - authenticated sem vínculo de perfil não vê leads
+  ---
+  duration_ms: 2.688873
+  type: 'test'
+  ...
+# Subtest: membro da equipe vê leads pelo RLS
+ok 20 - membro da equipe vê leads pelo RLS
+  ---
+  duration_ms: 2.276012
+  type: 'test'
+  ...
+# Subtest: service_role lê leads sem restrição
+ok 21 - service_role lê leads sem restrição
+  ---
+  duration_ms: 3.018798
+  type: 'test'
+  ...
+# Subtest: authenticated não escreve em leads
+ok 22 - authenticated não escreve em leads
+  ---
+  duration_ms: 2.078804
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2885.885967

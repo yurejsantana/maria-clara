@@ -1,0 +1,14 @@
+{
+  "name": "@maria-clara/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/worker.ts",
+    "build": "esbuild src/worker.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:pg --external:dotenv"
+  },
+  "dependencies": {
+    "@maria-clara/db": "0.1.0",
+    "dotenv": "^16.4.0"
+  }
+}

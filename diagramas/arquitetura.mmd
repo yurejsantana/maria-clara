@@ -1,0 +1,14 @@
+flowchart LR
+  ADS["Anúncios Meta"] --> WA["WhatsApp Cloud API"]
+  WA -->|"webhook assinado"| API["API Fastify"]
+  UI["Painel React"] -->|"REST + JWT"| API
+  API --> DB[("PostgreSQL 16")]
+  API --> ST[("Storage S3")]
+  API --> Q[["pg-boss"]]
+  Q --> WK["Worker de turno"]
+  WK --> OAI["OpenAI Responses API"]
+  WK --> DB
+  WK -->|"texto, imagem, áudio"| WA
+  API -.->|"opcional"| N8N["n8n self-hosted"]
+  N8N -->|"notificação"| BO["WhatsApp backoffice"]
+  API -->|"eventos e relatórios"| N8N

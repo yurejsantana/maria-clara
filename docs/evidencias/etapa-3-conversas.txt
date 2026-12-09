@@ -1,0 +1,40 @@
+
+### lead Ton
+cliente: oi, quero contratar uma maquininha ton, faturamento 5 mil, minha cidade é crato
+maria clara: com o faturamento que você passou, já consigo olhar as condições da ton. você quer comparar débito e crédito?
+perfil: ton | motivo: faturamento_informado
+território: dentro | intenção: nova_contratacao | oferta: true
+ferramentas: extrair_informacoes, consultar_regras_comerciais, consultar_produtos, consultar_ofertas_e_taxas, consultar_canais_oficiais
+tokens: 1865+28 | custo estimado: R$ 0.000791 | bloqueios: nenhum
+
+### lead Stone
+cliente: quero contratar stone, faturamento 20 mil, minha cidade é crato
+maria clara: pelo faturamento que você mencionou, o atendimento stone faz sentido para o seu negócio. você já usa alguma maquininha hoje?
+perfil: stone | motivo: faturamento_informado
+território: dentro | intenção: nova_contratacao | oferta: true
+ferramentas: extrair_informacoes, consultar_regras_comerciais, consultar_produtos, consultar_ofertas_e_taxas, consultar_canais_oficiais
+tokens: 1870+31 | custo estimado: R$ 0.000798 | bloqueios: nenhum
+
+### cliente existente
+cliente: já sou cliente stone e quero uma maquininha, faturamento 20 mil, minha cidade é crato
+maria clara: com o faturamento que você passou, já consigo olhar as condições da stone. você quer comparar débito e crédito?
+perfil: stone | motivo: faturamento_informado
+território: dentro | intenção: contratacao_adicional | oferta: true
+ferramentas: extrair_informacoes, consultar_regras_comerciais, consultar_produtos, consultar_ofertas_e_taxas, consultar_canais_oficiais
+tokens: 1895+28 | custo estimado: R$ 0.000803 | bloqueios: nenhum
+
+### faturamento projetado ausente
+cliente: vou abrir meu negócio e quero contratar stone
+maria clara: como o negócio ainda não começou a operar, qual faturamento você projeta para os primeiros meses?
+perfil: indefinido | motivo: projetado_ausente
+território: desconhecido | intenção: nova_contratacao | oferta: false
+ferramentas: extrair_informacoes, consultar_regras_comerciais, consultar_produtos, consultar_ofertas_e_taxas
+tokens: 1814+25 | custo estimado: R$ 0.000766 | bloqueios: nenhum
+
+### cidade fora do território
+cliente: quero contratar stone, faturamento 20 mil, sou de são paulo
+maria clara: o atendimento local da stone não cobre essa cidade e ainda não tenho um canal oficial confirmado para encaminhar. vou pedir para uma pessoa da operação continuar esse atendimento.
+perfil: stone | motivo: faturamento_informado
+território: fora | intenção: nova_contratacao | oferta: false
+ferramentas: extrair_informacoes, consultar_regras_comerciais, consultar_produtos, consultar_ofertas_e_taxas, consultar_canais_oficiais
+tokens: 1889+45 | custo estimado: R$ 0.000828 | bloqueios: nenhum

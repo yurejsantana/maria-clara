@@ -1,0 +1,69 @@
+import Decimal from 'decimal.js';
+import type { UsoIA } from './tipos';
+
+export interface PrecosIA {
+  entradaPorMilhao: number;
+  saidaPorMilhao: number;
+}
+
+/** Estimativa em reais; não representa faturamento confirmado da OpenAI. */
+export function calcularCustoEstimado(
+  tokensEntrada: number,
+  tokensSaida: number,
+  precos: PrecosIA,
+): number {
+  const entrada = new Decimal(Math.max(0, tokensEntrada)).times(precos.entradaPorMilhao).dividedBy(1_000_000);
+  const saida = new Decimal(Math.max(0, tokensSaida)).times(precos.saidaPorMilhao).dividedBy(1_000_000);
+  return Number(entrada.plus(saida).toDecimalPlaces(6, Decimal.ROUND_HALF_UP));
+}
+
+/** Estimativa conservadora usada no provedor simulado e no planejamento. */
+export function estimarTokens(texto: string): number {
+  return Math.max(1, Math.ceil(texto.length / 4));
+}
+
+export interface ParametrosOrcamentoTurno {
+  tokensSistema: number;
+  tokensMensagens: number;
+  tokensFerramentas: number;
+  maxTentativas: number;
+  maxChamadasFerramenta: number;
+  maxTokensSaida: number;
+  precos: PrecosIA;
+}
+
+/**
+ * Teto conservador para um turno. Cada tentativa reenvia o contexto; cada
+ * chamada de ferramenta acrescenta ida e volta; a saída é limitada por
+ * tentativa. Não é uma cobrança da OpenAI, mas uma reserva para impedir que
+ * retries, continuações ou concorrência estourem o orçamento mensal.
+ */
+export function estimarCustoMaximoTurno(parametros: ParametrosOrcamentoTurno): number {
+  const tentativas = Math.max(1, parametros.maxTentativas);
+  const chamadas = Math.max(0, parametros.maxChamadasFerramenta);
+  const chamadasProvedor = tentativas + chamadas;
+  const entradaBase = Math.max(0, parametros.tokensSistema)
+    + Math.max(0, parametros.tokensMensagens)
+    + Math.max(0, parametros.tokensFerramentas);
+  const entrada = entradaBase * chamadasProvedor + chamadas * 500;
+  const saida = Math.max(1, parametros.maxTokensSaida) * chamadasProvedor;
+  return calcularCustoEstimado(entrada, saida, parametros.precos);
+}
+
+export function somarUso(usos: UsoIA[]): UsoIA {
+  return usos.reduce<UsoIA>((total, uso) => ({
+    modelo: uso.modelo || total.modelo,
+    tokensEntrada: total.tokensEntrada + uso.tokensEntrada,
+    tokensSaida: total.tokensSaida + uso.tokensSaida,
+    custoEstimado: Number((total.custoEstimado + uso.custoEstimado).toFixed(6)),
+    chamadasFerramenta: total.chamadasFerramenta + uso.chamadasFerramenta,
+    simulado: total.simulado && uso.simulado,
+  }), {
+    modelo: '', tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0, chamadasFerramenta: 0, simulado: true,
+  });
+}
+
+export function dentroDoOrcamento(custoAtual: number, custoNovo: number, limite: number): boolean {
+  if (!Number.isFinite(limite) || limite <= 0) return false;
+  return new Decimal(custoAtual).plus(custoNovo).lessThanOrEqualTo(limite);
+}

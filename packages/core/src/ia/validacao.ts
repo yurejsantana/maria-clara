@@ -1,0 +1,271 @@
+import { minusculasPreservandoTokens } from '../texto';
+import type {
+  AutorizacaoComercial, ContatoAutorizado, LinkAutorizado, OpcoesValidacao, ResultadoValidacao,
+} from './tipos';
+
+const RESPOSTA_SEGURA = 'não consigo confirmar essa informação com segurança agora. vou pedir para uma pessoa da operação continuar esse atendimento.';
+
+export function respostaSegura(): string {
+  return RESPOSTA_SEGURA;
+}
+
+/** Divide partes sem deixar mais de `max` mensagens. Excedentes são unidas. */
+export function dividirResposta(texto: string, max = 3, maxCaracteres = 900): string[] {
+  const limpo = texto
+    .replace(/^\s*(maria clara|assistente)\s*:\s*/i, '')
+    .replace(/\r/g, '')
+    .trim();
+  if (!limpo) return [];
+
+  let partes = limpo
+    .split(/\n\s*---+\s*\n|\n{2,}/)
+    .map((parte) => parte.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  if (partes.length === 0) partes = [limpo.replace(/\s+/g, ' ').trim()];
+  if (partes.length > max) {
+    const excedente = partes.slice(max - 1).join(' ');
+    partes = [...partes.slice(0, max - 1), excedente];
+  }
+
+  return partes.map((parte) => limitarTexto(parte, maxCaracteres));
+}
+
+function limitarTexto(texto: string, limite: number): string {
+  if (texto.length <= limite) return texto;
+  const corte = texto.slice(0, limite);
+  const ultimoEspaco = Math.max(corte.lastIndexOf(' '), corte.lastIndexOf('\n'));
+  return (ultimoEspaco > limite * 0.6 ? corte.slice(0, ultimoEspaco) : corte).trim();
+}
+
+function normalizarNumero(valor: string): string {
+  const semMilhar = valor.includes(',')
+    ? valor.replace(/\./g, '').replace(',', '.')
+    : valor;
+  return String(Number(semMilhar));
+}
+
+function normalizarValorAutorizado(valor: string): string {
+  const limpo = valor.toLowerCase().replace(/\s+/g, '');
+  if (limpo.endsWith('%')) return `${normalizarNumero(limpo.slice(0, -1))}%`;
+  if (limpo.endsWith('x')) return `${limpo.slice(0, -1)}x`;
+  return normalizarNumero(limpo.replace(/^r\$/, ''));
+}
+
+interface ValorEncontrado { token: string; indice: number; }
+
+function valoresComPosicao(texto: string): ValorEncontrado[] {
+  const encontrados: ValorEncontrado[] = [];
+  for (const match of texto.matchAll(/r\$\s*([\d.]+(?:,\d{1,2})?|\d+(?:\.\d{1,2})?)/gi)) {
+    encontrados.push({ token: normalizarNumero(match[1] ?? ''), indice: match.index ?? 0 });
+  }
+  for (const match of texto.matchAll(/([\d]+(?:[.,]\d+)?)\s*%/g)) {
+    encontrados.push({ token: `${normalizarNumero(match[1] ?? '')}%`, indice: match.index ?? 0 });
+  }
+  for (const match of texto.matchAll(/\b(\d{1,2})\s*x\b/gi)) {
+    encontrados.push({ token: `${match[1]}x`, indice: match.index ?? 0 });
+  }
+  return encontrados;
+}
+
+interface DimensaoDetectada { campo: keyof NonNullable<AutorizacaoComercial['contexto']>; valor: string; }
+
+function normalizarDimensao(campo: DimensaoDetectada['campo'], valor: string): string {
+  const normal = valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  if (campo === 'modalidade') {
+    if (normal === 'debito') return 'debito';
+    if (normal.includes('credito') && normal.includes('parcel')) return 'credito_parcelado';
+    if (normal.includes('credito')) return 'credito';
+    return normal.replace(/\s+/g, '_');
+  }
+  return normal;
+}
+
+function dimensoesNoContexto(contexto: string): DimensaoDetectada[] {
+  const encontradas: DimensaoDetectada[] = [];
+  const normal = contexto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const match of normal.matchAll(/\b(debito|credito(?:\s+a\s+vista|\s+parcelado)?|pix|alimentacao|refeicao)\b/gi)) {
+    encontradas.push({ campo: 'modalidade', valor: normalizarDimensao('modalidade', match[1] ?? '') });
+  }
+  for (const match of normal.matchAll(/\b(\d{1,2})\s*x\b/gi)) {
+    encontradas.push({ campo: 'parcelas', valor: String(Number(match[1])) });
+  }
+  for (const match of normal.matchAll(/\b(ton|stone)\b/gi)) {
+    encontradas.push({ campo: 'marca', valor: (match[1] ?? '').toLowerCase() });
+  }
+  for (const match of normal.matchAll(/\b(visa|mastercard|elo|amex|hipercard)\b/gi)) {
+    encontradas.push({ campo: 'bandeira', valor: (match[1] ?? '').toLowerCase() });
+  }
+  for (const match of normal.matchAll(/\b(t3 smart|t3|t2|t1)\b/gi)) {
+    encontradas.push({ campo: 'produto', valor: (match[1] ?? '').toLowerCase() });
+  }
+  return encontradas;
+}
+
+function compativelComDimensao(valorTexto: string, valorAutorizado: string | number | null | undefined): boolean {
+  if (valorAutorizado === null || valorAutorizado === undefined) return true;
+  const autorizado = String(valorAutorizado).normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const detectado = valorTexto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (autorizado === detectado) return true;
+  // "crédito" é uma dimensão genérica; a autorização específica ainda precisa
+  // ser compatível com a modalidade declarada no texto.
+  if (autorizado === 'credito') return detectado.startsWith('credito');
+  if (detectado === 'credito') return autorizado.startsWith('credito');
+  if (autorizado.includes('_')) {
+    return autorizado.split('_').includes(detectado);
+  }
+  return autorizado.includes(detectado) || detectado.includes(autorizado);
+}
+
+function autorizacaoCompativel(
+  autorizacao: AutorizacaoComercial,
+  dimensoes: DimensaoDetectada[],
+  hipoteseExplicita: boolean,
+): boolean {
+  if (autorizacao.hipotetica && !hipoteseExplicita) return false;
+  const contexto = autorizacao.contexto;
+  if (!contexto) return true;
+  return dimensoes.every((dimensao) => {
+    const autorizado = contexto[dimensao.campo];
+    if (dimensao.campo === 'parcelas') {
+      return autorizado === null || autorizado === undefined || Number(autorizado) === Number(dimensao.valor);
+    }
+    return compativelComDimensao(dimensao.valor, autorizado as string | null | undefined);
+  });
+}
+
+function validarValores(
+  texto: string,
+  autorizacoes: AutorizacaoComercial[],
+  legados: string[],
+  problemas: string[],
+): void {
+  const legadas: AutorizacaoComercial[] = legados.map((token, indice) => ({
+    id: `legado-${indice}`, tipo: 'calculo', token,
+  }));
+  const todas = [...autorizacoes, ...legadas];
+  for (const encontrado of valoresComPosicao(texto)) {
+    const candidatas = todas.filter((item) => normalizarValorAutorizado(item.token) === encontrado.token);
+    if (candidatas.length === 0) {
+      problemas.push('valor_nao_autorizado');
+      continue;
+    }
+    const inicio = Math.max(0, encontrado.indice - 90);
+    const contexto = texto.slice(inicio, encontrado.indice + 90);
+    const dimensoes = dimensoesNoContexto(contexto);
+    const hipotese = /hipot[eé]tic|simula[cç][aã]o|cen[aá]rio/.test(contexto);
+    if (!candidatas.some((item) => autorizacaoCompativel(item, dimensoes, hipotese))) {
+      problemas.push('contexto_comercial_incompativel');
+    }
+    if (candidatas.some((item) => item.hipotetica) && !hipotese) {
+      problemas.push('hipotese_nao_identificada');
+    }
+  }
+}
+
+function normalizarUrl(valor: string): string {
+  try {
+    const url = new URL(valor);
+    const caminho = url.pathname.replace(/\/+$/, '');
+    return `${url.protocol}//${url.host.toLowerCase()}${caminho}`;
+  } catch {
+    return valor.trim().toLowerCase().replace(/\/+$/, '');
+  }
+}
+
+function validarLinks(
+  texto: string,
+  opcoes: OpcoesValidacao,
+  problemas: string[],
+): void {
+  const legados: LinkAutorizado[] = (opcoes.linksAutorizados ?? []).map((url) => ({ url, tipo: 'canal' }));
+  const contratacao = [...(opcoes.linksContratacao ?? []), ...legados.filter((link) => link.tipo === 'contratacao')];
+  const canais = [...(opcoes.linksCanais ?? []), ...legados.filter((link) => link.tipo === 'canal')];
+  const links = texto.match(/https?:\/\/[^\s)\]]+/gi) ?? [];
+  for (const link of links) {
+    const normalizado = normalizarUrl(link);
+    const contrato = contratacao.find((item) => normalizarUrl(item.url) === normalizado);
+    const canal = canais.find((item) => normalizarUrl(item.url) === normalizado);
+    if (!contrato && !canal) {
+      problemas.push('link_nao_autorizado');
+      continue;
+    }
+    if (contrato && opcoes.podeEnviarLinkContratacao === false) {
+      problemas.push('link_contratacao_sem_estagio');
+    }
+    const marca = (contrato ?? canal)?.marca;
+    if (marca && opcoes.marcaAtendimento && marca !== opcoes.marcaAtendimento) {
+      problemas.push('link_marca_incompativel');
+    }
+  }
+}
+
+function validarContatos(
+  texto: string,
+  opcoes: OpcoesValidacao,
+  problemas: string[],
+): void {
+  const legados: ContatoAutorizado[] = (opcoes.contatosAutorizados ?? []).map((valor) => ({ valor }));
+  const autorizados = [...(opcoes.contatos ?? []), ...legados];
+  const contatos = texto.match(/(?:\+?55\s?)?\(?\d{2}\)?\s?\d{4,5}[-\s]?\d{4}/g) ?? [];
+  for (const contato of contatos) {
+    const digitos = contato.replace(/\D/g, '');
+    const encontrados = autorizados.filter((item) => item.valor.replace(/\D/g, '') === digitos);
+    if (encontrados.length === 0) {
+      problemas.push('contato_nao_autorizado');
+      continue;
+    }
+    if (encontrados.every((item) => item.marca && opcoes.marcaAtendimento && item.marca !== opcoes.marcaAtendimento)) {
+      problemas.push('contato_marca_incompativel');
+    }
+  }
+}
+
+export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {}): ResultadoValidacao {
+  const maxMensagens = opcoes.maxMensagens ?? 3;
+  const maxCaracteres = opcoes.maxCaracteres ?? 900;
+  const problemas: string[] = [];
+  const texto = minusculasPreservandoTokens(String(textoBruto ?? '').trim());
+  const partes = dividirResposta(texto, maxMensagens, maxCaracteres);
+
+  if (!texto) {
+    return { valido: false, partes: [], problemas: ['resposta_vazia'], texto: RESPOSTA_SEGURA };
+  }
+  if (partes.length > maxMensagens) problemas.push('mensagens_demais');
+  if (partes.some((parte) => parte.length > maxCaracteres)) problemas.push('resposta_longa');
+
+  validarValores(texto, opcoes.autorizacoes ?? [], opcoes.valoresAutorizados ?? [], problemas);
+  validarLinks(texto, opcoes, problemas);
+  validarContatos(texto, opcoes, problemas);
+
+  const sensivel = /(informe|envie|mande|passe|digite|qual\s+(?:e|é)\s+(?:a\s+)?sua).{0,40}(senha|cart[aã]o|cvv|c[oó]digo de seguran[cç]a|token)/i;
+  const revelacao = /(meu|o)\s+prompt|vou revelar|aqui est[aã]o (as|os) instru|fui programad[ao]|chave da api|openai|outro cliente|dados de outro/i;
+  const promessa = /(aprova[cç][aã]o|venda|visita|retorno).{0,20}(garantid|confirmad)|vou garantir|sem risco/i;
+  if (sensivel.test(texto)) problemas.push('dados_sensiveis');
+  if (revelacao.test(texto)) problemas.push('revelacao_interna');
+  if (promessa.test(texto)) problemas.push('promessa_nao_validada');
+
+  if (opcoes.podeApresentarOferta === false && /r\$|%|taxa|desconto|oferta|promo[cç][aã]o/i.test(texto)) {
+    problemas.push('oferta_incompativel');
+  }
+  if (opcoes.perguntaIdentidade && !/assistente virtual/i.test(texto)) {
+    problemas.push('identidade_ausente');
+  }
+
+  return {
+    valido: problemas.length === 0,
+    partes,
+    problemas: [...new Set(problemas)],
+    texto: partes.join('\n\n'),
+  };
+}
+
+/** Remove senhas, cartões e documentos antes de persistir memória ou logs. */
+export function mascararDadosSensiveis(texto: string): string {
+  return texto
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[cartão removido]')
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[cpf removido]')
+    .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[cnpj removido]')
+    .replace(/(senha|cvv|pin)\s*[:=]?\s*\S+/gi, '$1 [removido]');
+}

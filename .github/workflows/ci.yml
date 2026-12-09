@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: maria_clara_dev
+          POSTGRES_USER: maria_clara
+          POSTGRES_PASSWORD: maria_clara
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U maria_clara -d maria_clara_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      AUTH_PROVIDER: local
+      AUTH_JWT_SECRET: chave-de-ci-com-mais-de-32-caracteres
+      DATABASE_URL: postgres://maria_clara:maria_clara@localhost:5432/maria_clara_test
+      TEST_ADMIN_EMAIL: admin@teste.local
+      TEST_ADMIN_PASSWORD: senha-teste-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Preparar banco de teste
+        run: |
+          psql postgres://maria_clara:maria_clara@localhost:5432/maria_clara_dev -c 'create database maria_clara_test'
+          psql postgres://maria_clara:maria_clara@localhost:5432/maria_clara_test -f db/local-bootstrap.sql
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

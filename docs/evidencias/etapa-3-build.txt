@@ -1,0 +1,40 @@
+
+> maria-clara@0.1.0 build
+> npm run build --workspace @maria-clara/web && npm run build --workspace @maria-clara/api && npm run build --workspace @maria-clara/worker
+
+
+> @maria-clara/web@0.1.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1606 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.55 kB │ gzip:   0.34 kB
+dist/assets/index-BcXCbZ4C.css   28.54 kB │ gzip:   6.12 kB
+dist/assets/index-iWHzgvtX.js   379.17 kB │ gzip: 109.75 kB
+✓ built in 3.30s
+
+> @maria-clara/api@0.1.0 build
+> esbuild src/server.ts src/cli/migrate.ts src/cli/seed.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:fastify --external:@fastify/* --external:jose --external:pg --external:zod --external:dotenv
+
+
+  dist/server.js           254.3kb
+  dist/cli/seed.js          71.8kb
+  dist/cli/migrate.js       69.4kb
+  dist/server.js.map       558.7kb
+  dist/cli/seed.js.map     218.1kb
+  dist/cli/migrate.js.map  213.0kb
+
+⚡ Done in 30ms
+
+> @maria-clara/worker@0.1.0 build
+> esbuild src/worker.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:pg --external:dotenv
+
+
+  dist/worker.js       68.2kb
+  dist/worker.js.map  213.0kb
+
+⚡ Done in 17ms
+EXIT:0
