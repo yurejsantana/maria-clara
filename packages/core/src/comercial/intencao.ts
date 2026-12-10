@@ -58,6 +58,7 @@ export interface EntradaIntencao {
   marcaInteresse?: 'ton' | 'stone' | null;
   canais?: CanalOficial[];
   linkBancoCurriculos?: string | null;
+  faturamentoConhecido?: boolean;
 }
 
 const INTENCOES_VALIDAS: ReadonlySet<string> = new Set([
@@ -168,7 +169,7 @@ export function decidirIntencao(entrada: EntradaIntencao): DecisaoIntencao {
       rota: 'esclarecer',
       marcaFluxo,
       motivo: 'tipo_cliente_indefinido',
-      camposFaltantes: ['tipo_cliente', 'faturamento'],
+      camposFaltantes: ['tipo_cliente', ...(entrada.faturamentoConhecido ? [] : ['faturamento'])],
       exigeFaturamento: true,
     };
   }
@@ -184,7 +185,10 @@ export function decidirIntencao(entrada: EntradaIntencao): DecisaoIntencao {
     motivo: intencao === 'contratacao_adicional'
       ? 'contratacao_adicional_segue_funil'
       : 'nova_contratacao_segue_funil',
-    camposFaltantes: marcaFluxo === 'stone' ? ['cidade', 'faturamento'] : ['faturamento'],
+    camposFaltantes: [
+      ...(marcaFluxo === 'stone' ? ['cidade'] : []),
+      ...(entrada.faturamentoConhecido ? [] : ['faturamento']),
+    ],
   };
 }
 

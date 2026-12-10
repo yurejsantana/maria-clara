@@ -28,6 +28,7 @@ import {
 } from '@maria-clara/core';
 import { comercialRepo, configuracoesRepo, ofertasRepo, produtosRepo, taxasRepo, v3Repo } from '@maria-clara/db';
 import { HttpError } from '../errors';
+import { produtoDoTermo } from '../produto-util';
 
 export interface FatosComerciais extends FatosFaturamento {
   nome?: string | null;
@@ -65,6 +66,7 @@ export interface AvaliacaoComercial {
   contextoIA: ReturnType<typeof montarContextoIA>;
   contextoV3: ReturnType<typeof montarContextoV3>;
   permissoesV3: ReturnType<typeof permissoesV3>;
+  produtoSugerido: { id: string; codigo: string; nome: string } | null;
   conjunto: 'v2' | 'v3';
 }
 
@@ -91,6 +93,7 @@ export async function avaliarComercial(
   opcoes: { conjunto?: 'v2' | 'v3'; hoje?: string } = {},
 ): Promise<AvaliacaoComercial> {
   const hoje = opcoes.hoje ?? new Date().toISOString().slice(0, 10);
+  const conjunto = opcoes.conjunto ?? 'v2';
   const [limite, canais, municipiosTerritorio, produtos, ofertas] = await Promise.all([
     limiteConfigurado(),
     comercialRepo.listarCanaisOficiais(),
@@ -122,6 +125,9 @@ export async function avaliarComercial(
     tipoCliente: normalizarTipoCliente(fatos.tipoCliente),
     intencao: fatos.intencao ?? 'indefinida',
     marcaInteresse: fatos.marcaInteresse ?? null,
+    faturamentoConhecido: fatos.faturamentoInformado != null
+      || fatos.volumeCartaoMensal != null
+      || fatos.faturamentoTotal != null,
     canais: canais.map((canal) => ({
       id: canal.id,
       marca: canal.marca,
@@ -233,6 +239,21 @@ export async function avaliarComercial(
     estagio: estagioInicial,
     objecao: fatos.objecao ?? null,
   });
+  // No V3, a recomendação padrão da Ton é a T3 Smart. O cliente não precisa
+  // repetir o modelo quando o backend já identificou o perfil Ton.
+  const produtoSugerido = contextoV3.fluxo.startsWith('ton') && classificacao.perfil === 'ton'
+    ? produtos.find((produto) => produto.ativo && produto.codigo === 't3_smart')
+      ?? produtos.find((produto) => produto.ativo && produto.marca === 'ton')
+      ?? null
+    : null;
+  const produtoParaPreco = fatos.modelo
+    ? produtoDoTermo(produtos, fatos.modelo) ?? produtoSugerido
+    : produtoSugerido;
+  const condicaoTon = produtoParaPreco
+    ? await v3Repo.buscarCondicaoFluxo('ton_convencional', hoje, produtoParaPreco.id)
+    : null;
+  const precoV3 = Boolean(condicaoTon?.valor_tabela !== null && condicaoTon?.valor_tabela !== undefined);
+  const linkV3 = Boolean(condicaoTon?.link_contratacao || condicaoTon?.link_cartao);
   const produtoProntaEntrega = contextoV3.fluxo === 'ton_pronta_entrega'
     ? produtos.find((produto) => produto.codigo === 't3_smart' && produto.ativo) ?? null
     : null;
@@ -248,9 +269,9 @@ export async function avaliarComercial(
     territorio,
     tipoCliente: intencao.tipoCliente,
     estagio: estagioInicial,
-    produtoSolicitado: fatos.modelo ?? null,
-    precoConfigurado: ofertaTonVigente,
-    linkConvencionalConfigurado: linkTonConfigurado,
+    produtoSolicitado: fatos.modelo ?? produtoSugerido?.nome ?? null,
+    precoConfigurado: conjunto === 'v3' ? precoV3 : ofertaTonVigente,
+    linkConvencionalConfigurado: conjunto === 'v3' ? linkV3 : linkTonConfigurado,
     linkDiretoConfigurado: Boolean(condicaoProntaEntrega?.link_contratacao || condicaoProntaEntrega?.link_cartao),
     estoqueConfirmado: Boolean(condicaoProntaEntrega && estoqueProntaEntrega
       && estoqueProntaEntrega.disponivel > 0),
@@ -271,7 +292,10 @@ export async function avaliarComercial(
     contextoIA,
     contextoV3,
     permissoesV3: permissoes,
-    conjunto: opcoes.conjunto ?? 'v2',
+    produtoSugerido: produtoSugerido
+      ? { id: produtoSugerido.id, codigo: produtoSugerido.codigo, nome: produtoSugerido.nome }
+      : null,
+    conjunto,
   };
 }
 

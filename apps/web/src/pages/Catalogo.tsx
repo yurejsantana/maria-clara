@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { api, ApiError } from '../lib/api';
+import { formatarDataCurta } from '../lib/datas';
 import { Alerta, BadgeEstado, Botao, Campo, entrada, Modal, Vazio } from '../components/ui';
 
 interface Oferta {
@@ -77,7 +78,6 @@ interface RegistroHistorico {
 type Aba = 'produtos' | 'ofertas' | 'cupons' | 'historico';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataCurta = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 function valor(valorNumerico: string | number | null | undefined): string {
@@ -564,8 +564,8 @@ export function Catalogo() {
                     <td className="px-4 py-3 text-slate-600">{Number(oferta.descontoPercentual).toFixed(2)}%</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{valor(oferta.valorFinal)}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
-                      {oferta.vigenciaInicio ? dataCurta.format(new Date(`${oferta.vigenciaInicio}T12:00:00`)) : '—'}
-                      {oferta.vigenciaFim ? ` até ${dataCurta.format(new Date(`${oferta.vigenciaFim}T12:00:00`))}` : ''}
+                      {formatarDataCurta(oferta.vigenciaInicio)}
+                      {oferta.vigenciaFim ? ` até ${formatarDataCurta(oferta.vigenciaFim)}` : ''}
                     </td>
                     <td className="px-4 py-3"><BadgeEstado estado={oferta.estado} /></td>
                     <td className="px-4 py-3">

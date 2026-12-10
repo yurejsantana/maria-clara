@@ -100,11 +100,10 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_preco_publico',
-    description: 'Consulta o preço público configurado de um modelo Ton. Não libera desconto, link ou recomendação por si só.',
+    description: 'Consulta a condição pública do modelo Ton recomendado ou informado. Devolve tabela e, quando a oferta estiver autorizada, desconto, valor final e parcelas. Sem produto, usa a recomendação padrão do backend.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { produto: { type: 'string' }, modelo: { type: 'string' } },
-      required: ['produto'],
     },
   },
   {

@@ -2,7 +2,7 @@
 
 Plataforma de inteligência comercial com atendimento pelo WhatsApp para as marcas Stone e Ton. A agente qualifica leads, apresenta a oferta adequada e encaminha cada oportunidade para o time certo; a operação acompanha tudo em um painel único.
 
-**Status: Etapa 3.4 — Inteligência Comercial V3 (candidata à homologação).** A 3.4 implementa prompts V3 preservando V2, permissões comerciais independentes, Ton convencional, Ton pronta entrega, pré-venda Stone, condições por fluxo, pedidos/reservas/pagamentos, logística e follow-up. A suíte está em 165/165 e a bateria de 50 cenários registra 45 aprovados, 0 falhas e 5 não executados. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O roteiro específico está em `docs/13-guia-3.4.md`.
+**Status: Etapa 3.4.1 — revisão corretiva da Inteligência Comercial V3 (candidata à homologação).** A 3.4.1 corrige a recomendação padrão da T3 Smart, a ferramenta de preço, a contradição entre oferta e preço, a fonte de verdade do V3 e os comportamentos de CPF, autorização, faturamento e objeção. A suíte está em 170/170 e a bateria de 50 cenários registra 45 aprovados, 0 falhas e 5 não executados. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O roteiro específico está em `docs/13-guia-3.4.1.md`.
 
 ## Requisitos
 
@@ -159,7 +159,7 @@ npm test
 npm run typecheck
 ```
 
-A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2, a inteligência/laboratório da Etapa 3 e os incrementos V3 da Etapa 3.4. Resultado atual: **165 testes, todos aprovados**. A bateria de 50 cenários faz parte do `npm test` e gera `docs/evidencias/cenarios-50-resultados.json`. As saídas finais estão em `docs/evidencias/etapa-3.4-testes.txt`, `docs/evidencias/etapa-3.4-typecheck.txt` e `docs/evidencias/etapa-3.4-build.txt`.
+A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2, a inteligência/laboratório da Etapa 3 e os incrementos V3 da Etapa 3.4. Resultado atual: **170 testes, todos aprovados**. A bateria de 50 cenários faz parte do `npm test` e gera `docs/evidencias/cenarios-50-resultados.json`. As saídas finais estão em `docs/evidencias/etapa-3.4.1-testes.txt`, `docs/evidencias/etapa-3.4.1-typecheck.txt` e `docs/evidencias/etapa-3.4.1-build.txt`.
 
 O workflow `.github/workflows/ci.yml` executa typecheck, testes e build com um serviço PostgreSQL 16. A execução remota no GitHub ainda é pendência de homologação.
 
@@ -172,7 +172,7 @@ Papéis: `admin` (edita tudo), `gestor` e `atendente` (leitura; alterações exi
 
 ## Documentação
 
-Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo da 3.4, em `docs/13-guia-3.4.md`; o guia geral de homologação, em `docs/12-guia-implantacao.md`; o diagnóstico, o checklist e o relatório de cenários da 3.4, em `docs/evidencias/etapa-3.4-diagnostico.md`, `etapa-3.4-checklist-homologacao.md` e `etapa-3.4-relatorio-cenarios.md`; os da Etapa 3.3, em `etapa-3.3-diagnostico.md` e `etapa-3.3-criterios.md`; os da Etapa 3.2, em `etapa-3.2-diagnostico.md` e `etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
+Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo da 3.4.1, em `docs/13-guia-3.4.1.md`; o diagnóstico e o relatório da 3.4.1, em `docs/etapa-3.4.1-diagnostico-causas.md` e `docs/etapa-3.4.1-relatorio.md`; o guia geral de homologação, em `docs/12-guia-implantacao.md`; o diagnóstico, o checklist e o relatório de cenários da 3.4, em `docs/evidencias/etapa-3.4-diagnostico.md`, `etapa-3.4-checklist-homologacao.md` e `etapa-3.4-relatorio-cenarios.md`; os da Etapa 3.3, em `etapa-3.3-diagnostico.md` e `etapa-3.3-criterios.md`; os da Etapa 3.2, em `etapa-3.2-diagnostico.md` e `etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
 
 ## Princípios
 
@@ -189,6 +189,17 @@ Parâmetros comerciais ficam no banco e são editáveis pelo painel com auditori
 - O worker expira reservas e enfileira follow-up candidato em simulação; não há envio real de WhatsApp.
 - Não há credenciais reais de WhatsApp, OpenAI ou Supabase neste ambiente; o guia explica como configurá-las sem versioná-las. O Supabase Storage ainda não substituiu o volume local de fotos.
 - Os percentuais de taxa continuam em rascunho até a conferência da planilha oficial da operação.
+
+## Evidências da Etapa 3.4.1
+
+| Evidência | Arquivo |
+|---|---|
+| Guia da Etapa 3.4.1 | [`docs/13-guia-3.4.1.md`](docs/13-guia-3.4.1.md) |
+| Diagnóstico de causas | [`docs/etapa-3.4.1-diagnostico-causas.md`](docs/etapa-3.4.1-diagnostico-causas.md) |
+| Relatório da revisão | [`docs/etapa-3.4.1-relatorio.md`](docs/etapa-3.4.1-relatorio.md) |
+| Conversa obrigatória | [`docs/evidencias/etapa-3.4.1-conversa.md`](docs/evidencias/etapa-3.4.1-conversa.md) |
+| Saída final de `npm test` (170/170) | [`docs/evidencias/etapa-3.4.1-testes.txt`](docs/evidencias/etapa-3.4.1-testes.txt) |
+| Typecheck e build | [`docs/evidencias/etapa-3.4.1-typecheck.txt`](docs/evidencias/etapa-3.4.1-typecheck.txt), [`etapa-3.4.1-build.txt`](docs/evidencias/etapa-3.4.1-build.txt) |
 
 ## Evidências da Etapa 3.4
 

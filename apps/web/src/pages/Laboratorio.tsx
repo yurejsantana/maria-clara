@@ -27,10 +27,12 @@ interface Diagnostico {
   fatos?: Record<string, unknown>;
   avaliacao?: { classificacao?: { perfil?: string; status?: string; motivo?: string }; territorio?: { resultado?: string } | null; intencao?: { intencao?: string }; funil?: string | null; proximaAcao?: string | null; camposFaltantes?: string[]; podeApresentarOferta?: boolean };
   prompt?: { blocos?: string[]; principal?: string; conjunto?: 'v2' | 'v3'; conjuntoVersao?: string | null };
+  contextoV3?: { fluxo?: string; intencao?: string; objetivoPendente?: string; produtoSugerido?: string | null } | null;
+  restricoes?: string[];
   permissoes?: {
     niveis?: { informacaoGeral?: boolean; recomendacao?: boolean; oferta?: boolean; execucao?: boolean };
     podeApresentarOferta?: boolean; podeEnviarLink?: boolean; produtosPermitidos?: Array<{ nome: string; marca?: string | null }>;
-    v3?: { fluxo?: string; precoPublico?: boolean; oferta?: boolean; link?: boolean; execucao?: boolean; encaminhamento?: boolean };
+    v3?: { fluxo?: string; precoPublico?: boolean; oferta?: boolean; link?: boolean; execucao?: boolean; encaminhamento?: boolean; motivos?: Record<string, string> };
   };
   bloqueios?: string[]; correcoes?: number; encaminhamentoHumano?: boolean;
   respostasRejeitadas?: Array<{ passo: number; texto: string; problemas: string[] }>;
@@ -281,7 +283,7 @@ export function Laboratorio() {
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {detalhe.mensagens.filter((item) => item.papel !== 'sistema').map((item) => (
                   <div key={item.id} className={`flex ${item.papel === 'cliente' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-sm ${item.papel === 'cliente' ? 'rounded-br-sm bg-[#d9fdd3] text-slate-800' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-sm ${item.papel === 'cliente' ? 'rounded-br-sm bg-[#d9fdd3] text-slate-800' : 'rounded-bl-sm bg-white text-slate-800'} ${turnoAtual?.id === item.id ? 'ring-2 ring-brand-400' : ''}`}>
                       <div className="mb-1 flex items-center gap-1 text-[10px] text-slate-500">{item.papel === 'cliente' ? <User size={11} /> : <Bot size={11} />}{item.papel === 'cliente' ? 'cliente' : 'maria clara'} · {dataHora(item.criado_em)}</div>
                       {(item.partes.length > 0 ? item.partes : [item.conteudo]).map((parte, indice) => <p key={indice} className="whitespace-pre-wrap">{parte}</p>)}
                       {item.papel === 'maria_clara' && (
@@ -290,7 +292,7 @@ export function Laboratorio() {
                           <span>r$ {Number(item.custo_estimado).toFixed(5)}</span>
                           {item.correcoes > 0 && <span className="text-amber-700">{item.correcoes} correção(ões)</span>}
                           {item.bloqueios.length > 0 && <span className="text-red-600">bloqueado: {item.bloqueios.join(', ')}</span>}
-                          <button type="button" onClick={() => setTurnoSelecionado(item.id)} className="font-semibold text-brand-700 underline-offset-2 hover:underline">
+                          <button type="button" onClick={() => setTurnoSelecionado(item.id)} className="rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 font-semibold text-brand-800 transition hover:bg-brand-100" aria-pressed={turnoAtual?.id === item.id}>
                             inspecionar
                           </button>
                         </div>
@@ -319,10 +321,18 @@ export function Laboratorio() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-semibold text-slate-900">diagnóstico do turno</h2>
-                    <p className="mt-1 text-[11px] text-slate-500">{turnoAtual ? `turno ${turnoAtual.ordem}` : 'nenhum turno'}{diagnostico?.prompt?.principal ? ` · prompt ${diagnostico.prompt.principal}` : ''}</p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {turnoAtual ? `inspecionando turno ${turnoAtual.ordem}` : 'nenhum turno'}
+                      {diagnostico?.prompt?.principal ? ` · prompt ${diagnostico.prompt.principal}` : ''}
+                    </p>
                   </div>
-                  <BadgeEstado estado={diagnostico?.avaliacao?.podeApresentarOferta ? 'ativo' : 'inativo'} />
+                  <BadgeEstado estado={diagnostico?.permissoes?.podeApresentarOferta ? 'ativo' : 'inativo'} />
                 </div>
+                {turnoAtual && turnoAtual.id !== ultimaMensagem?.id && (
+                  <button type="button" onClick={() => setTurnoSelecionado(null)} className="mt-2 text-[11px] font-semibold text-brand-700 underline-offset-2 hover:underline">
+                    voltar ao último turno
+                  </button>
+                )}
                 <pre className="mt-2 max-h-36 overflow-auto rounded-xl bg-slate-50 p-2 text-[11px] whitespace-pre-wrap">{JSON.stringify(diagnostico?.fatos ?? detalhe.sessao.memoria, null, 2)}</pre>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">perfil</span><p className="font-semibold">{diagnostico?.avaliacao?.classificacao?.perfil ?? detalhe.avaliacao.classificacao.perfil}</p></div>
@@ -331,13 +341,26 @@ export function Laboratorio() {
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">intenção</span><p className="font-semibold">{diagnostico?.avaliacao?.intencao?.intencao ?? detalhe.avaliacao.intencao.intencao}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">funil</span><p className="font-semibold">{diagnostico?.avaliacao?.funil ?? detalhe.avaliacao.funil ?? '—'}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">próxima ação</span><p className="font-semibold">{diagnostico?.avaliacao?.proximaAcao ?? detalhe.avaliacao.proximaAcao ?? '—'}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">oferta</span><p className="font-semibold">{diagnostico?.permissoes?.podeApresentarOferta ?? detalhe.avaliacao.podeApresentarOferta ? 'liberada' : 'bloqueada'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">oferta</span><p className="font-semibold">{(diagnostico?.permissoes?.podeApresentarOferta ?? detalhe.avaliacao.podeApresentarOferta) ? 'liberada' : 'bloqueada'}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">link</span><p className="font-semibold">{diagnostico?.permissoes?.podeEnviarLink ? 'liberado' : 'bloqueado'}</p></div>
-                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">fluxo V3</span><p className="font-semibold">{diagnostico?.permissoes?.v3?.fluxo ?? 'V2'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">fluxo</span><p className="font-semibold">{diagnostico?.contextoV3?.fluxo ?? diagnostico?.permissoes?.v3?.fluxo ?? 'V2'}</p></div>
                   <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">preço público</span><p className="font-semibold">{diagnostico?.permissoes?.v3?.precoPublico ? 'liberado' : 'bloqueado'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">intenção V3</span><p className="font-semibold">{diagnostico?.contextoV3?.intencao ?? '—'}</p></div>
+                  <div className="rounded-lg bg-slate-50 p-2"><span className="text-slate-500">objetivo pendente</span><p className="font-semibold">{diagnostico?.contextoV3?.objetivoPendente ?? '—'}</p></div>
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">motivo: {diagnostico?.avaliacao?.classificacao?.motivo ?? detalhe.avaliacao.classificacao.motivo}</p>
-                <p className="mt-1 text-[11px] text-slate-500">conjunto: {diagnostico?.prompt?.conjuntoVersao ?? 'V2'} · blocos: {diagnostico?.prompt?.blocos?.join(', ') || '—'}</p>
+                <p className="mt-1 text-[11px] text-slate-500">conjunto: {diagnostico?.prompt?.conjuntoVersao ?? diagnostico?.prompt?.conjunto ?? 'V2'} · blocos: {diagnostico?.prompt?.blocos?.join(', ') || '—'}</p>
+                {diagnostico?.permissoes?.v3?.motivos && Object.keys(diagnostico.permissoes.v3.motivos).length > 0 && (
+                  <p className="mt-1 text-[11px] text-amber-700">bloqueios declarados: {Object.entries(diagnostico.permissoes.v3.motivos).map(([chave, motivo]) => `${chave}=${motivo}`).join(' · ')}</p>
+                )}
+                {diagnostico?.restricoes && diagnostico.restricoes.length > 0 && (
+                  <details className="mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">
+                    <summary className="cursor-pointer font-medium text-slate-700">instruções determinísticas do turno ({diagnostico.restricoes.length})</summary>
+                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                      {diagnostico.restricoes.map((restricao, indice) => <li key={`${indice}-${restricao.slice(0, 24)}`}>{restricao}</li>)}
+                    </ul>
+                  </details>
+                )}
                 <p className="mt-1 text-[11px] text-slate-500">pendências: {diagnostico?.avaliacao?.camposFaltantes?.join(', ') || '—'}</p>
                 {diagnostico?.uso && <p className="mt-1 text-[11px] text-slate-500">tokens: {diagnostico.uso.tokensEntrada ?? 0} entrada ({diagnostico.uso.tokensEntradaCache ?? 0} cache) + {diagnostico.uso.tokensSaida ?? 0} saída · r$ {Number(diagnostico.uso.custoEstimado ?? 0).toFixed(5)}</p>}
               </section>
@@ -348,7 +371,11 @@ export function Laboratorio() {
                   {ferramentasTurno.map((ferramenta, indice) => (
                     <details key={`${ferramenta.nome}-${indice}`} className="rounded-xl bg-slate-50 p-2 text-xs">
                       <summary className="flex cursor-pointer items-center justify-between gap-2 font-medium"><span>{ferramenta.nome}</span>{ferramenta.erro ? <span className="text-red-600">erro</span> : <CheckCircle2 size={13} className="text-brand-600" />}</summary>
-                      <pre className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap text-[10px]">{JSON.stringify(ferramenta.resultado ?? ferramenta.argumentos, null, 2)}</pre>
+                      <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">argumentos enviados</p>
+                      <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap rounded bg-white p-1.5 text-[10px]">{JSON.stringify(ferramenta.argumentos ?? null, null, 2)}</pre>
+                      <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">retorno da ferramenta</p>
+                      <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-white p-1.5 text-[10px]">{JSON.stringify(ferramenta.resultado ?? null, null, 2)}</pre>
+                      {ferramenta.erro && <p className="mt-2 rounded bg-red-50 p-1.5 text-[10px] text-red-700">erro: {ferramenta.erro}</p>}
                     </details>
                   ))}
                   {ferramentasTurno.length === 0 && <p className="text-xs text-slate-500">nenhuma ferramenta registrada.</p>}

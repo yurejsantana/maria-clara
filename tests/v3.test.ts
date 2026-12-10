@@ -5,6 +5,8 @@ import {
   classificarFaturamento,
   comporPrompt,
   decidirIntencao,
+  detectarObjecao,
+  detectarObjecaoV3,
   extrairVolumeCartao,
   inferirIntencaoV3,
   montarContextoV3,
@@ -90,6 +92,19 @@ test('extração distingue cartão de faturamento total', () => {
   const total = extrairVolumeCartao('meu faturamento é 20 mil');
   assert.equal(total.faturamentoTotal, 20_000);
   assert.equal(total.volumeCartaoMensal, undefined);
+});
+
+test('3.4.1: extração reconhece "5 mil por mês no cartão"', () => {
+  const cartao = extrairVolumeCartao('Vendo uns 5 mil por mês no cartão.');
+  assert.equal(cartao.volumeCartaoMensal, 5_000);
+  assert.equal(cartao.faturamentoTotal, 5_000);
+});
+
+test('3.4.1: "no pix" é preferência de pagamento, não objeção', () => {
+  assert.equal(detectarObjecao('no pix'), false);
+  assert.equal(detectarObjecaoV3('no pix'), null);
+  assert.equal(detectarObjecaoV3('prefiro pagar no cartão'), null);
+  assert.equal(detectarObjecaoV3('no pix tá caro'), 'preco');
 });
 
 test('preço público, oferta e link têm permissões independentes', () => {

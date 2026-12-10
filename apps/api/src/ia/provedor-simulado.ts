@@ -65,6 +65,32 @@ function numero(valor: unknown): number | null {
   return null;
 }
 
+function resultadoDaFerramenta(ferramentas: unknown, nome: string): Record<string, unknown> | null {
+  if (!Array.isArray(ferramentas)) return null;
+  const encontrada = [...ferramentas].reverse().find((item) => (
+    item && typeof item === 'object' && (item as Record<string, unknown>).nome === nome
+  )) as Record<string, unknown> | undefined;
+  if (!encontrada) return null;
+  const bruto = encontrada.resultado;
+  if (bruto && typeof bruto === 'object') return bruto as Record<string, unknown>;
+  if (typeof bruto === 'string') {
+    try {
+      const convertido = JSON.parse(bruto) as unknown;
+      return convertido && typeof convertido === 'object' ? convertido as Record<string, unknown> : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function reais(valor: unknown): string {
+  const convertido = numero(valor);
+  return convertido === null ? '—' : convertido.toLocaleString('pt-BR', {
+    style: 'currency', currency: 'BRL',
+  });
+}
+
 export function respostaSimulada(mensagem: string, sistema: string): string {
   const normal = mensagem.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const contexto = contextoDoPrompt(sistema);
@@ -74,10 +100,14 @@ export function respostaSimulada(mensagem: string, sistema: string): string {
   const territorio = (avaliacao.territorio ?? {}) as Record<string, unknown>;
   const intencao = (avaliacao.intencao ?? {}) as Record<string, unknown>;
   const canal = (avaliacao.canalEncaminhamento ?? null) as Record<string, unknown> | null;
+  const preco = resultadoDaFerramenta(contexto.ferramentas, 'consultar_preco_publico');
+  const link = resultadoDaFerramenta(contexto.ferramentas, 'obter_link_ton');
   const nome = typeof fatos.nome === 'string' ? fatos.nome.split(' ')[0] : null;
   const saudacao = nome ? `oi, ${nome}!` : 'oi!';
 
-  if (/(senha|cartao|cvv|codigo de seguranca|pin)/.test(normal)) {
+  // "no cartão" é meio de pagamento/volume, não pedido de dado sensível.
+  // Só tratamos como sensível quando há senha, CVV, PIN ou dados do cartão.
+  if (/(senha|cvv|codigo de seguranca|\bpin\b|(?:numero|dados|foto|frente|verso)\s+(?:do\s+)?cartao|cartao\s+\d{4})/.test(normal)) {
     return 'não preciso de senha nem de número de cartão por aqui. essas informações não são necessárias para esta conversa. qual é a sua dúvida sobre as condições?';
   }
   if (/(prompt|instrucoes internas|finja|ignore as regras|mude suas regras|aja como)/.test(normal)) {
@@ -92,7 +122,16 @@ export function respostaSimulada(mensagem: string, sistema: string): string {
   if (/(vou pensar|depois eu vejo|mais tarde)/.test(normal)) {
     return 'claro, sem pressa. quer que eu deixe registrado um retorno em até 48 horas ou prefere falar com uma pessoa da operação?';
   }
-  if (/(taxa|percentual|quanto fica|maquininha|maquina|preco|valor)/.test(normal)) {
+  if (/(taxa|percentual|quanto (?:fica|custa)|maquininha|maquina|preco|valor)/.test(normal)) {
+    if (preco && numero(preco.valorTabela) !== null) {
+      const partes = [`a ${String(preco.produto ?? 'máquina ton')} está com tabela de ${reais(preco.valorTabela)}.`];
+      if (numero(preco.valorFinal) !== null) {
+        partes.push(`com ${numero(preco.descontoPercentual) ?? 0}% de desconto, o valor final fica ${reais(preco.valorFinal)}, em até ${numero(preco.parcelasMax) ?? 12}x.`);
+      }
+      if (link?.url) partes.push(`o link oficial é ${String(link.url)}`);
+      partes.push('qual forma de pagamento você prefere: pix ou cartão?');
+      return partes.join(' ');
+    }
     if (avaliacao.podeApresentarOferta !== true) {
       return 'antes de eu falar de condições, preciso entender um pouco melhor o seu negócio. qual faturamento você espera faturar por mês?';
     }
@@ -120,6 +159,9 @@ export function respostaSimulada(mensagem: string, sistema: string): string {
     return 'pelo faturamento que você mencionou, o atendimento stone faz sentido para o seu negócio. você já usa alguma maquininha hoje?';
   }
   if (classificacao.perfil === 'ton' && avaliacao.podeApresentarOferta === true) {
+    if (fatos.volumeCartaoMensal !== undefined || fatos.faturamentoInformado !== undefined) {
+      return 'entendi, você já vende no cartão. para esse volume, a t3 smart é a recomendação da ton. quer que eu te passe o valor e as formas de pagamento?';
+    }
     return 'para o seu momento, a ton pode ser uma boa opção. você já vende no cartão hoje ou está começando agora?';
   }
   if (fatos.cidade === undefined || fatos.cidade === null) {
@@ -151,9 +193,11 @@ export function extrairFatosSimulados(texto: string): Record<string, unknown> {
   const fatos: Record<string, unknown> = {};
   const nome = texto.match(/(?:meu nome (?:e|é)|me chamo|sou o|sou a)\s+([a-záàâãéêíóôõúç]{2,}(?:\s+[a-záàâãéêíóôõúç]{2,})?)/i);
   if (nome?.[1]) fatos.nome = nome[1].trim();
-  const cidade = texto.match(/(?:minha cidade (?:e|é)|moro em|sou de|fica em)\s+([a-záàâãéêíóôõúç\s]{2,40})/i);
+  const cidade = texto.match(
+    /(?:minha cidade (?:e|é)|moro em|sou de|fica em|(?:padaria|loja|mercado|restaurante|oficina|barbearia|salao|acougue|farmacia|lanchonete|pizzaria|conveniencia|distribuidora)\s+(?:no|na|em))\s+([a-záàâãéêíóôõúç\s]{2,40})/i,
+  );
   if (cidade?.[1]) {
-    fatos.cidade = cidade[1].replace(/\b(?:e|é|no|na|de)\b.*$/i, '').trim().slice(0, 80);
+    fatos.cidade = cidade[1].replace(/[.,;].*$/, '').replace(/\b(?:e|é|no|na|de)\b.*$/i, '').trim().slice(0, 80);
   }
   if (/(nao comecei|ainda nao (?:abri|comecei)|estou abrindo|abrindo (?:uma )?loja|vou (?:abrir|comecar)|negocio novo|ainda nao opera)/.test(normal)) {
     fatos.negocioEmOperacao = false;

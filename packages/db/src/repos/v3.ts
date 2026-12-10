@@ -67,6 +67,25 @@ export async function buscarCondicaoFluxo(
   return rows[0] ?? null;
 }
 
+/**
+ * Última versão publicada e vigente por fluxo e produto. É a fonte única dos
+ * preços, descontos, parcelas e links do conjunto V3; versões antigas ficam no
+ * histórico e não participam da decisão.
+ */
+export async function listarCondicoesVigentes(hoje: string): Promise<CondicaoFluxoRow[]> {
+  const { rows } = await query<CondicaoFluxoRow>(
+    `select distinct on (c.codigo, c.produto_id) ${COLUNAS}
+       from condicoes_fluxo c
+       left join produtos p on p.id = c.produto_id
+      where c.publicada
+        and c.vigencia_inicio <= $1::date
+        and (c.vigencia_fim is null or c.vigencia_fim >= $1::date)
+      order by c.codigo, c.produto_id, c.versao desc`,
+    [hoje],
+  );
+  return rows;
+}
+
 export async function salvarCondicaoFluxo(dados: {
   id?: string | null;
   codigo: CodigoFluxo;

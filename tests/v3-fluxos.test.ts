@@ -90,7 +90,7 @@ after(async () => {
   await db?.fecharPool();
 });
 
-test('Ton convencional consulta preço público da T3 Smart sem liberar desconto', async () => {
+test('Ton convencional com link vigente apresenta tabela e desconto da T3 Smart', async () => {
   const sessao = await criarSessaoV3();
   await conversar(sessao, 'quero uma maquininha, vendo 8 mil no cartão, moro em Crato e quero a T3 Smart');
   const diagnostico = await ultimoDiagnostico(sessao);
@@ -101,7 +101,7 @@ test('Ton convencional consulta preço público da T3 Smart sem liberar desconto
     .find((item) => item.nome === 'consultar_preco_publico');
   assert.ok(preco, 'preço público deveria ter sido consultado');
   assert.equal(preco!.resultado.valorTabela, 190.4);
-  assert.equal(preco!.resultado.valorFinal, undefined);
+  assert.equal(preco!.resultado.valorFinal, 142.8);
   assert.ok(!diagnostico.prompt.blocos.includes('stone'));
 });
 

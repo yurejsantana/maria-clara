@@ -2,6 +2,7 @@ import {
   agendaFollowup,
   GRADE_COMERCIAL_PADRAO,
   calcularCustoEstimado,
+  calcularOferta,
   calcularTaxa,
   comporPrompt,
   detectarObjecao,
@@ -56,6 +57,7 @@ import { HttpError } from '../errors';
 import { avaliarComercial, type AvaliacaoComercial, type FatosComerciais } from '../comercial/servico';
 import { ProvedorOpenAI } from './provedor-openai';
 import { ProvedorSimulado } from './provedor-simulado';
+import { produtoDoTermo } from '../produto-util';
 
 const provedorSimulado = new ProvedorSimulado();
 
@@ -224,6 +226,7 @@ function resumoAvaliacao(avaliacao: AvaliacaoComercial): Record<string, unknown>
     podeApresentarOferta: avaliacao.podeApresentarOferta,
     podeCriarOportunidadeStone: avaliacao.podeCriarOportunidadeStone,
     canalEncaminhamento: avaliacao.canalEncaminhamento,
+    produtoSugerido: avaliacao.produtoSugerido,
     contextoV3: avaliacao.contextoV3,
     permissoesV3: avaliacao.permissoesV3,
   };
@@ -279,9 +282,11 @@ function contextoFerramentas(estado: EstadoTurno) {
 }
 
 async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
-  const [produtos, ofertas, taxas, canais, cupons, faixas] = await Promise.all([
+  const [produtos, ofertas, taxas, canais, cupons, faixas, condicoes] = await Promise.all([
     produtosRepo.listar(false), ofertasRepo.listar(), taxasRepo.listar(),
     comercialRepo.listarCanaisOficiais(), cuponsRepo.listar(), faixasRepo.listar(),
+    estado.avaliacao.conjunto === 'v3'
+      ? v3Repo.listarCondicoesVigentes(estado.hoje) : Promise.resolve([]),
   ]);
   const perfil = estado.avaliacao.classificacao.perfil;
   const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
@@ -311,7 +316,31 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
     }
   }
 
-  for (const oferta of ofertas) {
+  if (estado.avaliacao.conjunto === 'v3') {
+    for (const condicao of condicoes) {
+      if (!condicao.produto_id) continue;
+      if (condicao.codigo !== estado.avaliacao.contextoV3.fluxo) continue;
+      if (!podeOfertar && !estado.avaliacao.permissoesV3.precoPublico) continue;
+      const produto = mapaProdutos.get(condicao.produto_id);
+      if (!produto || !produto.ativo || produto.marca !== 'ton') continue;
+      if (condicao.valor_tabela === null) continue;
+      const calculo = calcularOferta(condicao.valor_tabela, condicao.desconto_percentual);
+      const contexto = { marca: 'ton' as const, produto: produto.nome };
+      autorizacoes.push(
+        { id: `condicao:${condicao.id}:tabela`, tipo: 'oferta', token: String(Number(calculo.valorTabela)), contexto },
+        { id: `condicao:${condicao.id}:desconto`, tipo: 'oferta', token: `${Number(calculo.descontoPercentual)}%`, contexto },
+        { id: `condicao:${condicao.id}:valorDesconto`, tipo: 'oferta', token: String(Number(calculo.valorDesconto)), contexto },
+        { id: `condicao:${condicao.id}:final`, tipo: 'oferta', token: String(Number(calculo.valorFinal)), contexto },
+        { id: `condicao:${condicao.id}:parcelas`, tipo: 'oferta', token: `${condicao.parcelas_max}x`, contexto },
+      );
+      if (linkLiberado) {
+        const url = condicao.link_contratacao ?? condicao.link_cartao;
+        if (url) linksContratacao.push({ url, tipo: 'contratacao', marca: 'ton' });
+      }
+    }
+  }
+
+  for (const oferta of estado.avaliacao.conjunto === 'v3' ? [] : ofertas) {
     if (!podeOfertar) continue;
     if (!ofertaVigente(oferta, estado.hoje)) continue;
     const produto = mapaProdutos.get(oferta.produto_id);
@@ -419,13 +448,13 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
   const { contextoV3, permissoesV3: permissoes } = estado.avaliacao;
   const restricoes: string[] = [];
   restricoes.push('responda primeiro ao que o cliente perguntou; trate objetivoPendente como necessidade, não como roteiro obrigatório de perguntas');
-  if (permissoes.precoPublico) {
-    restricoes.push('preço público permitido somente para o modelo solicitado, usando consultar_preco_publico; não transforme preço de tabela em oferta');
-  } else {
+  if (permissoes.oferta && permissoes.precoPublico) {
+    restricoes.push('oferta e preço autorizados: use consultar_preco_publico e apresente diretamente tabela, desconto, valor final e parcelas retornados; não peça autorização ao cliente para informar preço');
+    restricoes.push('quando o cliente pedir preço, apresente a condição e faça uma única pergunta de meio de pagamento; não repita benefícios já explicados');
+  } else if (permissoes.precoPublico) {
+    restricoes.push('preço de tabela autorizado para o modelo recomendado ou informado; use consultar_preco_publico e não apresente desconto, oferta ou link sem autorização específica');
+  } else if (!permissoes.oferta) {
     restricoes.push('não informe preço, desconto, taxa ou condição comercial neste turno');
-  }
-  if (!permissoes.oferta) {
-    restricoes.push('oferta bloqueada: explique características ou faça a próxima pergunta útil, sem simular condições');
   }
   if (!permissoes.link) {
     restricoes.push('não envie link de contratação; somente uma ferramenta pode devolver link autorizado');
@@ -438,6 +467,7 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
   }
   if (contextoV3.fluxo === 'ton_convencional') {
     restricoes.push('ton convencional: priorize T3 Smart e só apresente a condição de 25% quando a ferramenta confirmar o link oficial vigente; não peça taxa nem invente promoção');
+    restricoes.push('não peça CPF, CNPJ, endereço ou dados cadastrais antes de apresentar o preço na venda convencional; esses dados só são necessários na pronta entrega, depois da decisão de compra');
   }
   if (contextoV3.fluxo === 'ton_adicional_pendente') {
     restricoes.push('cliente Ton adicional: confirme o mesmo CPF com uma pergunta curta antes de sugerir pronta entrega; não peça o número do CPF');
@@ -513,18 +543,6 @@ function adicionarCalculo(
   );
 }
 
-function produtoDoTermo(
-  produtos: Awaited<ReturnType<typeof produtosRepo.listar>>,
-  termo: unknown,
-): (typeof produtos)[number] | null {
-  const buscado = normalizar(String(termo ?? ''));
-  if (!buscado) return null;
-  const exato = produtos.find((produto) => normalizar(produto.codigo) === buscado
-    || normalizar(produto.nome) === buscado);
-  if (exato) return exato;
-  return produtos.find((produto) => normalizar(`${produto.nome} ${produto.codigo}`).includes(buscado)) ?? null;
-}
-
 function autorizarLink(estado: EstadoTurno, url: string, tipo: LinkAutorizado['tipo']): void {
   if (!estado.linksContratacao.some((link) => link.url === url)) {
     estado.linksContratacao.push({ url, tipo, marca: 'ton' });
@@ -593,28 +611,38 @@ async function executarFerramenta(
         throw new Error('preço público não autorizado para o fluxo atual');
       }
       const produtos = await produtosRepo.listar(false);
-      const produto = produtoDoTermo(produtos, argumentos.produto ?? argumentos.modelo);
+      const termo = argumentos.produto ?? argumentos.modelo
+        ?? estado.avaliacao.produtoSugerido?.nome;
+      const produto = produtoDoTermo(produtos, termo)
+        ?? produtoDoTermo(produtos, estado.avaliacao.produtoSugerido?.nome);
       if (!produto || produto.marca !== 'ton' || !produto.ativo) throw new Error('modelo Ton não encontrado');
       const condicao = await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje, produto.id);
-      const ofertas = await ofertasRepo.listar();
-      const oferta = ofertas.find((item) => item.produto_id === produto.id
-        && item.estado === 'publicado' && item.ativo
-        && dataValida(item.vigencia_inicio, item.vigencia_fim, estado.hoje));
-      const valorTabela = condicao?.valor_tabela ? Number(condicao.valor_tabela)
-        : oferta ? Number(oferta.valor_tabela) : null;
-      if (valorTabela === null) {
+      if (!condicao || condicao.valor_tabela === null) {
         resultado = {
-          produto: produto.nome, disponivel: false,
-          aviso: 'preço público ainda não publicado; não invente valor nem reaproveite preço de outro modelo',
+          produto: produto.nome, codigo: produto.codigo, disponivel: false,
+          motivo: 'condicao_v3_nao_publicada',
+          aviso: 'não há condição V3 publicada para este modelo; não invente valor nem reaproveite preço de outro modelo',
         };
         return resultado;
       }
+      const valorTabela = Number(condicao.valor_tabela);
+      const oferta = calcularOferta(valorTabela, condicao.desconto_percentual);
+      const ofertaAutorizada = podeApresentarOferta(estado);
       resultado = {
         produto: produto.nome, codigo: produto.codigo, valorTabela,
-        parcelasMax: condicao?.parcelas_max ?? oferta?.parcelas_max ?? 12,
-        fonte: condicao ? `condicao:${condicao.id}:v${condicao.versao}` : `oferta:${oferta!.id}`,
-        simulacao: condicao?.simulacao ?? true,
-        aviso: 'preço público de tabela; não inclui desconto, oferta, link ou disponibilidade de estoque',
+        ...(ofertaAutorizada ? {
+          descontoPercentual: Number(condicao.desconto_percentual),
+          valorDesconto: Number(oferta.valorDesconto),
+          valorFinal: Number(oferta.valorFinal),
+        } : {}),
+        parcelasMax: condicao.parcelas_max ?? 12,
+        linkDisponivel: Boolean(podeEnviarLink(estado)
+          && (condicao.link_contratacao || condicao.link_cartao)),
+        fonte: `condicao_v3:${condicao.id}:v${condicao.versao}`,
+        simulacao: condicao.simulacao,
+        aviso: ofertaAutorizada
+          ? 'condição V3 autorizada; apresente somente os valores retornados e confirme o meio de pagamento'
+          : 'preço de tabela; a oferta ainda não foi autorizada neste contexto',
       };
       return resultado;
     }
@@ -657,12 +685,12 @@ async function executarFerramenta(
         fonte = condicao ? `condicao:${condicao.id}:v${condicao.versao}` : '';
         simulacao = condicao?.simulacao ?? true;
       } else {
-        const ofertas = await ofertasRepo.listar();
-        const oferta = ofertas.find((item) => item.produto_id === produto.id && Boolean(item.link_contratacao)
-          && item.estado === 'publicado' && item.ativo
-          && dataValida(item.vigencia_inicio, item.vigencia_fim, estado.hoje));
-        url = oferta?.link_contratacao ?? null;
-        fonte = oferta ? `oferta:${oferta.id}` : '';
+        const condicao = await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje, produto.id);
+        url = meio === 'cartao'
+          ? condicao?.link_cartao ?? condicao?.link_contratacao ?? null
+          : condicao?.link_contratacao ?? null;
+        fonte = condicao ? `condicao_v3:${condicao.id}:v${condicao.versao}` : '';
+        simulacao = condicao?.simulacao ?? true;
       }
       if (!url) throw new Error('link oficial não publicado; não invente endereço');
       autorizarLink(estado, url, 'contratacao');
@@ -834,6 +862,46 @@ async function executarFerramenta(
           ofertas: [], taxas: [], motivo: 'oferta_bloqueada',
           proximaAcao: estado.avaliacao.proximaAcao,
           aviso: 'não apresente preços, taxas, descontos ou links; características gerais podem ser explicadas',
+        };
+        return resultado;
+      }
+      if (estado.avaliacao.conjunto === 'v3') {
+        const [condicoes, produtos, taxas, faixas] = await Promise.all([
+          v3Repo.listarCondicoesVigentes(estado.hoje), produtosRepo.listar(false),
+          taxasRepo.listar(), faixasRepo.listar(),
+        ]);
+        const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
+        const produtoId = typeof argumentos.produtoId === 'string' ? argumentos.produtoId : null;
+        const linkLiberado = podeEnviarLink(estado);
+        const condicoesDoFluxo = condicoes.filter((condicao) => {
+          if (condicao.codigo !== estado.avaliacao.contextoV3.fluxo) return false;
+          if (produtoId && condicao.produto_id !== produtoId) return false;
+          const produto = condicao.produto_id ? mapaProdutos.get(condicao.produto_id) : null;
+          return Boolean(produto?.marca === 'ton' && produto.ativo);
+        });
+        resultado = {
+          fonte: 'condicoes_fluxo_v3',
+          ofertas: condicoesDoFluxo.map((condicao) => {
+            const produto = condicao.produto_id ? mapaProdutos.get(condicao.produto_id) : null;
+            const calculo = condicao.valor_tabela === null ? null
+              : calcularOferta(condicao.valor_tabela, condicao.desconto_percentual);
+            const link = condicao.link_contratacao ?? condicao.link_cartao;
+            return {
+              id: condicao.id, condicaoId: condicao.id, versao: condicao.versao,
+              produto: produto?.nome ?? condicao.produto_nome, produtoId: condicao.produto_id,
+              codigo: produto?.codigo ?? condicao.produto_codigo, marca: 'ton',
+              valorTabela: calculo ? Number(calculo.valorTabela) : null,
+              descontoPercentual: Number(condicao.desconto_percentual),
+              valorDesconto: calculo ? Number(calculo.valorDesconto) : null,
+              valorFinal: calculo ? Number(calculo.valorFinal) : null,
+              parcelasMax: condicao.parcelas_max, freteGratis: condicao.frete_gratis,
+              prazoMinDias: condicao.prazo_min_dias, prazoMaxDias: condicao.prazo_max_dias,
+              link: linkLiberado ? link : null, linkDisponivel: Boolean(linkLiberado && link),
+              simulacao: condicao.simulacao,
+            };
+          }),
+          taxas: [],
+          aviso: 'fonte única V3: condições publicadas; ofertas legadas não são misturadas neste fluxo',
         };
         return resultado;
       }
@@ -1210,8 +1278,17 @@ export async function processarTurno(
           { nome: 'consultar_produtos', argumentos: { marca: estado.fatos.marcaInteresse ?? undefined } },
           { nome: 'consultar_ofertas_e_taxas', argumentos: {} },
         ];
-        if (estado.avaliacao.conjunto === 'v3' && estado.avaliacao.permissoesV3.precoPublico && estado.fatos.modelo) {
-          planejadas.push({ nome: 'consultar_preco_publico', argumentos: { produto: estado.fatos.modelo } });
+        const produtoParaFerramenta = estado.fatos.modelo ?? estado.avaliacao.produtoSugerido?.nome;
+        if (estado.avaliacao.conjunto === 'v3' && estado.avaliacao.permissoesV3.precoPublico
+          && produtoParaFerramenta) {
+          planejadas.push({ nome: 'consultar_preco_publico', argumentos: { produto: produtoParaFerramenta } });
+        }
+        if (estado.avaliacao.conjunto === 'v3' && estado.avaliacao.permissoesV3.link
+          && estado.avaliacao.contextoV3.fluxo === 'ton_convencional' && produtoParaFerramenta) {
+          planejadas.push({
+            nome: 'obter_link_ton',
+            argumentos: { produto: produtoParaFerramenta, meio: 'pix', fluxo: 'ton_convencional' },
+          });
         }
         if (estado.fatos.cidade) planejadas.push({ nome: 'consultar_canais_oficiais', argumentos: { marca: estado.fatos.marcaInteresse ?? 'stone' } });
         const restantes = Math.max(0, parametros.maxChamadas - estado.ferramentas.length);
@@ -1340,6 +1417,9 @@ export async function processarTurno(
         conjunto,
         conjuntoVersao: conjuntoInfo ? `${conjuntoInfo.codigo} v${conjuntoInfo.versao}` : null,
       },
+      contextoV3: estado.avaliacao.conjunto === 'v3' ? estado.avaliacao.contextoV3 : null,
+      restricoes: estado.avaliacao.conjunto === 'v3'
+        ? restricoesV3DoTurno(estado) : estado.avaliacao.contextoIA.restricoes,
       permissoes: {
         niveis: niveisPermissaoDaAvaliacao(estado.avaliacao),
         podeApresentarOferta: podeApresentarOferta(estado),

@@ -78,7 +78,11 @@ export function selecionarBlocosPrompt(
 
 export function detectarObjecao(texto: string): boolean {
   const normal = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return /(muito caro|caro demais|ta caro|esta caro|sem dinheiro|nao tenho dinheiro|vou pensar|preciso pensar|mais tarde|depois eu vejo|receio|medo|nao confio|golpe|taxa alta|taxas tao alta|muito alta|mais barato|desconto|outra marca|outra maquininha|mercado pago|pagseguro|cielo|ja tenho|ja uso|usando outra|nao gosto|nao quero)/.test(normal);
+  const semMeioPagamento = normal.replace(
+    /\b(?:no|por|via|pelo|pela|em)?\s*(?:pix|cartao|credito|debito|parcelado|parcelas?|boleto)\b/g,
+    ' ',
+  );
+  return /(muito caro|caro demais|ta caro|esta caro|sem dinheiro|nao tenho dinheiro|vou pensar|preciso pensar|mais tarde|depois eu vejo|receio|medo|nao confio|golpe|taxa alta|taxas tao alta|muito alta|mais barato|desconto|outra marca|outra maquininha|mercado pago|pagseguro|cielo|ja tenho|ja uso|usando outra|nao gosto|nao quero)/.test(semMeioPagamento);
 }
 
 export function detectarObjecaoV3(texto: string): string | null {

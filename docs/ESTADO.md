@@ -4,7 +4,21 @@ Atualizado em: 2026-12-09
 
 ## Fase atual
 
-**Etapa 3.4 — Inteligência Comercial V3 (candidata à homologação).** A Etapa 3.3 foi homologada tecnicamente, mas a qualidade comercial permaneceu abaixo do esperado. A 3.4 implementa os incrementos A, B e C da especificação: intenção e contexto V3, permissões comerciais independentes, prompts V3 preservando V2, condições por fluxo, Ton convencional, Ton pronta entrega, pré-venda Stone, pedidos/reservas/pagamentos, logística, follow-up e bateria de 50 cenários. A suíte está em 165/165, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.md`.
+**Etapa 3.4.1 — revisão corretiva da Inteligência Comercial V3 (candidata à homologação).** A 3.4 entregou os fluxos V3, mas a qualidade comercial ficou abaixo do esperado. A 3.4.1 corrigiu a causa técnica: a T3 Smart não era sugerida sem o cliente repetir o modelo, a ferramenta de preço dependia desse modelo, a permissão de preço era calculada antes da oferta e a autorização do validador só conhecia ofertas legadas. O V3 passou a ler `condicoes_fluxo` como fonte única. A suíte está em 170/170, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.1.md`.
+
+## Entregue na Etapa 3.4.1
+
+**Recomendação padrão.** O serviço comercial calcula `produtoSugerido`, com T3 Smart como padrão para perfil Ton convencional. O cliente não precisa repetir o modelo. O planejador e a ferramenta de preço usam `fatos.modelo ?? produtoSugerido.nome`. A normalização de produto foi centralizada em `apps/api/src/produto-util.ts` e passou a reconhecer nome, código, ID e palavras, inclusive `t3_smart` com underscore.
+
+**Preço e oferta coerentes.** `permissoesV3` calcula a oferta antes do preço. Oferta convencional exige preço e link vigentes; oferta autorizada libera o preço correspondente. A pronta entrega não libera o preço convencional e Stone continua sem preço Ton. O link deixou de exigir estágio de funil que o laboratório não avança sozinho. As restrições do turno orientam apresentar tabela, desconto, final e parcelas sem pedir autorização ao cliente.
+
+**Fonte única V3.** `listarCondicoesVigentes(hoje)` retorna a última versão publicada e vigente por fluxo e produto. `consultar_preco_publico`, `obter_link_ton`, `consultar_ofertas_e_taxas` e `recalcularAutorizacoes` usam somente `condicoes_fluxo` no V3. Ofertas legadas continuam disponíveis para o V2 e não são misturadas. A autorização inclui tabela, desconto, valor do desconto, valor final, parcelas e link, com o nome do produto no contexto do validador.
+
+**Comportamentos corrigidos.** A agente não pede CPF, CNPJ ou endereço antes do preço na Ton convencional. Não pede autorização para informar um preço já liberado. A pendência de faturamento desaparece quando o cliente já informou faturamento, volume de cartão ou faturamento total. “No pix” e “no cartão” não são objeções. A resposta após o volume reconhece que o cliente já vende no cartão e avança para a T3 Smart. O simulador deixou de tratar “no cartão” como pedido de senha ou número de cartão.
+
+**Catálogo e laboratório.** A aba Ofertas usa `apps/web/src/lib/datas.ts`, que tolera `null`, `YYYY-MM-DD`, ISO completo e data inválida, eliminando o `RangeError: Invalid time value`. O painel do laboratório destaca o turno selecionado, separa argumentos, retorno e erro de cada ferramenta, mostra contexto V3, motivos, restrições, versões e respostas rejeitadas. O rodapé identifica a versão 3.4.1.
+
+**Testes.** A suíte passou de 165 para **170/170**. Foram adicionados dois testes de regressão da conversa obrigatória, um teste do parser de datas e dois testes puros de extração e objeção. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados. A conversa obrigatória está em `docs/evidencias/etapa-3.4.1-conversa.md`; a resposta final apresenta R$ 191,88, 25%, R$ 143,91, 12x e o link de teste. A qualidade do GPT-4.1 Mini real continua sem medição e **não** foi declarada aprovada.
 
 ## Entregue na Etapa 3.4
 
@@ -24,7 +38,7 @@ Atualizado em: 2026-12-09
 
 **Correções durante a bateria.** Eventos comerciais passaram a participar da mesma transação do pedido; datas `date` do PostgreSQL passaram a ser normalizadas antes da comparação de vigência; a busca de produto prioriza código/nome exatos para não confundir T3 com T3 Smart; a extração simulada reconhece “estou abrindo uma loja”.
 
-**Testes.** A suíte passou de 90 para **165/165**. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados (17, 19, 20, 21 e 24), por dependerem de LLM real ou fixture comercial oficial. Typecheck e build retornam EXIT=0. A qualidade comercial **não** está aprovada: depende da homologação humana.
+**Testes.** A suíte da 3.4 fechou em **165/165**; após a revisão 3.4.1 está em 170/170. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados (17, 19, 20, 21 e 24), por dependerem de LLM real ou fixture comercial oficial. Typecheck e build retornam EXIT=0. A qualidade comercial **não** está aprovada: depende da homologação humana.
 
 ## Entregue na Etapa 3.3
 
@@ -119,6 +133,12 @@ Atualizado em: 2026-12-09
 
 | Evidência | Arquivo |
 |---|---|
+| Guia da Etapa 3.4.1 | [`13-guia-3.4.1.md`](13-guia-3.4.1.md) |
+| Diagnóstico de causas da Etapa 3.4.1 | [`etapa-3.4.1-diagnostico-causas.md`](etapa-3.4.1-diagnostico-causas.md) |
+| Relatório da Etapa 3.4.1 | [`etapa-3.4.1-relatorio.md`](etapa-3.4.1-relatorio.md) |
+| Conversa obrigatória da Etapa 3.4.1 | [`evidencias/etapa-3.4.1-conversa.md`](evidencias/etapa-3.4.1-conversa.md) |
+| Saída final de `npm test` (170/170) | [`evidencias/etapa-3.4.1-testes.txt`](evidencias/etapa-3.4.1-testes.txt) |
+| Typecheck e build da Etapa 3.4.1 | [`evidencias/etapa-3.4.1-typecheck.txt`](evidencias/etapa-3.4.1-typecheck.txt) e [`evidencias/etapa-3.4.1-build.txt`](evidencias/etapa-3.4.1-build.txt) |
 | Guia da Etapa 3.4 | [`13-guia-3.4.md`](13-guia-3.4.md) |
 | Diagnóstico da Etapa 3.4 | [`evidencias/etapa-3.4-diagnostico.md`](evidencias/etapa-3.4-diagnostico.md) |
 | Checklist de homologação da Etapa 3.4 | [`evidencias/etapa-3.4-checklist-homologacao.md`](evidencias/etapa-3.4-checklist-homologacao.md) |
@@ -193,15 +213,15 @@ A suíte completa continua passando: autenticação local, RLS, configurações,
 | Primeiro login real pelo Supabase e vínculo do administrador | O código do painel e da API está pronto; falta configurar o projeto e validar com credenciais reais | Homologação |
 | Número e token do WhatsApp Business | Integração real | Etapa 5 |
 | Chave da OpenAI e validação do modelo real | O modo simulado cobre desenvolvimento e testes; a qualidade do modelo real não foi validada | Atendimento real |
-| Homologação real da Etapa 3.3 pelo proprietário | A autonomia conversacional foi validada por testes adversariais e modo simulado; falta repetir “quero uma máquina” / “ainda não sei meu faturamento” com GPT-5.2/GPT-4.1 Mini no Railway | Aceite da etapa |
+| Homologação real da Etapa 3.4.1 pelo proprietário | A conversa obrigatória foi validada no modo simulado com T3 Smart, 25%, R$ 143,91, 12x e link; falta repetir com GPT-4.1 Mini real no Railway e avaliar naturalidade, objeções e fechamento | Aceite da etapa |
 | Link do banco de currículos e valores definitivos de desconto, parcelamento e cadência | Parâmetros parametrizáveis; nenhum valor definitivo foi inventado | Definição pela operação |
 
-A homologação real da 3.3 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
+A homologação real da 3.4.1 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
 
 ## Limitações conhecidas
 
 - As páginas Conversas, CRM e Follow-up continuam placeholders navegáveis; Inteligência e Laboratório estão implementados.
-- O worker apenas verifica a conexão com o banco; a fila entra com os fluxos.
+- O worker expira reservas e enfileira follow-up em simulação; não envia WhatsApp real nesta versão.
 - O armazenamento de fotos é local (`storage/produtos` ou volume do Railway) e está preparado para migrar ao Supabase Storage; a integração ainda não foi feita.
 - O login Supabase foi implementado no painel, mas nenhuma credencial real foi usada neste ambiente; a primeira homologação ainda precisa validar o projeto e o vínculo `auth_user_id`.
 - Nenhuma credencial real foi configurada e nenhum serviço pago foi contratado. O custo do laboratório é estimado por tabela configurável, não é faturamento da OpenAI.

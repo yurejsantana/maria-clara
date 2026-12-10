@@ -179,7 +179,9 @@ export function inferirIntencaoV3(
 export function extrairVolumeCartao(texto: string): { volumeCartaoMensal?: number; faturamentoTotal?: number } {
   const normal = normalizarTexto(texto).replace(/\./g, '').replace(',', '.');
   const resultado: { volumeCartaoMensal?: number; faturamentoTotal?: number } = {};
-  const cartao = normal.match(/(?:vendo|passo|volume|vendas?|faturamento)\D{0,18}(?:r\$\s*)?([\d.]+(?:\.\d+)?)\s*(mil|milhao|milhoes)?\s*(?:no|de|em)?\s*cartao/);
+  const cartao = normal.match(
+    /(?:vendo|passo|volume|vendas?|faturamento)\D{0,24}(?:r\$\s*)?([\d.]+(?:\.\d+)?)\s*(mil|milhao|milhoes)?\D{0,24}\b(?:no|de|em)?\s*cartao\b/,
+  );
   if (cartao?.[1]) {
     const base = Number(cartao[1]);
     if (Number.isFinite(base)) resultado.volumeCartaoMensal = base * (cartao[2]?.startsWith('milh') ? 1_000_000 : cartao[2] ? 1_000 : 1);
@@ -313,9 +315,6 @@ export function permissoesV3(entrada: EntradaPermissoesV3): PermissoesComerciais
   let recomendacao = classificacao.status === 'definido' && fluxo !== 'suporte';
   if (!recomendacao) motivos.recomendacao = classificacao.motivo;
 
-  let precoPublico = fluxo === 'ton_convencional' && !perfilStoneConhecido && Boolean(entrada.produtoSolicitado);
-  if (!precoPublico) motivos.precoPublico = perfilStoneConhecido ? 'perfil_stone_nao_recebe_preco_ton' : 'modelo_nao_solicitado';
-
   const excecaoPermitida = fluxo === 'ton_convencional'
     && !perfilStoneConhecido
     && !classificacao.contraditorio
@@ -325,13 +324,26 @@ export function permissoesV3(entrada: EntradaPermissoesV3): PermissoesComerciais
     ? 'cliente_recusou_qualificacao_sem_perfil_stone_conhecido'
     : perfilStoneConhecido ? 'perfil_stone_conhecido' : 'elegibilidade_insuficiente';
 
-  const oferta = (perfilTon && fluxo === 'ton_convencional' && Boolean(entrada.precoConfigurado))
+  const oferta = (perfilTon && fluxo === 'ton_convencional' && Boolean(entrada.precoConfigurado)
+      && Boolean(entrada.linkConvencionalConfigurado))
     || (excecaoPermitida && Boolean(entrada.linkConvencionalConfigurado))
     || (fluxo === 'ton_pronta_entrega' && territorioDentro && Boolean(entrada.estoqueConfirmado));
   if (!oferta) motivos.oferta = fluxo === 'stone_pre_venda' ? 'stone_sem_proposta' : 'condicao_nao_autorizada';
 
-  const link = (fluxo === 'ton_convencional' && oferta && Boolean(entrada.linkConvencionalConfigurado)
-    && Boolean(entrada.estagio && ['em_negociacao', 'aguardando_pagamento'].includes(entrada.estagio)))
+  // Preço e oferta são a mesma condição comercial. Se a oferta foi autorizada,
+  // o preço correspondente também precisa estar disponível; caso contrário a
+  // agente fica proibida de responder justamente quando pode negociar.
+  const precoPublico = fluxo === 'ton_convencional' && !perfilStoneConhecido
+    && Boolean(entrada.produtoSolicitado)
+    && (perfilTon || Boolean(entrada.precoConfigurado));
+  if (!precoPublico) {
+    motivos.precoPublico = perfilStoneConhecido ? 'perfil_stone_nao_recebe_preco_ton'
+      : !entrada.produtoSolicitado ? 'modelo_nao_definido' : 'condicao_nao_autorizada';
+  }
+
+  // A condição V3 já foi validada e o link só é devolvido pela ferramenta.
+  // Não exigir um estágio de funil que o laboratório não avança sozinho.
+  const link = (fluxo === 'ton_convencional' && oferta && Boolean(entrada.linkConvencionalConfigurado))
     || (fluxo === 'ton_convencional' && excecaoPermitida && Boolean(entrada.linkConvencionalConfigurado))
     || (fluxo === 'ton_pronta_entrega' && oferta && Boolean(entrada.linkDiretoConfigurado) && Boolean(entrada.fechamentoConfirmado));
   if (!link) motivos.link = 'link_sem_pre_condicao';
