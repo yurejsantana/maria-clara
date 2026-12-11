@@ -22,6 +22,7 @@ const schema = z.object({
   ADMIN_PASSWORD: opcional(z.string()),
   OPENAI_API_KEY: opcional(z.string().min(20)),
   OPENAI_BASE_URL: opcional(z.string().url()),
+  OPENAI_API_BASE: opcional(z.string().url()),
 }).superRefine((valores, contexto) => {
   if (valores.AUTH_PROVIDER !== 'supabase') return;
   if (!valores.SUPABASE_URL) {

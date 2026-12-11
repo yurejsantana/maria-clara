@@ -38,10 +38,19 @@ export interface FatosContextoV3 {
   faturamentoTotal?: number | null;
   marcaAtual?: 'ton' | 'stone' | 'concorrente' | null;
   marcaDesejada?: 'ton' | 'stone' | null;
+  marcaMencionada?: 'ton' | 'stone' | null;
+  marcaInteresse?: 'ton' | 'stone' | null;
   mesmoCpfTon?: boolean | null;
   preferenciaAtendimento?: 'whatsapp' | 'visita' | 'indefinida' | null;
   modelo?: string | null;
   objecao?: string | null;
+  objecoes?: string[] | null;
+  tentativasObjecao?: number | null;
+  produtosApresentados?: string[] | null;
+  orcamento?: number | null;
+  ultimaProposta?: string | null;
+  intencaoCompra?: boolean | null;
+  linkSolicitado?: boolean | null;
   estadoPedido?: string | null;
   acoesRealizadas?: string[];
   origem?: string | null;
@@ -64,6 +73,7 @@ export interface ContextoComercialV3 {
 export interface PermissoesComerciaisV3 {
   informacaoGeral: boolean;
   recomendacao: boolean;
+  podeRecomendar: boolean;
   precoPublico: boolean;
   oferta: boolean;
   link: boolean;
@@ -87,7 +97,7 @@ export interface EntradaContextoV3 {
   objecao?: string | null;
 }
 
-const CONCORRENTES = /\b(mercado pago|mercadopago|pagseguro|cielo|getnet|rede|sumup|stone|outra maquininha|outra maquina|concorrente)\b/;
+const CONCORRENTES = /\b(mercado pago|mercadopago|pagseguro|cielo|getnet|rede|sumup|outra maquininha|outra maquina|concorrente)\b/;
 const COMPRA = /\b(quero|queria|preciso|pretendo|vou querer|penso em|pensando em|me interessa|gostaria)\b/;
 const APARELHO = /\b(maquininha|maquinha|maquina|aparelho|maquina de cartao|maquininha nova|maquina nova)\b/;
 const SUPORTE = /\b(suporte|problema|defeito|nao funciona|nao esta funcionando|quebrou|parou|nao recebeu|nao caiu|reclamacao|troca de aparelho|garantia)\b/;
@@ -114,12 +124,27 @@ export function inferirIntencaoV3(
     resultado.tipoCliente = atual.tipoCliente as TipoClienteComercial;
   }
 
-  if (CONCORRENTES.test(texto)) {
-    resultado.marcaAtual = /stone/.test(texto) && !/mercado pago|pagseguro|cielo|getnet|rede|sumup/.test(texto)
-      ? 'stone' : 'concorrente';
+  const mencionaStone = /\bstone\b/.test(texto);
+  const mencionaTon = /\bton\b/.test(texto);
+  if (mencionaStone || mencionaTon) {
+    resultado.marcaMencionada = mencionaStone ? 'stone' : 'ton';
   }
-  if (/\b(quero|prefiro|queria)\b.{0,20}\bton\b/.test(texto)) resultado.marcaDesejada = 'ton';
-  else if (/\b(quero|prefiro|queria)\b.{0,20}\bstone\b/.test(texto)) resultado.marcaDesejada = 'stone';
+  // Só uma declaração de uso presente autoriza marcaAtual. Mencionar uma
+  // marca para pedir informação não significa que o cliente já a utiliza.
+  const stoneAtual = /\b(ja (sou|tenho)|tenho|uso|estou com|minha maquininha e|meu aparelho e)\b.{0,24}\bstone\b/.test(texto);
+  const tonAtual = /\b(ja (sou|tenho)|tenho|uso|estou com|minha maquininha e|meu aparelho e)\b.{0,24}\bton\b/.test(texto);
+  if (stoneAtual) resultado.marcaAtual = 'stone';
+  else if (tonAtual) resultado.marcaAtual = 'ton';
+  else if (CONCORRENTES.test(texto)) resultado.marcaAtual = 'concorrente';
+  else if (atual.marcaAtual) resultado.marcaAtual = atual.marcaAtual;
+
+  if (/\b(quero|queria|prefiro|gostaria|tenho interesse)\b.{0,48}\bton\b/.test(texto)) {
+    resultado.marcaDesejada = 'ton';
+    resultado.marcaInteresse = 'ton';
+  } else if (/\b(quero|queria|prefiro|gostaria|tenho interesse)\b.{0,48}\bstone\b/.test(texto)) {
+    resultado.marcaDesejada = 'stone';
+    resultado.marcaInteresse = 'stone';
+  }
   else if (atual.marcaDesejada) resultado.marcaDesejada = atual.marcaDesejada;
 
   if (/\bmesmo cpf\b/.test(texto)) resultado.mesmoCpfTon = true;
@@ -173,6 +198,47 @@ export function inferirIntencaoV3(
     resultado.intencao = atual.intencao === 'contratacao_adicional' ? 'compra_adicional_ton' : 'aquisicao_inicial';
   }
   return resultado;
+}
+
+export interface ResultadoIntencaoCompra {
+  intencaoCompra: boolean;
+  linkSolicitado: boolean;
+  motivo: string;
+}
+
+const COMPRA_EXPLICITA = /\b(quero|queria|vou querer|pretendo|decidi|pode|podemos)\b.{0,48}\b(comprar|fechar|contratar|finalizar|adquirir)\b/;
+const COMPRA_OBJETO = /\b(quero|queria|vou querer|pode)\b.{0,24}\b(essa|este|esta|a t3|a t2|a t1|essa maquina|essa maquininha)\b/;
+const PEDIDO_DIRETO_LINK = /\b(quero|queria|pode|poderia|manda|mande|envia|envie|me manda|me envia|mandar|enviar|receber)\b.{0,36}\b(link|links)\b/;
+const CONFIRMACAO_CURTA = /^(sim|quero|quero sim|pode|pode sim|claro|claro que sim|fechado|vamos|vamos la|isso|beleza|ok|ta|ta bom|com certeza)$/;
+const PERGUNTA_DE_INTENCAO = /(quer que eu (envie|mande|passe)|posso (enviar|mandar|passar)|quer (fechar|contratar|comprar)|deseja (fechar|contratar|comprar)|vamos fechar|confirma (a compra|o pedido|o fechamento))/;
+
+/**
+ * Separa interesse comercial de intenção de compra. "Quero saber mais",
+ * "quanto custa", "gostei" e "quero conhecer as condições" são interesse, não
+ * autorização para receber link. A confirmação curta só vale quando a pergunta
+ * anterior foi especificamente sobre enviar link ou fechar a compra.
+ */
+export function inferirIntencaoCompra(
+  mensagem: string,
+  perguntaAnterior: string | null | undefined = null,
+  jaConfirmada = false,
+): ResultadoIntencaoCompra {
+  if (jaConfirmada) {
+    return { intencaoCompra: true, linkSolicitado: true, motivo: 'confirmacao_persistida' };
+  }
+  const texto = normalizarTexto(mensagem).replace(/[.!?,;:]+$/g, '').trim();
+  const anterior = normalizarTexto(perguntaAnterior ?? '');
+  const pedidoLink = PEDIDO_DIRETO_LINK.test(texto);
+  if (pedidoLink) {
+    return { intencaoCompra: true, linkSolicitado: true, motivo: 'pedido_direto_de_link' };
+  }
+  if (COMPRA_EXPLICITA.test(texto) || COMPRA_OBJETO.test(texto)) {
+    return { intencaoCompra: true, linkSolicitado: false, motivo: 'compra_declarada' };
+  }
+  if (CONFIRMACAO_CURTA.test(texto) && PERGUNTA_DE_INTENCAO.test(anterior)) {
+    return { intencaoCompra: true, linkSolicitado: true, motivo: 'confirmacao_contextualizada' };
+  }
+  return { intencaoCompra: false, linkSolicitado: false, motivo: 'interesse_sem_confirmacao' };
 }
 
 /** Extrai volume de cartão quando o cliente diferencia cartão de faturamento total. */
@@ -295,6 +361,7 @@ export interface EntradaPermissoesV3 {
   linkDiretoConfigurado?: boolean;
   canalOficialValidado?: boolean;
   fechamentoConfirmado?: boolean;
+  intencaoCompraConfirmada?: boolean;
 }
 
 /**
@@ -314,6 +381,9 @@ export function permissoesV3(entrada: EntradaPermissoesV3): PermissoesComerciais
 
   let recomendacao = classificacao.status === 'definido' && fluxo !== 'suporte';
   if (!recomendacao) motivos.recomendacao = classificacao.motivo;
+  // Orientar um cliente fora do território para o canal oficial não é uma
+  // oferta comercial; é uma recomendação de atendimento permitida.
+  const podeRecomendar = recomendacao || fluxo === 'stone_fora_territorio';
 
   const excecaoPermitida = fluxo === 'ton_convencional'
     && !perfilStoneConhecido
@@ -345,12 +415,18 @@ export function permissoesV3(entrada: EntradaPermissoesV3): PermissoesComerciais
   // Não exigir um estágio de funil que o laboratório não avança sozinho.
   const link = (fluxo === 'ton_convencional' && oferta && Boolean(entrada.linkConvencionalConfigurado))
     || (fluxo === 'ton_convencional' && excecaoPermitida && Boolean(entrada.linkConvencionalConfigurado))
-    || (fluxo === 'ton_pronta_entrega' && oferta && Boolean(entrada.linkDiretoConfigurado) && Boolean(entrada.fechamentoConfirmado));
-  if (!link) motivos.link = 'link_sem_pre_condicao';
+    || (fluxo === 'ton_pronta_entrega' && oferta && Boolean(entrada.linkDiretoConfigurado));
+  const intencaoCompraConfirmada = Boolean(
+    entrada.intencaoCompraConfirmada || entrada.fechamentoConfirmado || contexto.fatos.intencaoCompra,
+  );
+  const linkAutorizado = Boolean(link && intencaoCompraConfirmada);
+  if (!linkAutorizado) {
+    motivos.link = !link ? 'link_sem_pre_condicao' : 'intencao_de_compra_nao_confirmada';
+  }
 
   const execucao = fluxo === 'ton_pronta_entrega'
-    ? Boolean(oferta && entrada.estoqueConfirmado)
-    : fluxo === 'ton_convencional' ? Boolean(link) : false;
+    ? Boolean(oferta && entrada.estoqueConfirmado && intencaoCompraConfirmada)
+    : fluxo === 'ton_convencional' ? Boolean(linkAutorizado) : false;
   if (!execucao) motivos.execucao = 'acao_sem_confirmacao';
 
   const encaminhamento = (fluxo === 'stone_pre_venda' && territorioDentro)
@@ -361,9 +437,10 @@ export function permissoesV3(entrada: EntradaPermissoesV3): PermissoesComerciais
   return {
     informacaoGeral,
     recomendacao,
+    podeRecomendar,
     precoPublico,
     oferta,
-    link,
+    link: linkAutorizado,
     execucao,
     encaminhamento,
     fluxo,

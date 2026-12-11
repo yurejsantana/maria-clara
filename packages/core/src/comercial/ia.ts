@@ -27,9 +27,17 @@ export interface FatosExtraidosIA {
   marcaInteresse?: 'ton' | 'stone' | null;
   marcaAtual?: 'ton' | 'stone' | 'concorrente' | null;
   marcaDesejada?: 'ton' | 'stone' | null;
+  marcaMencionada?: 'ton' | 'stone' | null;
   mesmoCpfTon?: boolean | null;
   modelo?: string | null;
   objecao?: string | null;
+  objecoes?: string[] | null;
+  tentativasObjecao?: number | null;
+  produtosApresentados?: string[] | null;
+  orcamento?: number | null;
+  ultimaProposta?: string | null;
+  intencaoCompra?: boolean | null;
+  linkSolicitado?: boolean | null;
   estadoPedido?: string | null;
   acoesRealizadas?: string[] | null;
   origem?: string | null;
@@ -57,7 +65,9 @@ const CAMPOS_PERMITIDOS = new Set([
   'nome', 'estabelecimento', 'segmento', 'cidade', 'uf', 'negocioEmOperacao', 'volumeCartaoMensal',
   'volumeCartaoProjetado', 'faturamentoTotal', 'faturamentoInformado',
   'faturamentoProjetado', 'faturamentoMin', 'faturamentoMax', 'tipoCliente', 'intencao',
-  'marcaInteresse', 'marcaAtual', 'marcaDesejada', 'mesmoCpfTon', 'modelo', 'objecao',
+  'marcaInteresse', 'marcaAtual', 'marcaDesejada', 'marcaMencionada', 'mesmoCpfTon', 'modelo', 'objecao',
+  'objecoes', 'tentativasObjecao', 'produtosApresentados', 'orcamento', 'ultimaProposta',
+  'intencaoCompra', 'linkSolicitado',
   'estadoPedido', 'acoesRealizadas', 'origem', 'preferenciaAtendimento', 'disponibilidade',
   'retornoCombinadoEm', 'observacoes',
 ]);
@@ -73,14 +83,15 @@ export function sanitizarFatosIA(entrada: Record<string, unknown>): {
   const fatos: Record<string, unknown> = {};
   const camposIgnorados: string[] = [];
 
-  const textos = new Set(['nome', 'estabelecimento', 'segmento', 'cidade', 'uf', 'modelo', 'objecao', 'estadoPedido', 'origem', 'disponibilidade', 'retornoCombinadoEm', 'observacoes']);
-  const numeros = new Set(['volumeCartaoMensal', 'volumeCartaoProjetado', 'faturamentoTotal', 'faturamentoInformado', 'faturamentoProjetado', 'faturamentoMin', 'faturamentoMax']);
+  const textos = new Set(['nome', 'estabelecimento', 'segmento', 'cidade', 'uf', 'modelo', 'objecao', 'ultimaProposta', 'estadoPedido', 'origem', 'disponibilidade', 'retornoCombinadoEm', 'observacoes']);
+  const numeros = new Set(['volumeCartaoMensal', 'volumeCartaoProjetado', 'faturamentoTotal', 'faturamentoInformado', 'faturamentoProjetado', 'faturamentoMin', 'faturamentoMax', 'tentativasObjecao', 'orcamento']);
   const enums: Record<string, readonly string[]> = {
     tipoCliente: ['indefinido', 'novo', 'cliente_stone', 'cliente_ton', 'cliente_ambos'],
     intencao: ['indefinida', 'nova_contratacao', 'contratacao_adicional', 'suporte', 'cancelamento', 'relacionamento', 'duvida', 'recrutamento', 'outro'],
     marcaInteresse: ['ton', 'stone'],
     marcaAtual: ['ton', 'stone', 'concorrente'],
     marcaDesejada: ['ton', 'stone'],
+    marcaMencionada: ['ton', 'stone'],
     preferenciaAtendimento: ['whatsapp', 'visita', 'indefinida'],
   };
 
@@ -98,12 +109,12 @@ export function sanitizarFatosIA(entrada: Record<string, unknown>): {
       else camposIgnorados.push(chave);
       continue;
     }
-    if (chave === 'negocioEmOperacao' || chave === 'mesmoCpfTon') {
+    if (chave === 'negocioEmOperacao' || chave === 'mesmoCpfTon' || chave === 'intencaoCompra' || chave === 'linkSolicitado') {
       if (typeof valor === 'boolean') fatos[chave] = valor;
       else camposIgnorados.push(chave);
       continue;
     }
-    if (chave === 'acoesRealizadas') {
+    if (chave === 'acoesRealizadas' || chave === 'objecoes' || chave === 'produtosApresentados') {
       if (Array.isArray(valor) && valor.every((item) => typeof item === 'string')) {
         fatos[chave] = valor.slice(0, 20).map((item) => item.slice(0, 120));
       } else camposIgnorados.push(chave);

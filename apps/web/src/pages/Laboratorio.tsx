@@ -3,6 +3,7 @@ import { Bot, CheckCircle2, FlaskConical, RotateCcw, Send, ThumbsDown, ThumbsUp,
 import { useAuth } from '../auth/AuthContext';
 import { Alerta, BadgeEstado, Botao, Campo, entrada, Vazio } from '../components/ui';
 import { api, ApiError } from '../lib/api';
+import { Homologacao } from './Homologacao';
 
 interface Prompt { id: string; nome: string; versao_id: string | null; versao: number | null; }
 interface Versao { id: string; prompt_id: string; versao: number; conteudo: string; ativo: boolean; }
@@ -19,6 +20,7 @@ interface Sessao {
 }
 interface Mensagem {
   id: string; ordem: number; papel: 'cliente' | 'maria_clara' | 'sistema'; conteudo: string; partes: string[];
+  midias?: Array<{ id?: string; tipo?: string; url: string; textoAlt?: string | null }>;
   ferramentas: Array<{ nome: string; argumentos: unknown; resultado: unknown; erro: string | null }>;
   bloqueios: string[]; correcoes: number; tokens_entrada: number; tokens_saida: number; custo_estimado: string;
   modelo: string | null; criado_em: string; diagnostico?: Diagnostico;
@@ -62,6 +64,7 @@ function dataHora(valor: string): string {
 
 export function Laboratorio() {
   const { token } = useAuth();
+  const [aba, setAba] = useState<'conversas' | 'homologacao'>('conversas');
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [uso, setUso] = useState<(Uso & UsoSeparado) | null>(null);
   const [parametros, setParametros] = useState<Parametros | null>(null);
@@ -209,6 +212,10 @@ export function Laboratorio() {
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             chat isolado, sem meta e sem efeitos comerciais. o custo exibido é uma estimativa, não o faturamento da openai.
           </p>
+          <div className="mt-3 inline-flex rounded-xl bg-slate-100 p-1 text-xs">
+            <button type="button" onClick={() => setAba('conversas')} className={`rounded-lg px-3 py-1.5 font-medium transition ${aba === 'conversas' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>conversas de teste</button>
+            <button type="button" onClick={() => setAba('homologacao')} className={`rounded-lg px-3 py-1.5 font-medium transition ${aba === 'homologacao' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>homologação automatizada</button>
+          </div>
         </div>
         {uso && <div className="rounded-xl bg-white px-4 py-3 text-xs text-slate-600 ring-1 ring-slate-200">
           <p><strong className="text-slate-900">estimativa do mês:</strong> r$ {uso.custo.toFixed(4)} / r$ {(parametros?.limiteMensal ?? 0).toFixed(2)}</p>
@@ -220,7 +227,7 @@ export function Laboratorio() {
       {erro && <Alerta>{erro}</Alerta>}
       {aviso && <Alerta tipo="sucesso">{aviso}</Alerta>}
 
-      <div className="grid gap-5 xl:grid-cols-[260px_1fr_320px]">
+      {aba === 'homologacao' ? <Homologacao /> : <div className="grid gap-5 xl:grid-cols-[260px_1fr_320px]">
         <aside className="space-y-4">
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-semibold text-slate-900">nova sessão</h2>
@@ -283,9 +290,20 @@ export function Laboratorio() {
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {detalhe.mensagens.filter((item) => item.papel !== 'sistema').map((item) => (
                   <div key={item.id} className={`flex ${item.papel === 'cliente' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-sm ${item.papel === 'cliente' ? 'rounded-br-sm bg-[#d9fdd3] text-slate-800' : 'rounded-bl-sm bg-white text-slate-800'} ${turnoAtual?.id === item.id ? 'ring-2 ring-brand-400' : ''}`}>
-                      <div className="mb-1 flex items-center gap-1 text-[10px] text-slate-500">{item.papel === 'cliente' ? <User size={11} /> : <Bot size={11} />}{item.papel === 'cliente' ? 'cliente' : 'maria clara'} · {dataHora(item.criado_em)}</div>
-                      {(item.partes.length > 0 ? item.partes : [item.conteudo]).map((parte, indice) => <p key={indice} className="whitespace-pre-wrap">{parte}</p>)}
+                    <div className={`max-w-[85%] space-y-1.5 ${turnoAtual?.id === item.id ? 'rounded-2xl ring-2 ring-brand-400' : ''}`}>
+                      <div className="flex items-center gap-1 px-1 text-[10px] text-slate-500">{item.papel === 'cliente' ? <User size={11} /> : <Bot size={11} />}{item.papel === 'cliente' ? 'cliente' : 'maria clara'} · {dataHora(item.criado_em)}</div>
+                      {(item.partes.length > 0 ? item.partes : [item.conteudo]).map((parte, indice) => (
+                        <div key={indice} className={`break-words rounded-2xl px-3 py-2 text-sm shadow-sm [overflow-wrap:anywhere] ${item.papel === 'cliente' ? 'rounded-br-sm bg-[#d9fdd3] text-slate-800' : 'rounded-bl-sm bg-white text-slate-800'}`}>
+                          <p className="whitespace-pre-wrap">{parte}</p>
+                        </div>
+                      ))}
+                      {item.papel === 'maria_clara' && (item.midias ?? []).length > 0 && (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(item.midias ?? []).map((midia) => (
+                            <img key={midia.id ?? midia.url} src={midia.url} alt={midia.textoAlt ?? 'imagem do produto'} className="max-h-40 w-full rounded-xl border border-slate-200 object-contain bg-white" loading="lazy" />
+                          ))}
+                        </div>
+                      )}
                       {item.papel === 'maria_clara' && (
                         <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-500">
                           <span>{item.tokens_entrada + item.tokens_saida} tokens</span>
@@ -417,7 +435,7 @@ export function Laboratorio() {
             </>
           )}
         </aside>
-      </div>
+      </div>}
     </div>
   );
 }

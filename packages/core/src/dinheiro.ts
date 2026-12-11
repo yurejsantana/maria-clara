@@ -24,6 +24,16 @@ export interface ResultadoCupom {
   valorFinal: string;
 }
 
+export interface ResultadoParcelamento {
+  parcelas: number;
+  semJuros: boolean;
+  jurosPercentual: string;
+  valorParcela: string;
+  valorTotal: string;
+  valorParcelado: string;
+  diferencaArredondamento: string;
+}
+
 function exigirNaoNegativo(valor: Decimal, rotulo: string): void {
   if (valor.isNegative()) {
     throw new Error(`${rotulo} não pode ser negativo`);
@@ -105,5 +115,40 @@ export function aplicarCupom(
     valorCupom: formatar(cupom),
     desconto: formatar(desconto),
     valorFinal: formatar(base.minus(desconto)),
+  };
+}
+
+/**
+ * Parcelamento comercial determinístico. Os juros são informados como
+ * percentual simples sobre o valor final da oferta; a fonte do percentual é a
+ * condição cadastrada, nunca uma suposição do modelo.
+ */
+export function calcularParcelamento(
+  valorFinal: string | number,
+  parcelas: number,
+  jurosPercentual: string | number = 0,
+): ResultadoParcelamento {
+  const base = new Decimal(valorFinal);
+  const juros = new Decimal(jurosPercentual);
+  exigirNaoNegativo(base, 'Valor final');
+  exigirNaoNegativo(juros, 'Juros');
+  if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > 24) {
+    throw new Error('Parcelas devem ser um inteiro entre 1 e 24');
+  }
+
+  const total = juros.isZero()
+    ? base
+    : base.mul(new Decimal(1).plus(juros.div(100)));
+  const parcela = total.div(parcelas).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const parcelado = parcela.mul(parcelas);
+
+  return {
+    parcelas,
+    semJuros: juros.isZero(),
+    jurosPercentual: juros.toFixed(2),
+    valorParcela: formatar(parcela),
+    valorTotal: formatar(total),
+    valorParcelado: formatar(parcelado),
+    diferencaArredondamento: formatar(parcelado.minus(total)),
   };
 }

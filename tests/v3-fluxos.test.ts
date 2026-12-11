@@ -121,19 +121,19 @@ test('fluxo Stone não recebe preço, taxa ou checkout Ton', async () => {
 
 test('Ton pronta entrega exige mesmo CPF, estoque e preço integral', async () => {
   const sessao = await criarSessaoV3();
-  await conversar(sessao, 'já tenho Ton, quero outra máquina, mesmo CPF, vendo 8 mil no cartão e moro em Crato');
+  await conversar(sessao, 'já tenho Ton, quero comprar outra máquina, mesmo CPF, vendo 8 mil no cartão e moro em Crato');
   const diagnostico = await ultimoDiagnostico(sessao);
   assert.equal(diagnostico.avaliacao.contextoV3.fluxo, 'ton_pronta_entrega');
   assert.equal(diagnostico.avaliacao.permissoesV3.precoPublico, false);
   assert.equal(diagnostico.avaliacao.permissoesV3.oferta, true);
-  assert.equal(diagnostico.avaliacao.permissoesV3.link, false);
+  assert.equal(diagnostico.avaliacao.permissoesV3.link, true);
   assert.equal(diagnostico.avaliacao.permissoesV3.execucao, true);
 });
 
 test('estoque zero bloqueia a oferta de pronta entrega', async () => {
   await db.v3Repo.definirEstoque(t3Smart, 0);
   const sessao = await criarSessaoV3();
-  await conversar(sessao, 'já tenho Ton, quero outra máquina, mesmo CPF, vendo 8 mil no cartão e moro em Crato');
+  await conversar(sessao, 'já tenho Ton, quero comprar outra máquina, mesmo CPF, vendo 8 mil no cartão e moro em Crato');
   const diagnostico = await ultimoDiagnostico(sessao);
   assert.equal(diagnostico.avaliacao.permissoesV3.oferta, false);
   await db.v3Repo.definirEstoque(t3Smart, 2);

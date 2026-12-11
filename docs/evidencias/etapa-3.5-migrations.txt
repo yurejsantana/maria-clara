@@ -1,0 +1,30 @@
+# Evidência de migrations — Etapa 3.5
+# 2026-12-11T21:49:09+00:00
+# Banco: maria_clara_test (credenciais locais omitidas)
+
+
+> maria-clara@3.5.0 db:migrate
+> tsx packages/db/src/cli.ts migrate
+
+Nenhuma migration pendente
+EXIT=0
+
+# Migrations registradas
+0001_init.sql
+0002_rls.sql
+0003_comercial.sql
+0004_regras_comerciais.sql
+0005_rls_comercial.sql
+0006_inteligencia_laboratorio.sql
+0007_consumo_separado.sql
+0008_diagnostico_turno.sql
+0009_v3_fluxos_pedidos.sql
+0010_v3_5_homologacao_canais.sql
+0011_v3_5_canal_encaminhamento.sql
+
+# Tabelas de homologação
+homologacao_execucoes
+homologacao_resultados
+
+# Canal 0800 (inativo, sem validação)
+Stone fora do território (0800 pendente)|encaminhamento|encaminhamento|f|t|["fora_territorio"]

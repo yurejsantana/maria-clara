@@ -1,0 +1,22 @@
+# Evidência de smoke HTTP — Etapa 3.5
+# 2026-12-11T18:51:33-03:00
+# API local em :3010, banco de teste; token e chaves omitidos
+
+GET /health
+{"status":"ok","versao":"3.5.0","banco":"ok","horario":"2026-12-11T21:51:33.414Z"}
+HTTP 200
+
+GET /api/v1/homologacao/catalogo
+HTTP 200
+total: 100
+categorias: 11
+rubrica: 3.5.0 competencias: 13
+por_categoria: {'apresentacao_produtos': 10, 'continuidade_memoria': 10, 'fechamento_link': 10, 'inesperados': 10, 'objecoes_preco': 10, 'qualificacao_stone': 10, 'qualificacao_ton': 10, 'seguranca_comercial': 10, 'stone_fora_territorio': 5, 'suporte_clientes': 5, 'taxas_concorrencia': 10}
+
+GET /api/v1/homologacao/execucoes
+{"execucoes":[]}
+HTTP 200
+
+POST /api/v1/homologacao/execucoes sem chave OpenAI (deve recusar com 422)
+{"type":"urn:maria-clara:homologacao","title":"Não foi possível iniciar a homologação","status":422,"detail":"OPENAI_API_KEY não configurada; o motor exige IA real para cliente, Maria Clara e auditor","traceId":"req-6"}
+HTTP 422

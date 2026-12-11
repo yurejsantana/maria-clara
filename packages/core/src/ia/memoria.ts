@@ -6,7 +6,9 @@ const CAMPOS_MEMORIA = new Set([
   'nome', 'estabelecimento', 'segmento', 'cidade', 'uf', 'negocioEmOperacao',
   'volumeCartaoMensal', 'volumeCartaoProjetado', 'faturamentoTotal', 'faturamentoInformado',
   'faturamentoProjetado', 'faturamentoMin', 'faturamentoMax', 'tipoCliente', 'intencao',
-  'marcaInteresse', 'marcaAtual', 'marcaDesejada', 'mesmoCpfTon', 'modelo', 'objecao',
+  'marcaInteresse', 'marcaAtual', 'marcaDesejada', 'marcaMencionada', 'mesmoCpfTon', 'modelo', 'objecao',
+  'objecoes', 'tentativasObjecao', 'produtosApresentados', 'orcamento', 'ultimaProposta',
+  'intencaoCompra', 'linkSolicitado',
   'estadoPedido', 'acoesRealizadas', 'origem', 'preferenciaAtendimento', 'disponibilidade',
   'retornoCombinadoEm', 'observacoes',
 ]);

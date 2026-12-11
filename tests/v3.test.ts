@@ -128,6 +128,7 @@ test('preço público, oferta e link têm permissões independentes', () => {
     contexto: base, classificacao: classificarFaturamento({ faturamentoInformado: 8_000 }, 10_000),
     territorio: null, tipoCliente: 'novo', estagio: 'em_negociacao',
     produtoSolicitado: 'T3 Smart', precoConfigurado: true, linkConvencionalConfigurado: true,
+    intencaoCompraConfirmada: true,
   });
   assert.equal(comOferta.oferta, true);
   assert.equal(comOferta.link, true);
@@ -226,5 +227,5 @@ test('sessão registra a versão do conjunto escolhida', async () => {
   assert.equal(sessao.conjunto_versao_id, v3!.versao_id);
   const carregada = await db.inteligenciaRepo.buscarSessao(sessao.id);
   assert.equal(carregada?.conjunto_codigo, 'v3_comercial');
-  assert.equal(carregada?.conjunto_versao, 1);
+  assert.equal(carregada?.conjunto_versao, v3!.versao);
 });

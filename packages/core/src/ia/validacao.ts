@@ -276,7 +276,7 @@ function validarRecomendacaoComercial(
   problemas: string[],
 ): void {
   const marcaAtendimento = opcoes.marcaAtendimento ?? null;
-  const podeOfertar = opcoes.podeApresentarOferta !== false;
+  const podeRecomendar = opcoes.podeRecomendar ?? opcoes.podeApresentarOferta !== false;
   const permitidos = opcoes.produtosPermitidos ?? [];
   const produtos = [...texto.matchAll(/\b(t3\s+smart|t3|t2|t1)\b/gi)];
 
@@ -294,7 +294,7 @@ function validarRecomendacaoComercial(
     // Menção informativa não é recomendação nem oferta. Só entra no fluxo
     // comercial quando o trecho recomenda o produto.
     if (negacao || !recomendacao) continue;
-    if (!podeOfertar) {
+    if (!podeRecomendar) {
       problemas.push('oferta_incompativel');
     }
     if (!autorizado) {
@@ -316,7 +316,7 @@ function validarRecomendacaoComercial(
     const recomendacao = temMarcadorDeRecomendacao(trecho);
     const negacao = temNegacaoProxima(trecho);
     if (negacao) continue;
-    if (!podeOfertar && recomendacao) {
+    if (!podeRecomendar && recomendacao) {
       problemas.push('oferta_incompativel');
     }
     if (marcaAtendimento && marca !== marcaAtendimento && recomendacao) {

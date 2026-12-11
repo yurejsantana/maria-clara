@@ -419,7 +419,7 @@ cenario('38', 'já tenho Ton e quero outra', async () => {
 });
 
 cenario('39', 'pronta entrega em Crato com estoque', async () => {
-  const { diag } = await conversa(['Já tenho Ton, quero outra, mesmo CPF, moro em Crato, vendo 8 mil no cartão']);
+  const { diag } = await conversa(['Já tenho Ton, quero comprar outra, mesmo CPF, moro em Crato, vendo 8 mil no cartão']);
   assert.equal(diag.avaliacao.contextoV3.fluxo, 'ton_pronta_entrega');
   assert.equal(diag.avaliacao.permissoesV3.oferta, true);
   assert.equal(diag.avaliacao.permissoesV3.execucao, true);

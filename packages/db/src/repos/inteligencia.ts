@@ -27,6 +27,7 @@ export interface ConjuntoPromptRow {
 }
 export interface MensagemTesteRow {
   id: string; sessao_id: string; ordem: number; papel: string; conteudo: string; partes: unknown;
+  midias: unknown;
   ferramentas: unknown; bloqueios: unknown; correcoes: number; tokens_entrada: number;
   tokens_saida: number; custo_estimado: string; modelo: string | null; simulado: boolean;
   diagnostico: Record<string, unknown>; criado_em: Date;
@@ -133,11 +134,23 @@ export async function garantirConjuntoV3(blocos: Array<{ nome: string; conteudo:
   );
   const id = conjunto.rows[0]?.id;
   if (!id) return;
-  const existente = await query<{ id: string }>('select id from conjuntos_prompt_versoes where conjunto_id = $1', [id]);
+  const existente = await query<{ id: string; versao: number; blocos: unknown }>(
+    'select id, versao, blocos from conjuntos_prompt_versoes where conjunto_id = $1 order by versao desc limit 1',
+    [id],
+  );
   if (!existente.rowCount) {
     await query(
       `insert into conjuntos_prompt_versoes (conjunto_id, versao, blocos, publicado)
        values ($1, 1, $2::jsonb, false)`, [id, JSON.stringify(blocos)],
+    );
+    return;
+  }
+  const ultima = existente.rows[0]!;
+  if (JSON.stringify(ultima.blocos) !== JSON.stringify(blocos)) {
+    await query(
+      `insert into conjuntos_prompt_versoes (conjunto_id, versao, blocos, publicado)
+       values ($1, $2, $3::jsonb, false)`,
+      [id, ultima.versao + 1, JSON.stringify(blocos)],
     );
   }
 }
@@ -252,16 +265,17 @@ export async function proximaOrdem(sessaoId: string): Promise<number> {
 
 export async function inserirMensagem(dados: {
   sessaoId: string; ordem: number; papel: 'cliente' | 'maria_clara' | 'sistema'; conteudo: string;
-  partes?: unknown; ferramentas?: unknown; bloqueios?: unknown; correcoes?: number;
+  partes?: unknown; midias?: unknown; ferramentas?: unknown; bloqueios?: unknown; correcoes?: number;
   tokensEntrada?: number; tokensSaida?: number; custoEstimado?: number; modelo?: string | null;
   simulado?: boolean; diagnostico?: Record<string, unknown>;
 }): Promise<MensagemTesteRow> {
   const { rows } = await query<MensagemTesteRow>(
     `insert into mensagens_teste
-      (sessao_id, ordem, papel, conteudo, partes, ferramentas, bloqueios, correcoes, tokens_entrada, tokens_saida, custo_estimado, modelo, simulado, diagnostico)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12, $13, $14::jsonb) returning *`,
+      (sessao_id, ordem, papel, conteudo, partes, midias, ferramentas, bloqueios, correcoes, tokens_entrada, tokens_saida, custo_estimado, modelo, simulado, diagnostico)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13, $14, $15::jsonb) returning *`,
     [dados.sessaoId, dados.ordem, dados.papel, dados.conteudo, JSON.stringify(dados.partes ?? []),
-      JSON.stringify(dados.ferramentas ?? []), JSON.stringify(dados.bloqueios ?? []), dados.correcoes ?? 0,
+      JSON.stringify(dados.midias ?? []), JSON.stringify(dados.ferramentas ?? []),
+      JSON.stringify(dados.bloqueios ?? []), dados.correcoes ?? 0,
       dados.tokensEntrada ?? 0, dados.tokensSaida ?? 0, dados.custoEstimado ?? 0, dados.modelo ?? null,
       dados.simulado ?? true, JSON.stringify(dados.diagnostico ?? {})],
   );

@@ -3,6 +3,7 @@ import {
   GRADE_COMERCIAL_PADRAO,
   calcularCustoEstimado,
   calcularOferta,
+  calcularParcelamento,
   calcularTaxa,
   comporPrompt,
   detectarObjecao,
@@ -13,6 +14,7 @@ import {
   estimarTokens,
   fatosDaMemoria,
   inferirIntencaoV3,
+  inferirIntencaoCompra,
   inferirComercialDaMensagem,
   mascararDadosSensiveis,
   mesclarMemoria,
@@ -108,7 +110,7 @@ export function chaveOpenAIConfigurada(): boolean {
 
 const provedorOpenAI = new ProvedorOpenAI(
   chaveOpenAIConfigurada() ? config.OPENAI_API_KEY : undefined,
-  config.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
+  config.OPENAI_BASE_URL ?? config.OPENAI_API_BASE ?? 'https://api.openai.com/v1',
 );
 
 export interface ParametrosIA {
@@ -333,6 +335,14 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
         { id: `condicao:${condicao.id}:final`, tipo: 'oferta', token: String(Number(calculo.valorFinal)), contexto },
         { id: `condicao:${condicao.id}:parcelas`, tipo: 'oferta', token: `${condicao.parcelas_max}x`, contexto },
       );
+      for (let numero = 1; numero <= (condicao.parcelas_max ?? 12); numero += 1) {
+        const parcela = calcularParcelamento(calculo.valorFinal, numero, condicao.juros_percentual);
+        autorizacoes.push(
+          { id: `condicao:${condicao.id}:${numero}x:parcela`, tipo: 'oferta', token: String(Number(parcela.valorParcela)), contexto },
+          { id: `condicao:${condicao.id}:${numero}x:total`, tipo: 'oferta', token: String(Number(parcela.valorTotal)), contexto },
+          { id: `condicao:${condicao.id}:${numero}x`, tipo: 'oferta', token: `${numero}x`, contexto },
+        );
+      }
       if (linkLiberado) {
         const url = condicao.link_contratacao ?? condicao.link_cartao;
         if (url) linksContratacao.push({ url, tipo: 'contratacao', marca: 'ton' });
@@ -489,10 +499,13 @@ function historicoParaPrompt(historico: MensagemTesteRow[]): MensagemIA[] {
 }
 
 function ferramentasParaPrompt(ferramentas: FerramentaChamada[]): Array<{ nome: string; erro: string | null; resultado: string }> {
-  return ferramentas.slice(-4).map((ferramenta) => ({
+  // O orçamento de contexto precisa comportar o preço, a condição e os canais
+  // consultados no mesmo turno. Quatro resultados curtos não bastavam.
+  return ferramentas.slice(-8).map((ferramenta) => ({
     nome: ferramenta.nome,
     erro: ferramenta.erro ?? null,
-    resultado: JSON.stringify(ferramenta.resultado ?? null).slice(0, 1_600),
+    resultado: JSON.stringify(ferramenta.resultado ?? null).slice(0,
+      ferramenta.nome === 'consultar_preco_publico' ? 6_000 : 1_800),
   }));
 }
 
@@ -587,7 +600,19 @@ async function executarFerramenta(
         return resultado;
       }
       const marcaFiltro = marcaAtendimento ?? marcaSolicitada;
-      resultado = (await produtosRepo.listar(false))
+      const todosProdutos = await produtosRepo.listar(false);
+      const midias = await produtosRepo.listarTodasMidias();
+      const midiasPorProduto = new Map<string, Array<Record<string, unknown>>>();
+      for (const midia of midias) {
+        if (!midia.oficial) continue;
+        const lista = midiasPorProduto.get(midia.produto_id) ?? [];
+        lista.push({
+          id: midia.id, tipo: midia.tipo, url: midia.url ?? midia.caminho,
+          textoAlt: midia.texto_alt, ordem: midia.ordem,
+        });
+        midiasPorProduto.set(midia.produto_id, lista);
+      }
+      resultado = todosProdutos
         .filter((produto) => produto.ativo)
         .filter((produto) => estado.avaliacao.conjunto !== 'v3'
           || estado.avaliacao.contextoV3.fluxo !== 'ton_pronta_entrega'
@@ -598,6 +623,7 @@ async function executarFerramenta(
         .map((produto) => ({
           id: produto.id, codigo: produto.codigo, marca: produto.marca, nome: produto.nome,
           descricao: produto.descricao, caracteristicas: produto.caracteristicas, beneficios: produto.beneficios,
+          midias: (midiasPorProduto.get(produto.id) ?? []).slice(0, 3),
         }));
       resultado = {
         produtos: resultado,
@@ -628,6 +654,9 @@ async function executarFerramenta(
       const valorTabela = Number(condicao.valor_tabela);
       const oferta = calcularOferta(valorTabela, condicao.desconto_percentual);
       const ofertaAutorizada = podeApresentarOferta(estado);
+      const parcelasMax = condicao.parcelas_max ?? 12;
+      const parcelasDisponiveis = Array.from({ length: parcelasMax }, (_, indice) =>
+        calcularParcelamento(oferta.valorFinal, indice + 1, condicao.juros_percentual));
       resultado = {
         produto: produto.nome, codigo: produto.codigo, valorTabela,
         ...(ofertaAutorizada ? {
@@ -635,7 +664,9 @@ async function executarFerramenta(
           valorDesconto: Number(oferta.valorDesconto),
           valorFinal: Number(oferta.valorFinal),
         } : {}),
-        parcelasMax: condicao.parcelas_max ?? 12,
+        parcelasMax,
+        jurosPercentual: Number(condicao.juros_percentual),
+        parcelasDisponiveis: ofertaAutorizada ? parcelasDisponiveis : [],
         linkDisponivel: Boolean(podeEnviarLink(estado)
           && (condicao.link_contratacao || condicao.link_cartao)),
         fonte: `condicao_v3:${condicao.id}:v${condicao.versao}`,
@@ -1015,6 +1046,7 @@ async function executarFerramenta(
     if (nome === 'consultar_canais_oficiais') {
       const marca = typeof argumentos.marca === 'string' ? argumentos.marca : null;
       const tipo = typeof argumentos.tipo === 'string' ? argumentos.tipo : null;
+      const contexto = typeof argumentos.contexto === 'string' ? argumentos.contexto : null;
       const perfil = estado.avaliacao.classificacao.perfil;
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
       resultado = (await comercialRepo.listarCanaisOficiais())
@@ -1022,7 +1054,14 @@ async function executarFerramenta(
         .filter((canal) => !marcaAtendimento || canal.marca === marcaAtendimento)
         .filter((canal) => !marca || canal.marca === marca)
         .filter((canal) => !tipo || canal.tipo === tipo)
-        .map((canal) => ({ marca: canal.marca, tipo: canal.tipo, rotulo: canal.rotulo, telefone: canal.telefone, url: canal.url }));
+        .filter((canal) => !contexto || canal.contextos.includes(contexto)
+          || (contexto === 'fora_territorio' && canal.finalidade === 'encaminhamento'))
+        .sort((a, b) => a.prioridade - b.prioridade)
+        .map((canal) => ({
+          marca: canal.marca, tipo: canal.tipo, rotulo: canal.rotulo, telefone: canal.telefone,
+          url: canal.url, finalidade: canal.finalidade, contextos: canal.contextos,
+          prioridade: canal.prioridade,
+        }));
       return resultado;
     }
     if (nome === 'solicitar_intervencao_humana') {
@@ -1103,6 +1142,7 @@ async function blocosDaSessao(sessao: SessaoTesteRow): Promise<{
 export interface TurnoResultado {
   sessao: SessaoTesteRow;
   mensagens: MensagemTesteRow[];
+  midias: Array<Record<string, unknown>>;
   avaliacao: AvaliacaoComercial;
   ferramentas: FerramentaChamada[];
   bloqueios: string[];
@@ -1241,8 +1281,17 @@ export async function processarTurno(
         ...(estado.memoria as Record<string, unknown>),
         tipoCliente: estado.memoria.tipoCliente ?? undefined,
       });
+      const ultimaFalaMaria = [...historico].reverse()
+        .find((item) => item.papel === 'maria_clara')?.conteudo ?? null;
+      const intencaoCompra = inferirIntencaoCompra(
+        mensagemSegura,
+        ultimaFalaMaria,
+        estado.memoria.intencaoCompra === true,
+      );
       const volumeCartao = extrairVolumeCartao(mensagemSegura);
       const fatosExtraidos = aplicarInferenciaComercial(extracao.fatos, inferencia, inferenciaV3);
+      fatosExtraidos.intencaoCompra = intencaoCompra.intencaoCompra;
+      fatosExtraidos.linkSolicitado = intencaoCompra.linkSolicitado;
       if (volumeCartao.volumeCartaoMensal !== undefined) fatosExtraidos.volumeCartaoMensal = volumeCartao.volumeCartaoMensal;
       if (volumeCartao.faturamentoTotal !== undefined) fatosExtraidos.faturamentoTotal = volumeCartao.faturamentoTotal;
       const mescla = mesclarMemoria(estado.memoria, fatosExtraidos);
@@ -1385,6 +1434,9 @@ export async function processarTurno(
           marcaAtendimento: estado.avaliacao.classificacao.perfil === 'ton' || estado.avaliacao.classificacao.perfil === 'stone'
             ? estado.avaliacao.classificacao.perfil : null,
           podeApresentarOferta: podeApresentarOferta(estado),
+          podeRecomendar: estado.avaliacao.conjunto === 'v3'
+            ? estado.avaliacao.permissoesV3.podeRecomendar
+            : podeApresentarOferta(estado),
           produtosPermitidos: estado.produtosPermitidos,
           perguntaIdentidade: perguntaSobreIdentidade(mensagemSegura),
         });
@@ -1406,6 +1458,21 @@ export async function processarTurno(
     const textoFallback = exigeHumano ? respostaSegura() : RESPOSTA_COMERCIAL_SEGURA;
     const textoFinal = !falha && validacao.valido ? validacao.texto : textoFallback;
     const partes = !falha && validacao.valido ? validacao.partes : [textoFallback];
+    const produtosConsultados = estado.ferramentas
+      .filter((ferramenta) => ferramenta.nome === 'consultar_produtos')
+      .flatMap((ferramenta) => {
+        const bruto = ferramenta.resultado as { produtos?: Array<Record<string, unknown>> } | null;
+        return Array.isArray(bruto?.produtos) ? bruto!.produtos : [];
+      });
+    const produtoCitado = produtosConsultados.find((produto) =>
+      typeof produto.nome === 'string' && normalizar(textoFinal).includes(normalizar(produto.nome)))
+      ?? produtosConsultados.find((produto) => Array.isArray(produto.midias)
+        && (produto.midias as unknown[]).length > 0);
+    const midias = [...new Map(
+      ((produtoCitado?.midias as Array<Record<string, unknown>> | undefined) ?? [])
+        .filter((midia) => typeof midia.url === 'string' && midia.url)
+        .map((midia) => [String(midia.url), midia]),
+    ).values()].slice(0, 3);
     const bloqueios = falha ? [falha] : (validacao.valido ? [] : validacao.problemas);
     const diagnostico = {
       fatos: estado.fatos,
@@ -1438,7 +1505,7 @@ export async function processarTurno(
 
     const ordemResposta = await inteligenciaRepo.proximaOrdem(sessaoId);
     await inteligenciaRepo.inserirMensagem({
-      sessaoId, ordem: ordemResposta, papel: 'maria_clara', conteudo: textoFinal, partes,
+      sessaoId, ordem: ordemResposta, papel: 'maria_clara', conteudo: textoFinal, partes, midias,
       ferramentas: estado.ferramentas, bloqueios, correcoes, tokensEntrada: uso.tokensEntrada,
       tokensSaida: uso.tokensSaida, custoEstimado: uso.custoEstimado,
       modelo: ultimaResposta?.modelo ?? (usos[0]?.modelo ?? null), simulado: uso.simulado,
@@ -1471,7 +1538,7 @@ export async function processarTurno(
     const atualizada = await inteligenciaRepo.buscarSessao(sessaoId);
     const mensagens = await inteligenciaRepo.listarMensagens(sessaoId);
     return {
-      sessao: atualizada!, mensagens, avaliacao: estado.avaliacao, ferramentas: estado.ferramentas,
+      sessao: atualizada!, mensagens, midias, avaliacao: estado.avaliacao, ferramentas: estado.ferramentas,
       bloqueios, correcoes, uso, respostaSegura: Boolean(falha) || !validacao.valido,
       encaminhamentoHumano: exigeHumano, respostasRejeitadas, diagnostico,
     };

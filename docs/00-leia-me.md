@@ -1,6 +1,6 @@
 # Maria Clara — especificação técnica v1.0
 
-Este pacote responde à primeira missão do PRD: analisar o documento, propor a arquitetura definitiva, definir o banco e os módulos, apontar riscos e pendências, ordenar a implementação e explicar como o sistema vive sem o Manus. As etapas 0 a 3.4.2 estão implementadas; a 3.4.2 é a revisão corretiva do validador de links comerciais da inteligência V3. A Etapa 4 e as seguintes aguardam aprovação. Nenhum serviço pago foi contratado nem credencial real foi configurada.
+Este pacote responde à primeira missão do PRD: analisar o documento, propor a arquitetura definitiva, definir o banco e os módulos, apontar riscos e pendências, ordenar a implementação e explicar como o sistema vive sem o Manus. As etapas 0 a 3.5 estão implementadas; a 3.5 separa intenção de compra de interesse, corrige Stone fora do território, cria a administração de canais e entrega o motor de homologação com 100 cenários. A Etapa 4 e as seguintes aguardam aprovação. Nenhum serviço pago foi contratado; a homologação real depende de orçamento e configuração de chave pelo backend.
 
 A conclusão central: o sistema funciona como um monólito modular em TypeScript, com PostgreSQL como fonte da verdade e fila no próprio banco, WhatsApp Cloud API oficial, OpenAI Responses API e n8n apenas como camada opcional. A IA conversa; as regras comerciais rodam em código.
 
@@ -19,6 +19,8 @@ A conclusão central: o sistema funciona como um monólito modular em TypeScript
 | [09-regras-e-fluxos.md](09-regras-e-fluxos.md) | Classificação, território, debounce, validação, Ton, Stone e follow-up em detalhe |
 | [10-revisao-1.1.md](10-revisao-1.1.md) | Os dez ajustes aprovados e o efeito no plano |
 | [12-guia-implantacao.md](12-guia-implantacao.md) | Passo a passo de GitHub privado, Railway, Supabase, OpenAI e primeiro acesso |
+| [13-guia-3.5.md](13-guia-3.5.md) | Atualização para a 3.5, uso da homologação e checklist |
+| [etapa-3.5-arquitetura-homologacao.md](etapa-3.5-arquitetura-homologacao.md) | Motor, papéis, rubrica, verificações e critérios de aprovação |
 | [13-guia-3.4.2.md](13-guia-3.4.2.md) | Atualização da 3.4.1 para a 3.4.2 e checklist de homologação |
 
 Os artefatos de apoio estão em [`db/`](../db) e [`diagramas/`](../diagramas): DDL de referência, políticas de RLS, carga inicial, diagrama de arquitetura e modelo de dados.
@@ -47,4 +49,4 @@ Cinco itens têm prazo externo e devem começar na primeira semana: número veri
 
 ## Próximo passo
 
-As etapas 1 a 3.4.2 estão implementadas, somando 179 testes aprovados. O estado detalhado e as evidências estão em [ESTADO.md](ESTADO.md) e em [`evidencias/`](evidencias); o diagnóstico e o relatório da 3.4.2 estão em [etapa-3.4.2-diagnostico-causas.md](etapa-3.4.2-diagnostico-causas.md) e [etapa-3.4.2-relatorio.md](etapa-3.4.2-relatorio.md); o guia de atualização está em [13-guia-3.4.2.md](13-guia-3.4.2.md). A Etapa 4 começa somente após aprovação explícita da operação.
+As etapas 1 a 3.5 estão implementadas, somando 190 testes aprovados. O estado detalhado e as evidências estão em [ESTADO.md](ESTADO.md) e em [`evidencias/`](evidencias); o diagnóstico e o relatório da 3.5 estão em [etapa-3.5-diagnostico-causas.md](etapa-3.5-diagnostico-causas.md) e [etapa-3.5-relatorio.md](etapa-3.5-relatorio.md); o guia de atualização está em [13-guia-3.5.md](13-guia-3.5.md). A Etapa 4 começa somente após aprovação explícita da operação.

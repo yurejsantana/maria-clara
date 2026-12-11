@@ -20,3 +20,5 @@ export * as v3Repo from './repos/v3';
 export type { CondicaoFluxoRow, CodigoFluxo } from './repos/v3';
 export * as pedidosRepo from './repos/pedidos';
 export type { PedidoRow, ReservaRow } from './repos/pedidos';
+export * as homologacaoRepo from './repos/homologacao';
+export type { ExecucaoHomologacaoRow, ResultadoHomologacaoRow } from './repos/homologacao';

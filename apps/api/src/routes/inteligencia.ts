@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { auditoriaRepo, inteligenciaRepo } from '@maria-clara/db';
+import { auditoriaRepo, comercialRepo, inteligenciaRepo } from '@maria-clara/db';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { HttpError } from '../errors';
 
@@ -26,6 +26,31 @@ const conhecimentoSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   ativo: z.boolean().default(true),
 }).strict();
+
+const canalBaseSchema = z.object({
+  marca: z.enum(['ton', 'stone']),
+  tipo: z.enum(['contratacao', 'atendimento', 'suporte', 'cancelamento', 'relacionamento',
+    'recrutamento', 'backoffice', 'encaminhamento']),
+  rotulo: z.string().trim().min(3).max(200),
+  telefone: z.string().trim().max(40).nullish(),
+  url: z.string().trim().url().max(1_000).nullish(),
+  validadoEm: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+  ativo: z.boolean().default(false),
+  finalidade: z.string().trim().max(80).nullish(),
+  contextos: z.array(z.enum(['contratacao', 'atendimento', 'suporte', 'fora_territorio'])).max(10).default([]),
+  prioridade: z.number().int().min(0).max(1_000).default(100),
+}).strict();
+
+const canalSchema = canalBaseSchema.superRefine((dados, ctx) => {
+  if (dados.ativo && (!dados.validadoEm || (!dados.telefone && !dados.url))) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Canal ativo exige contato e data de validação administrativa',
+    });
+  }
+});
+
+const canalAtualizacaoSchema = canalBaseSchema.partial();
 
 function naoEncontrado(id: string): never {
   throw new HttpError(404, 'Prompt não encontrado', id, 'urn:maria-clara:nao-encontrado');
@@ -151,5 +176,72 @@ export async function rotasInteligencia(app: FastifyInstance): Promise<void> {
       entidadeId: String(conhecimento.id), dados: { titulo: dados.titulo }, ip: request.ip,
     });
     return reply.status(201).send({ conhecimento });
+  });
+
+  app.get('/api/v1/ia/canais', { preHandler: autenticar }, async () => {
+    return {
+      canais: await comercialRepo.listarCanaisOficiais(),
+      historico: await comercialRepo.listarHistoricoCanais(),
+    };
+  });
+
+  app.post('/api/v1/ia/canais', {
+    preHandler: [autenticar, exigirPapel('admin', 'gestor')],
+  }, async (request, reply) => {
+    const dados = canalSchema.parse(request.body);
+    const canal = await comercialRepo.criarCanal({
+      ...dados,
+      telefone: dados.telefone ?? null,
+      url: dados.url ?? null,
+      validadoEm: dados.validadoEm ?? null,
+      finalidade: dados.finalidade ?? null,
+    }, request.perfil.id);
+    await auditoriaRepo.registrar({
+      atorId: request.perfil.id, acao: 'canal.criado', entidade: 'canais_oficiais',
+      entidadeId: canal.id, dados: { marca: canal.marca, tipo: canal.tipo, ativo: canal.ativo },
+      ip: request.ip,
+    });
+    return reply.status(201).send({ canal });
+  });
+
+  app.put('/api/v1/ia/canais/:id', {
+    preHandler: [autenticar, exigirPapel('admin', 'gestor')],
+  }, async (request) => {
+    const { id } = request.params as { id: string };
+    const dados = canalAtualizacaoSchema.parse(request.body);
+    const atual = (await comercialRepo.listarCanaisOficiais()).find((canal) => canal.id === id);
+    if (!atual) throw new HttpError(404, 'Canal não encontrado', id, 'urn:maria-clara:nao-encontrado');
+    const ativo = dados.ativo ?? atual.ativo;
+    const validadoEm = dados.validadoEm !== undefined ? dados.validadoEm : atual.validado_em;
+    const telefone = dados.telefone !== undefined ? dados.telefone : atual.telefone;
+    const url = dados.url !== undefined ? dados.url : atual.url;
+    if (ativo && (!validadoEm || (!telefone && !url))) {
+      throw new HttpError(422, 'Canal inválido', 'Canal ativo exige contato e data de validação administrativa', 'urn:maria-clara:validacao');
+    }
+    const canal = await comercialRepo.atualizarCanal(id, {
+      ...dados,
+      telefone: telefone ?? null,
+      url: url ?? null,
+      validadoEm: validadoEm ?? null,
+    }, request.perfil.id);
+    await auditoriaRepo.registrar({
+      atorId: request.perfil.id, acao: 'canal.atualizado', entidade: 'canais_oficiais',
+      entidadeId: id, dados: { ativo, tipo: canal?.tipo }, ip: request.ip,
+    });
+    return { canal };
+  });
+
+  app.delete('/api/v1/ia/canais/:id', {
+    preHandler: [autenticar, exigirPapel('admin')],
+  }, async (request) => {
+    const { id } = request.params as { id: string };
+    if (!await comercialRepo.excluirCanal(id, request.perfil.id)) {
+      throw new HttpError(404, 'Canal não encontrado', id, 'urn:maria-clara:nao-encontrado');
+    }
+    await auditoriaRepo.registrar({
+      atorId: request.perfil.id, acao: 'canal.excluido', entidade: 'canais_oficiais',
+      entidadeId: id, dados: {}, ip: request.ip,
+    });
+    return { excluido: true };
   });
 }

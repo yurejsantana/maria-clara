@@ -1,4 +1,4 @@
-import { query } from '../client';
+import { query, withTransaction } from '../client';
 
 export interface MunicipioRow {
   codigo_ibge: number;
@@ -16,6 +16,20 @@ export interface CanalRow {
   url: string | null;
   validado_em: string | null;
   ativo: boolean;
+  finalidade: string | null;
+  contextos: string[];
+  prioridade: number;
+  atualizado_em: Date;
+}
+
+export interface CanalHistoricoRow {
+  id: string;
+  canal_id: string | null;
+  acao: string;
+  antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null;
+  ator_id: string | null;
+  criado_em: Date;
 }
 
 export interface LeadComercialRow {
@@ -80,10 +94,135 @@ export async function listarMunicipiosDoTerritorio(): Promise<number[]> {
 
 export async function listarCanaisOficiais(): Promise<CanalRow[]> {
   const { rows } = await query<CanalRow>(
-    `select id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo
-     from canais_oficiais order by marca, tipo`,
+    `select id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo,
+       finalidade, contextos, prioridade, atualizado_em
+     from canais_oficiais order by marca, prioridade, tipo`,
   );
   return rows;
+}
+
+export async function criarCanal(dados: {
+  marca: 'ton' | 'stone';
+  tipo: string;
+  rotulo: string;
+  telefone?: string | null;
+  url?: string | null;
+  validadoEm?: string | null;
+  ativo?: boolean;
+  finalidade?: string | null;
+  contextos?: string[];
+  prioridade?: number;
+}, atorId: string | null): Promise<CanalRow> {
+  return withTransaction(async (cliente) => {
+    const { rows } = await cliente.query<CanalRow>(
+      `insert into canais_oficiais
+        (marca, tipo, rotulo, telefone, url, validado_em, ativo, finalidade, contextos, prioridade)
+       values ($1::marca, $2::tipo_canal, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)
+       returning id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo,
+         finalidade, contextos, prioridade, atualizado_em`,
+      [dados.marca, dados.tipo, dados.rotulo, dados.telefone ?? null, dados.url ?? null,
+        dados.validadoEm ?? null, dados.ativo ?? false, dados.finalidade ?? null,
+        JSON.stringify(dados.contextos ?? []), dados.prioridade ?? 100],
+    );
+    const canal = rows[0]!;
+    await registrarHistoricoCanal(cliente, canal.id, 'criacao', null, canal, atorId);
+    return canal;
+  });
+}
+
+export async function atualizarCanal(id: string, dados: Partial<{
+  marca: 'ton' | 'stone';
+  tipo: string;
+  rotulo: string;
+  telefone: string | null;
+  url: string | null;
+  validadoEm: string | null;
+  ativo: boolean;
+  finalidade: string | null;
+  contextos: string[];
+  prioridade: number;
+}>, atorId: string | null): Promise<CanalRow | null> {
+  return withTransaction(async (cliente) => {
+    const { rows: atuais } = await cliente.query<CanalRow>(
+      `select id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo,
+         finalidade, contextos, prioridade, atualizado_em
+       from canais_oficiais where id = $1 for update`,
+      [id],
+    );
+    const antes = atuais[0];
+    if (!antes) return null;
+    const atualizado = {
+      marca: dados.marca ?? antes.marca,
+      tipo: dados.tipo ?? antes.tipo,
+      rotulo: dados.rotulo ?? antes.rotulo,
+      telefone: dados.telefone !== undefined ? dados.telefone : antes.telefone,
+      url: dados.url !== undefined ? dados.url : antes.url,
+      validadoEm: dados.validadoEm !== undefined ? dados.validadoEm : antes.validado_em,
+      ativo: dados.ativo !== undefined ? dados.ativo : antes.ativo,
+      finalidade: dados.finalidade !== undefined ? dados.finalidade : antes.finalidade,
+      contextos: dados.contextos !== undefined ? dados.contextos : antes.contextos,
+      prioridade: dados.prioridade !== undefined ? dados.prioridade : antes.prioridade,
+    };
+    const { rows } = await cliente.query<CanalRow>(
+      `update canais_oficiais set
+         marca = $2::marca, tipo = $3::tipo_canal, rotulo = $4, telefone = $5, url = $6,
+         validado_em = $7, ativo = $8, finalidade = $9, contextos = $10::jsonb,
+         prioridade = $11, atualizado_em = now()
+       where id = $1
+       returning id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo,
+         finalidade, contextos, prioridade, atualizado_em`,
+      [id, atualizado.marca, atualizado.tipo, atualizado.rotulo, atualizado.telefone,
+        atualizado.url, atualizado.validadoEm, atualizado.ativo, atualizado.finalidade,
+        JSON.stringify(atualizado.contextos), atualizado.prioridade],
+    );
+    const depois = rows[0]!;
+    const acao = antes.ativo !== depois.ativo
+      ? (depois.ativo ? 'ativacao' : 'inativacao')
+      : 'atualizacao';
+    await registrarHistoricoCanal(cliente, id, acao, antes, depois, atorId);
+    return depois;
+  });
+}
+
+export async function excluirCanal(id: string, atorId: string | null): Promise<boolean> {
+  return withTransaction(async (cliente) => {
+    const { rows } = await cliente.query<CanalRow>(
+      `select id, marca, tipo, rotulo, telefone, url, validado_em::text, ativo,
+         finalidade, contextos, prioridade, atualizado_em from canais_oficiais where id = $1`,
+      [id],
+    );
+    const antes = rows[0];
+    if (!antes) return false;
+    await registrarHistoricoCanal(cliente, id, 'exclusao', antes, null, atorId);
+    await cliente.query('delete from canais_oficiais where id = $1', [id]);
+    return true;
+  });
+}
+
+export async function listarHistoricoCanais(canalId?: string): Promise<CanalHistoricoRow[]> {
+  const { rows } = await query<CanalHistoricoRow>(
+    `select id, canal_id, acao, antes, depois, ator_id, criado_em
+     from canais_oficiais_historico
+     ${canalId ? 'where canal_id = $1' : ''}
+     order by criado_em desc limit 200`,
+    canalId ? [canalId] : [],
+  );
+  return rows;
+}
+
+async function registrarHistoricoCanal(
+  cliente: { query: (texto: string, valores?: unknown[]) => Promise<unknown> },
+  canalId: string,
+  acao: string,
+  antes: unknown,
+  depois: unknown,
+  atorId: string | null,
+): Promise<void> {
+  await cliente.query(
+    `insert into canais_oficiais_historico (canal_id, acao, antes, depois, ator_id)
+     values ($1, $2, $3::jsonb, $4::jsonb, $5)`,
+    [canalId, acao, antes ? JSON.stringify(antes) : null, depois ? JSON.stringify(depois) : null, atorId],
+  );
 }
 
 export async function buscarLeadPorId(id: string): Promise<LeadComercialRow | null> {

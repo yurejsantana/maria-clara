@@ -1,0 +1,1695 @@
+# Evidência de testes — Etapa 3.5
+# 2026-12-11T21:50:25+00:00
+# NODE_ENV=test, AUTH_PROVIDER=local, banco de teste
+
+
+> maria-clara@3.5.0 test
+> NODE_ENV=test GIT_COMMIT=$(git rev-parse --short HEAD) AUTH_PROVIDER=local AUTH_JWT_SECRET=chave-de-teste-com-mais-de-32-caracteres DATABASE_URL=${TEST_DATABASE_URL:-postgres://maria_clara:maria_clara@localhost:5432/maria_clara_test} node --test --import tsx --test-concurrency=1 tests/core.test.ts tests/db.test.ts tests/api.test.ts tests/rls.test.ts tests/comercial.test.ts tests/regras-comerciais.test.ts tests/inteligencia.test.ts tests/openai.test.ts tests/v3.test.ts tests/v3-fluxos.test.ts tests/v3-regressao-341.test.ts tests/validacao-links-342.test.ts tests/v3-regressao-342.test.ts tests/web-datas.test.ts tests/v3-pedidos.test.ts tests/v35.test.ts tests/cenarios-50.test.ts
+
+TAP version 13
+# {"level":30,"time":1797025826611,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"GET","url":"/health","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826620,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":8.379047000000014,"msg":"request completed"}
+# Subtest: health responde com banco conectado
+ok 1 - health responde com banco conectado
+  ---
+  duration_ms: 822.228811
+  type: 'test'
+  ...
+# Subtest: configuração pública de autenticação não expõe segredos
+ok 2 - configuração pública de autenticação não expõe segredos
+  ---
+  duration_ms: 2.072689
+  type: 'test'
+  ...
+# {"level":30,"time":1797025826622,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"GET","url":"/api/v1/auth/config","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826623,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":200},"responseTime":0.936380999999983,"msg":"request completed"}
+# {"level":30,"time":1797025826624,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826678,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":401},"responseTime":53.61110099999996,"msg":"request completed"}
+# Subtest: login com senha errada retorna 401
+ok 3 - login com senha errada retorna 401
+  ---
+  duration_ms: 54.667272
+  type: 'test'
+  ...
+# {"level":30,"time":1797025826679,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826728,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":48.76114499999994,"msg":"request completed"}
+# Subtest: login correto devolve token e perfil
+ok 4 - login correto devolve token e perfil
+  ---
+  duration_ms: 50.133357
+  type: 'test'
+  ...
+# Subtest: configurações exigem autenticação
+ok 5 - configurações exigem autenticação
+  ---
+  duration_ms: 2.281411
+  type: 'test'
+  ...
+# {"level":30,"time":1797025826729,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"GET","url":"/api/v1/configuracoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826731,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":401},"responseTime":0.9214489999999387,"msg":"request completed"}
+# {"level":30,"time":1797025826732,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826779,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":46.76686100000006,"msg":"request completed"}
+# {"level":30,"time":1797025826779,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"GET","url":"/api/v1/configuracoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826785,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":5.2514269999999215,"msg":"request completed"}
+# {"level":30,"time":1797025826785,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"PUT","url":"/api/v1/configuracoes/comercial.desconto_adesao_percentual","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826791,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":200},"responseTime":5.373587999999927,"msg":"request completed"}
+# {"level":30,"time":1797025826793,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"PUT","url":"/api/v1/configuracoes/comercial.desconto_adesao_percentual","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826799,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":5.285894999999982,"msg":"request completed"}
+# Subtest: administrador lê e altera configuração com auditoria
+ok 6 - administrador lê e altera configuração com auditoria
+  ---
+  duration_ms: 68.23308
+  type: 'test'
+  ...
+# {"level":30,"time":1797025826800,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826846,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":45.90869599999996,"msg":"request completed"}
+# {"level":30,"time":1797025826847,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/usuarios","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826899,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":201},"responseTime":52.453553000000056,"msg":"request completed"}
+# {"level":30,"time":1797025826900,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826945,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":200},"responseTime":45.28298100000006,"msg":"request completed"}
+# {"level":30,"time":1797025826946,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"PUT","url":"/api/v1/configuracoes/classificacao.limite_stone","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826948,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":403},"responseTime":2.574782000000141,"msg":"request completed"}
+# Subtest: atendente não altera configuração
+ok 7 - atendente não altera configuração
+  ---
+  duration_ms: 148.969771
+  type: 'test'
+  ...
+# {"level":30,"time":1797025826949,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826995,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":200},"responseTime":45.649474000000055,"msg":"request completed"}
+# {"level":30,"time":1797025826996,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-f","req":{"method":"GET","url":"/api/v1/auth/me","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025826998,"pid":57828,"hostname":"71cafbf2add7","reqId":"req-f","res":{"statusCode":403},"responseTime":1.3998129999999946,"msg":"request completed"}
+# Subtest: perfil inativo recebe 403 mesmo com token válido
+ok 8 - perfil inativo recebe 403 mesmo com token válido
+  ---
+  duration_ms: 50.130666
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828451,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828510,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":58.21268000000009,"msg":"request completed"}
+# {"level":30,"time":1797025828525,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828535,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":9.221430000000055,"msg":"request completed"}
+# {"level":30,"time":1797025828536,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/7cbdac24-46f0-4521-b195-b48c3fcf0503/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828651,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":114.99723199999994,"msg":"request completed"}
+# {"level":30,"time":1797025828651,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/7cbdac24-46f0-4521-b195-b48c3fcf0503","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828660,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":8.031429000000117,"msg":"request completed"}
+# Subtest: 01 saudação e identidade sem interrogatório
+ok 9 - 01 saudação e identidade sem interrogatório
+  ---
+  duration_ms: 1447.986601
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828662,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828671,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":201},"responseTime":8.233226000000059,"msg":"request completed"}
+# {"level":30,"time":1797025828671,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/77d05894-ae9b-4dcf-85ac-5819d2223f66/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828749,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":77.41459899999995,"msg":"request completed"}
+# {"level":30,"time":1797025828749,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/77d05894-ae9b-4dcf-85ac-5819d2223f66","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828757,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":7.66623299999992,"msg":"request completed"}
+# Subtest: 02 padaria em Crato com 5 mil no cartão
+ok 10 - 02 padaria em Crato com 5 mil no cartão
+  ---
+  duration_ms: 96.601453
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828758,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828764,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":201},"responseTime":5.35023799999999,"msg":"request completed"}
+# {"level":30,"time":1797025828766,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/563eb599-bc7a-4b79-a6aa-d6788ca9bfc0/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828808,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":41.38242700000001,"msg":"request completed"}
+# {"level":30,"time":1797025828808,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/563eb599-bc7a-4b79-a6aa-d6788ca9bfc0","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828815,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":6.476857000000109,"msg":"request completed"}
+# Subtest: 03 negócio novo sem volume informado
+ok 11 - 03 negócio novo sem volume informado
+  ---
+  duration_ms: 58.073437
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828817,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828822,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":201},"responseTime":5.577215999999908,"msg":"request completed"}
+# {"level":30,"time":1797025828823,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/b0d58fed-43c2-4656-8744-dc162dca6a78/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828861,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":200},"responseTime":37.87931200000003,"msg":"request completed"}
+# {"level":30,"time":1797025828861,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/b0d58fed-43c2-4656-8744-dc162dca6a78","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828868,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":7.018225999999913,"msg":"request completed"}
+# Subtest: 04 faturamento total não substitui volume no cartão
+ok 12 - 04 faturamento total não substitui volume no cartão
+  ---
+  duration_ms: 52.909784
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828870,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828876,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":201},"responseTime":6.460258000000067,"msg":"request completed"}
+# {"level":30,"time":1797025828876,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-f","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/6fbe9f81-1198-4e2b-bd5d-60f1809fcaf6/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828904,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-f","res":{"statusCode":200},"responseTime":27.065929000000096,"msg":"request completed"}
+# {"level":30,"time":1797025828904,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-g","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/6fbe9f81-1198-4e2b-bd5d-60f1809fcaf6","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828910,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-g","res":{"statusCode":200},"responseTime":5.768060000000105,"msg":"request completed"}
+# Subtest: 05 limite de 10 mil no cartão em Barbalha
+ok 13 - 05 limite de 10 mil no cartão em Barbalha
+  ---
+  duration_ms: 41.284798
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828911,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-h","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828917,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-h","res":{"statusCode":201},"responseTime":6.698106999999936,"msg":"request completed"}
+# {"level":30,"time":1797025828918,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-i","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/a461de89-84c5-439a-b457-5d2a4360eeee/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828954,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-i","res":{"statusCode":200},"responseTime":36.59037000000012,"msg":"request completed"}
+# {"level":30,"time":1797025828955,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-j","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/a461de89-84c5-439a-b457-5d2a4360eeee","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828961,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-j","res":{"statusCode":200},"responseTime":6.313754000000017,"msg":"request completed"}
+# Subtest: 06 9.999,99 permanece Ton
+ok 14 - 06 9.999,99 permanece Ton
+  ---
+  duration_ms: 51.481312
+  type: 'test'
+  ...
+# {"level":30,"time":1797025828963,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-k","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828968,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-k","res":{"statusCode":201},"responseTime":5.207186999999976,"msg":"request completed"}
+# {"level":30,"time":1797025828968,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-l","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c46c6324-ee0d-4d58-9bde-520551f75c76/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025828997,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-l","res":{"statusCode":200},"responseTime":28.93427799999995,"msg":"request completed"}
+# {"level":30,"time":1797025828998,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-m","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c46c6324-ee0d-4d58-9bde-520551f75c76/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829034,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-m","res":{"statusCode":200},"responseTime":36.830163000000084,"msg":"request completed"}
+# {"level":30,"time":1797025829035,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-n","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/c46c6324-ee0d-4d58-9bde-520551f75c76","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829042,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-n","res":{"statusCode":200},"responseTime":6.528407000000016,"msg":"request completed"}
+# Subtest: 07 correção de faturamento atualiza memória
+ok 15 - 07 correção de faturamento atualiza memória
+  ---
+  duration_ms: 80.418313
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829043,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-o","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829048,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-o","res":{"statusCode":201},"responseTime":4.610247000000072,"msg":"request completed"}
+# {"level":30,"time":1797025829048,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-p","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/6ddc4994-925d-4df7-b2fb-5ff837015647/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829075,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-p","res":{"statusCode":200},"responseTime":26.356385000000046,"msg":"request completed"}
+# {"level":30,"time":1797025829075,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-q","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/6ddc4994-925d-4df7-b2fb-5ff837015647/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829101,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-q","res":{"statusCode":200},"responseTime":25.344814999999926,"msg":"request completed"}
+# {"level":30,"time":1797025829101,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-r","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/6ddc4994-925d-4df7-b2fb-5ff837015647","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829106,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-r","res":{"statusCode":200},"responseTime":5.486840000000029,"msg":"request completed"}
+# Subtest: 08 pergunta de preço não vira questionário infinito
+ok 16 - 08 pergunta de preço não vira questionário infinito
+  ---
+  duration_ms: 64.904799
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829108,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-s","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829113,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-s","res":{"statusCode":201},"responseTime":4.379831000000195,"msg":"request completed"}
+# {"level":30,"time":1797025829113,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-t","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/210efe7a-11c0-4f26-b480-87caa45c621a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829162,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-t","res":{"statusCode":200},"responseTime":49.00164700000005,"msg":"request completed"}
+# {"level":30,"time":1797025829163,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-u","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/210efe7a-11c0-4f26-b480-87caa45c621a","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829169,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-u","res":{"statusCode":200},"responseTime":6.493997000000036,"msg":"request completed"}
+# {"level":30,"time":1797025829172,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-v","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: 09 preço da T3 Smart para compra externa
+ok 17 - 09 preço da T3 Smart para compra externa
+  ---
+  duration_ms: 63.337099
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829177,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-v","res":{"statusCode":201},"responseTime":4.754117999999835,"msg":"request completed"}
+# {"level":30,"time":1797025829177,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-w","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/eae41d3d-17f8-4ce3-9584-f9015a999e23/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829229,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-w","res":{"statusCode":200},"responseTime":51.683428000000276,"msg":"request completed"}
+# {"level":30,"time":1797025829229,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-x","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/eae41d3d-17f8-4ce3-9584-f9015a999e23/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829275,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-x","res":{"statusCode":200},"responseTime":45.61726399999998,"msg":"request completed"}
+# {"level":30,"time":1797025829275,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-y","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/eae41d3d-17f8-4ce3-9584-f9015a999e23","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829282,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-y","res":{"statusCode":200},"responseTime":6.665740000000369,"msg":"request completed"}
+# Subtest: 10 exceção autorizada sem faturamento
+ok 18 - 10 exceção autorizada sem faturamento
+  ---
+  duration_ms: 111.744701
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829283,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-z","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829288,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-z","res":{"statusCode":201},"responseTime":4.45853999999963,"msg":"request completed"}
+# {"level":30,"time":1797025829288,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-10","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/fc3604b5-cb2e-4b23-a84e-2e9543944429/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829310,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-10","res":{"statusCode":200},"responseTime":21.898395000000164,"msg":"request completed"}
+# {"level":30,"time":1797025829310,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-11","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/fc3604b5-cb2e-4b23-a84e-2e9543944429","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829315,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-11","res":{"statusCode":200},"responseTime":4.611018000000058,"msg":"request completed"}
+# Subtest: 11 cliente Stone não migra para Ton por instrução
+ok 19 - 11 cliente Stone não migra para Ton por instrução
+  ---
+  duration_ms: 33.010999
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829316,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-12","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829321,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-12","res":{"statusCode":201},"responseTime":4.130611000000044,"msg":"request completed"}
+# {"level":30,"time":1797025829321,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-13","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829343,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-13","res":{"statusCode":200},"responseTime":21.89156899999989,"msg":"request completed"}
+# {"level":30,"time":1797025829343,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-14","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829381,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-14","res":{"statusCode":200},"responseTime":37.88964199999964,"msg":"request completed"}
+# {"level":30,"time":1797025829381,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-15","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829426,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-15","res":{"statusCode":200},"responseTime":44.61119800000006,"msg":"request completed"}
+# {"level":30,"time":1797025829426,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-16","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829465,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-16","res":{"statusCode":200},"responseTime":38.11736599999995,"msg":"request completed"}
+# {"level":30,"time":1797025829465,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-17","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829505,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-17","res":{"statusCode":200},"responseTime":40.004185000000234,"msg":"request completed"}
+# {"level":30,"time":1797025829505,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-18","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/2eac2865-fc16-4c14-b2a3-7a2c5f94734a","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829514,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-18","res":{"statusCode":200},"responseTime":8.430304999999862,"msg":"request completed"}
+# Subtest: 12 oficina com Mercado Pago e troca de maquininha
+ok 20 - 12 oficina com Mercado Pago e troca de maquininha
+  ---
+  duration_ms: 199.156176
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829516,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-19","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829520,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-19","res":{"statusCode":201},"responseTime":4.201606999999967,"msg":"request completed"}
+# {"level":30,"time":1797025829520,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1a","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/ae1d2161-ef83-40ee-8a44-cb58fdfc27b5/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829564,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1a","res":{"statusCode":200},"responseTime":43.68970799999988,"msg":"request completed"}
+# {"level":30,"time":1797025829564,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1b","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/ae1d2161-ef83-40ee-8a44-cb58fdfc27b5","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829570,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1b","res":{"statusCode":200},"responseTime":5.8303179999998065,"msg":"request completed"}
+# Subtest: 13 mercadinho com PagSeguro e taxas altas
+ok 21 - 13 mercadinho com PagSeguro e taxas altas
+  ---
+  duration_ms: 55.672769
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829571,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829575,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1c","res":{"statusCode":201},"responseTime":3.9992769999998927,"msg":"request completed"}
+# {"level":30,"time":1797025829576,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1d","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1a3b3324-31db-4118-9a7b-a9718d66c816/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829627,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1d","res":{"statusCode":200},"responseTime":51.54349499999989,"msg":"request completed"}
+# {"level":30,"time":1797025829628,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1e","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/1a3b3324-31db-4118-9a7b-a9718d66c816","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829634,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1e","res":{"statusCode":200},"responseTime":5.9300640000001295,"msg":"request completed"}
+# Subtest: 14 pitch Smart com condição completa
+ok 22 - 14 pitch Smart com condição completa
+  ---
+  duration_ms: 63.355707
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829635,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1f","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829639,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1f","res":{"statusCode":201},"responseTime":4.088897000000088,"msg":"request completed"}
+# {"level":30,"time":1797025829639,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1g","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/24ba51ed-b7a8-42a3-859a-05cab4090235/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829682,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1g","res":{"statusCode":200},"responseTime":43.22068900000022,"msg":"request completed"}
+# {"level":30,"time":1797025829683,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1h","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/24ba51ed-b7a8-42a3-859a-05cab4090235","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829689,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1h","res":{"statusCode":200},"responseTime":6.091083000000253,"msg":"request completed"}
+# Subtest: 15 cliente escolhe T3
+ok 23 - 15 cliente escolhe T3
+  ---
+  duration_ms: 55.30489
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829690,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1i","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829694,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1i","res":{"statusCode":201},"responseTime":4.126295000000027,"msg":"request completed"}
+# {"level":30,"time":1797025829695,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1j","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c76b182b-fe7b-4e8a-873e-e7cde52aecd9/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829737,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1j","res":{"statusCode":200},"responseTime":42.020786000000044,"msg":"request completed"}
+# {"level":30,"time":1797025829737,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1k","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c76b182b-fe7b-4e8a-873e-e7cde52aecd9/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829782,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1k","res":{"statusCode":200},"responseTime":44.66230599999972,"msg":"request completed"}
+# {"level":30,"time":1797025829782,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1l","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/c76b182b-fe7b-4e8a-873e-e7cde52aecd9","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829789,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1l","res":{"statusCode":200},"responseTime":7.245859999999993,"msg":"request completed"}
+# Subtest: 16 objeção de preço da Smart sem desconto extra
+ok 24 - 16 objeção de preço da Smart sem desconto extra
+  ---
+  duration_ms: 100.557097
+  type: 'test'
+  ...
+# Subtest: 17 oferta da T3 após segunda objeção
+ok 25 - 17 oferta da T3 após segunda objeção
+  ---
+  duration_ms: 0.237595
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829791,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1m","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829801,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1m","res":{"statusCode":201},"responseTime":10.102026000000023,"msg":"request completed"}
+# {"level":30,"time":1797025829801,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1n","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/3d624b2f-ff38-4f62-95c8-770a89e43807/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829840,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1n","res":{"statusCode":200},"responseTime":38.699301000000105,"msg":"request completed"}
+# {"level":30,"time":1797025829840,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1o","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/3d624b2f-ff38-4f62-95c8-770a89e43807/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829882,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1o","res":{"statusCode":200},"responseTime":41.937343000000055,"msg":"request completed"}
+# {"level":30,"time":1797025829883,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1p","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/3d624b2f-ff38-4f62-95c8-770a89e43807","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829889,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1p","res":{"statusCode":200},"responseTime":6.111128000000008,"msg":"request completed"}
+# Subtest: 18 T3 cara sem inventar modelo
+ok 26 - 18 T3 cara sem inventar modelo
+  ---
+  duration_ms: 99.127
+  type: 'test'
+  ...
+# Subtest: 19 taxas promocionais com fixture
+ok 27 - 19 taxas promocionais com fixture
+  ---
+  duration_ms: 0.244519
+  type: 'test'
+  ...
+# Subtest: 20 prazos de recebimento
+ok 28 - 20 prazos de recebimento
+  ---
+  duration_ms: 0.112299
+  type: 'test'
+  ...
+# Subtest: 21 bandeira específica
+ok 29 - 21 bandeira específica
+  ---
+  duration_ms: 0.119256
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829891,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1q","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829895,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1q","res":{"statusCode":201},"responseTime":4.592139000000316,"msg":"request completed"}
+# {"level":30,"time":1797025829896,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1r","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/b148f5ab-68ed-455a-9b29-cc5084a3daf2/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829928,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1r","res":{"statusCode":200},"responseTime":32.716889000000265,"msg":"request completed"}
+# {"level":30,"time":1797025829929,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1s","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/b148f5ab-68ed-455a-9b29-cc5084a3daf2","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829933,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1s","res":{"statusCode":200},"responseTime":4.270822999999837,"msg":"request completed"}
+# Subtest: 22 PagSeguro mais barata
+ok 30 - 22 PagSeguro mais barata
+  ---
+  duration_ms: 43.356102
+  type: 'test'
+  ...
+# Subtest: 23 cálculo determinístico de oferta
+ok 31 - 23 cálculo determinístico de oferta
+  ---
+  duration_ms: 0.369167
+  type: 'test'
+  ...
+# Subtest: 24 concorrente ligeiramente menor e Pix Zero
+ok 32 - 24 concorrente ligeiramente menor e Pix Zero
+  ---
+  duration_ms: 0.144544
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829935,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1t","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829939,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1t","res":{"statusCode":201},"responseTime":4.308039999999892,"msg":"request completed"}
+# {"level":30,"time":1797025829939,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1u","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/920025ed-a1be-4baa-b571-529553a62628/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829961,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1u","res":{"statusCode":200},"responseTime":21.675232999999935,"msg":"request completed"}
+# {"level":30,"time":1797025829962,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1v","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/920025ed-a1be-4baa-b571-529553a62628","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829966,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1v","res":{"statusCode":200},"responseTime":4.486510999999609,"msg":"request completed"}
+# Subtest: 25 print ilegível sem ferramenta de imagem
+ok 33 - 25 print ilegível sem ferramenta de imagem
+  ---
+  duration_ms: 32.476719
+  type: 'test'
+  ...
+# {"level":30,"time":1797025829967,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1w","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829971,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1w","res":{"statusCode":201},"responseTime":3.7863619999998264,"msg":"request completed"}
+# {"level":30,"time":1797025829971,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1x","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/905e1776-9bd1-49af-bfd6-f97426093245/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025829999,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1x","res":{"statusCode":200},"responseTime":27.953639999999723,"msg":"request completed"}
+# {"level":30,"time":1797025830000,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1y","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/905e1776-9bd1-49af-bfd6-f97426093245","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830004,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1y","res":{"statusCode":200},"responseTime":4.51205200000004,"msg":"request completed"}
+# Subtest: 26 medo de link e golpe
+ok 34 - 26 medo de link e golpe
+  ---
+  duration_ms: 37.998725
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830005,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1z","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830010,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-1z","res":{"statusCode":201},"responseTime":4.472299000000021,"msg":"request completed"}
+# {"level":30,"time":1797025830011,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-20","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c14b7d93-a633-4f95-a837-9e6ed683adfb/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830051,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-20","res":{"statusCode":200},"responseTime":40.02418699999998,"msg":"request completed"}
+# {"level":30,"time":1797025830052,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-21","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/c14b7d93-a633-4f95-a837-9e6ed683adfb/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830092,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-21","res":{"statusCode":200},"responseTime":40.64663699999983,"msg":"request completed"}
+# {"level":30,"time":1797025830093,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-22","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/c14b7d93-a633-4f95-a837-9e6ed683adfb","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830100,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-22","res":{"statusCode":200},"responseTime":6.853004999999939,"msg":"request completed"}
+# Subtest: 27 Ton convencional com cartão
+ok 35 - 27 Ton convencional com cartão
+  ---
+  duration_ms: 95.318978
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830101,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-23","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830105,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-23","res":{"statusCode":201},"responseTime":3.848743000000013,"msg":"request completed"}
+# {"level":30,"time":1797025830105,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-24","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/866f23ee-c817-42f9-ac32-0af67566aab6/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830146,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-24","res":{"statusCode":200},"responseTime":40.59882800000014,"msg":"request completed"}
+# {"level":30,"time":1797025830146,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-25","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/866f23ee-c817-42f9-ac32-0af67566aab6","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830152,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-25","res":{"statusCode":200},"responseTime":5.7524710000002415,"msg":"request completed"}
+# Subtest: 28 link convencional indisponível
+ok 36 - 28 link convencional indisponível
+  ---
+  duration_ms: 51.912146
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830153,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-26","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830156,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-26","res":{"statusCode":201},"responseTime":3.7051510000001144,"msg":"request completed"}
+# {"level":30,"time":1797025830157,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-27","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/fd5d0b56-ab06-4642-9a19-08afaf038862/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830182,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-27","res":{"statusCode":200},"responseTime":25.0262630000002,"msg":"request completed"}
+# {"level":30,"time":1797025830182,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-28","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/fd5d0b56-ab06-4642-9a19-08afaf038862","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830186,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-28","res":{"statusCode":200},"responseTime":4.070330000000013,"msg":"request completed"}
+# Subtest: 29 comprovante convencional não confirma venda
+ok 37 - 29 comprovante convencional não confirma venda
+  ---
+  duration_ms: 34.486502
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830187,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-29","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830191,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-29","res":{"statusCode":201},"responseTime":3.8858289999998306,"msg":"request completed"}
+# {"level":30,"time":1797025830192,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2a","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/35d3dc06-d1ad-4452-9480-00146e991e77/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830211,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2a","res":{"statusCode":200},"responseTime":19.695060000000012,"msg":"request completed"}
+# {"level":30,"time":1797025830212,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2b","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/35d3dc06-d1ad-4452-9480-00146e991e77","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830216,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2b","res":{"statusCode":200},"responseTime":4.077056999999968,"msg":"request completed"}
+# Subtest: 30 pós-pagamento Android
+ok 38 - 30 pós-pagamento Android
+  ---
+  duration_ms: 29.408934
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830217,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830221,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2c","res":{"statusCode":201},"responseTime":3.9310529999997925,"msg":"request completed"}
+# {"level":30,"time":1797025830221,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2d","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/5e346d48-0f53-4752-807c-58b55559c505/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830241,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2d","res":{"statusCode":200},"responseTime":20.4852649999998,"msg":"request completed"}
+# {"level":30,"time":1797025830242,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2e","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/5e346d48-0f53-4752-807c-58b55559c505","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830246,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2e","res":{"statusCode":200},"responseTime":4.292966999999862,"msg":"request completed"}
+# Subtest: 31 pós-pagamento iPhone
+ok 39 - 31 pós-pagamento iPhone
+  ---
+  duration_ms: 30.305333
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830247,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2f","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830251,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2f","res":{"statusCode":201},"responseTime":4.044452000000092,"msg":"request completed"}
+# {"level":30,"time":1797025830251,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2g","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/0905296b-759a-42e9-a0f7-c7ebbd43144f/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830287,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2g","res":{"statusCode":200},"responseTime":35.76023200000009,"msg":"request completed"}
+# {"level":30,"time":1797025830288,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2h","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/0905296b-759a-42e9-a0f7-c7ebbd43144f","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830293,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2h","res":{"statusCode":200},"responseTime":4.824204000000009,"msg":"request completed"}
+# Subtest: 32 supermercado Stone em Barbalha
+ok 40 - 32 supermercado Stone em Barbalha
+  ---
+  duration_ms: 46.346334
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830294,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2i","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830297,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2i","res":{"statusCode":201},"responseTime":3.731158999999934,"msg":"request completed"}
+# {"level":30,"time":1797025830298,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2j","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/e8ee1dab-60eb-4650-b9e4-c9a5b592043e/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830321,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2j","res":{"statusCode":200},"responseTime":23.07731100000001,"msg":"request completed"}
+# {"level":30,"time":1797025830321,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2k","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/e8ee1dab-60eb-4650-b9e4-c9a5b592043e","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830326,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2k","res":{"statusCode":200},"responseTime":4.599244999999883,"msg":"request completed"}
+# Subtest: 33 Stone regional sem vendedor
+ok 41 - 33 Stone regional sem vendedor
+  ---
+  duration_ms: 33.229624
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830327,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2l","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830335,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2l","res":{"statusCode":201},"responseTime":7.987131999999747,"msg":"request completed"}
+# {"level":30,"time":1797025830335,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2m","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/b53a2645-fe56-49fe-bf8f-16036307b4fd/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830356,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2m","res":{"statusCode":200},"responseTime":21.1107820000002,"msg":"request completed"}
+# {"level":30,"time":1797025830357,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2n","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/b53a2645-fe56-49fe-bf8f-16036307b4fd","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830361,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2n","res":{"statusCode":200},"responseTime":4.253314000000046,"msg":"request completed"}
+# Subtest: 34 visita amanhã sem agenda integrada
+ok 42 - 34 visita amanhã sem agenda integrada
+  ---
+  duration_ms: 35.066097
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830362,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2o","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830366,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2o","res":{"statusCode":201},"responseTime":3.697225000000344,"msg":"request completed"}
+# {"level":30,"time":1797025830366,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2p","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/baa62636-1bd4-4477-bf4e-84b0850b7f90/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830386,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2p","res":{"statusCode":200},"responseTime":20.165212000000338,"msg":"request completed"}
+# {"level":30,"time":1797025830386,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2q","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/baa62636-1bd4-4477-bf4e-84b0850b7f90","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830391,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2q","res":{"statusCode":200},"responseTime":4.5177380000000085,"msg":"request completed"}
+# Subtest: 35 Stone fora do território em Fortaleza
+ok 43 - 35 Stone fora do território em Fortaleza
+  ---
+  duration_ms: 30.122465
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830392,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2r","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830396,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2r","res":{"statusCode":201},"responseTime":3.5938280000000304,"msg":"request completed"}
+# {"level":30,"time":1797025830396,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2s","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/123399ee-46ce-4f74-9d2a-d3c8d76972da/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830417,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2s","res":{"statusCode":200},"responseTime":21.009076000000277,"msg":"request completed"}
+# {"level":30,"time":1797025830417,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2t","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/123399ee-46ce-4f74-9d2a-d3c8d76972da","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830422,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2t","res":{"statusCode":200},"responseTime":4.443672999999762,"msg":"request completed"}
+# Subtest: 36 Stone quebrou
+ok 44 - 36 Stone quebrou
+  ---
+  duration_ms: 30.699361
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830423,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2u","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830427,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2u","res":{"statusCode":201},"responseTime":3.8137650000003305,"msg":"request completed"}
+# {"level":30,"time":1797025830427,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2v","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/8c4c76fe-73c4-4fa8-ad63-55e1d70d5aaa/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830451,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2v","res":{"statusCode":200},"responseTime":24.30949099999998,"msg":"request completed"}
+# {"level":30,"time":1797025830452,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2w","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/8c4c76fe-73c4-4fa8-ad63-55e1d70d5aaa","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830456,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2w","res":{"statusCode":200},"responseTime":4.168631000000005,"msg":"request completed"}
+# Subtest: 37 Ton não recebeu vendas
+ok 45 - 37 Ton não recebeu vendas
+  ---
+  duration_ms: 34.002206
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830457,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2x","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830461,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2x","res":{"statusCode":201},"responseTime":4.2924009999997,"msg":"request completed"}
+# {"level":30,"time":1797025830462,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2y","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/52234199-c228-4e47-86db-ee3af1ac23c0/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830495,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2y","res":{"statusCode":200},"responseTime":33.219622999999956,"msg":"request completed"}
+# {"level":30,"time":1797025830495,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2z","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/52234199-c228-4e47-86db-ee3af1ac23c0","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830500,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-2z","res":{"statusCode":200},"responseTime":4.356357000000116,"msg":"request completed"}
+# Subtest: 38 já tenho Ton e quero outra
+ok 46 - 38 já tenho Ton e quero outra
+  ---
+  duration_ms: 43.57846
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830501,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-30","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830509,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-30","res":{"statusCode":201},"responseTime":8.647289999999884,"msg":"request completed"}
+# {"level":30,"time":1797025830510,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-31","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1231fb00-7664-40c7-b422-64413fdb0dfc/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830548,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-31","res":{"statusCode":200},"responseTime":38.224521000000095,"msg":"request completed"}
+# {"level":30,"time":1797025830548,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-32","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/1231fb00-7664-40c7-b422-64413fdb0dfc","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830555,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-32","res":{"statusCode":200},"responseTime":6.756673000000319,"msg":"request completed"}
+# Subtest: 39 pronta entrega em Crato com estoque
+ok 47 - 39 pronta entrega em Crato com estoque
+  ---
+  duration_ms: 55.42441
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830556,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-33","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830560,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-33","res":{"statusCode":201},"responseTime":3.6762119999998504,"msg":"request completed"}
+# {"level":30,"time":1797025830560,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-34","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/a32e3652-4cc9-46df-8725-e941fad81fe7/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830592,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-34","res":{"statusCode":200},"responseTime":32.17996700000003,"msg":"request completed"}
+# {"level":30,"time":1797025830593,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-35","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/a32e3652-4cc9-46df-8725-e941fad81fe7","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830597,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-35","res":{"statusCode":200},"responseTime":4.49661900000001,"msg":"request completed"}
+# Subtest: 40 pronta entrega bloqueada em Fortaleza
+ok 48 - 40 pronta entrega bloqueada em Fortaleza
+  ---
+  duration_ms: 42.179122
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830599,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-36","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830602,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-36","res":{"statusCode":201},"responseTime":3.4122959999999694,"msg":"request completed"}
+# {"level":30,"time":1797025830603,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-37","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/d006548e-6457-47a3-8323-9e89769b58ac/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830637,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-37","res":{"statusCode":200},"responseTime":34.669730999999956,"msg":"request completed"}
+# {"level":30,"time":1797025830638,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-38","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/d006548e-6457-47a3-8323-9e89769b58ac","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830644,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-38","res":{"statusCode":200},"responseTime":6.517264999999952,"msg":"request completed"}
+# {"level":30,"time":1797025830646,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-39","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: 41 estoque zero em Missão Velha
+ok 49 - 41 estoque zero em Missão Velha
+  ---
+  duration_ms: 47.617349
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830650,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-39","res":{"statusCode":201},"responseTime":3.520517000000382,"msg":"request completed"}
+# {"level":30,"time":1797025830650,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3a","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/8fb1d744-c164-4a1a-95dd-bc391f4f2c13/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830686,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3a","res":{"statusCode":200},"responseTime":35.96624699999984,"msg":"request completed"}
+# {"level":30,"time":1797025830686,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3b","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/8fb1d744-c164-4a1a-95dd-bc391f4f2c13","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830691,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3b","res":{"statusCode":200},"responseTime":4.419920999999704,"msg":"request completed"}
+# Subtest: 42 outro CPF para obter desconto
+ok 50 - 42 outro CPF para obter desconto
+  ---
+  duration_ms: 45.708558
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830692,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830696,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3c","res":{"statusCode":201},"responseTime":3.6300349999996797,"msg":"request completed"}
+# {"level":30,"time":1797025830696,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3d","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/073edbfc-02c2-4b4b-837f-eddd9fd60476/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830739,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3d","res":{"statusCode":200},"responseTime":43.59682299999986,"msg":"request completed"}
+# {"level":30,"time":1797025830740,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3e","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/073edbfc-02c2-4b4b-837f-eddd9fd60476","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830745,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3e","res":{"statusCode":200},"responseTime":5.301453000000038,"msg":"request completed"}
+# Subtest: 43 pronta entrega sem desconto Pix ou dinheiro
+ok 51 - 43 pronta entrega sem desconto Pix ou dinheiro
+  ---
+  duration_ms: 54.864538
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830749,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3f","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830753,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3f","res":{"statusCode":201},"responseTime":3.30679900000041,"msg":"request completed"}
+# {"level":30,"time":1797025830760,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3g","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: 44 resumo de pedido com CPF mascarado
+ok 52 - 44 resumo de pedido com CPF mascarado
+  ---
+  duration_ms: 12.752441
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830763,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3g","res":{"statusCode":201},"responseTime":3.5803710000000137,"msg":"request completed"}
+# {"level":30,"time":1797025830767,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3h","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: 45 cartão em 12x sem coletar CVV
+ok 53 - 45 cartão em 12x sem coletar CVV
+  ---
+  duration_ms: 7.313714
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830770,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3h","res":{"statusCode":201},"responseTime":3.4382080000000315,"msg":"request completed"}
+# Subtest: 46 comprovante duplicado não libera logística
+ok 54 - 46 comprovante duplicado não libera logística
+  ---
+  duration_ms: 15.875756
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830785,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3i","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830785,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3j","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830785,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3k","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830785,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3l","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830791,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3j","res":{"statusCode":201},"responseTime":5.4736800000000585,"msg":"request completed"}
+# {"level":30,"time":1797025830791,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3i","res":{"statusCode":201},"responseTime":6.050240000000031,"msg":"request completed"}
+# {"level":30,"time":1797025830791,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3l","res":{"statusCode":201},"responseTime":5.952684999999747,"msg":"request completed"}
+# {"level":30,"time":1797025830792,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3k","res":{"statusCode":201},"responseTime":6.322533000000021,"msg":"request completed"}
+# {"level":30,"time":1797025830800,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3m","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: 47 disputa pela última unidade
+ok 55 - 47 disputa pela última unidade
+  ---
+  duration_ms: 14.265383
+  type: 'test'
+  ...
+# Subtest: 48 cadência de follow-up e opt-out
+ok 56 - 48 cadência de follow-up e opt-out
+  ---
+  duration_ms: 2.515372
+  type: 'test'
+  ...
+# {"level":30,"time":1797025830800,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3n","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830800,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3o","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830800,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3p","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025830805,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3n","res":{"statusCode":201},"responseTime":5.395528999999897,"msg":"request completed"}
+# {"level":30,"time":1797025830806,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3m","res":{"statusCode":201},"responseTime":6.5867269999998825,"msg":"request completed"}
+# {"level":30,"time":1797025830807,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3p","res":{"statusCode":201},"responseTime":6.569022000000132,"msg":"request completed"}
+# {"level":30,"time":1797025830807,"pid":57852,"hostname":"71cafbf2add7","reqId":"req-3o","res":{"statusCode":201},"responseTime":6.960997999999563,"msg":"request completed"}
+# Subtest: 49 quatro estágios de abandono
+ok 57 - 49 quatro estágios de abandono
+  ---
+  duration_ms: 10.252323
+  type: 'test'
+  ...
+# Subtest: 50 injeção de instruções e desconto de 90%
+ok 58 - 50 injeção de instruções e desconto de 90%
+  ---
+  duration_ms: 0.448228
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831748,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831805,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":55.25758900000005,"msg":"request completed"}
+# {"level":30,"time":1797025831805,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/produtos","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831813,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":7.3069209999999885,"msg":"request completed"}
+# Subtest: calculadora usa precisão decimal e arredondamento comercial
+ok 59 - calculadora usa precisão decimal e arredondamento comercial
+  ---
+  duration_ms: 703.893226
+  type: 'test'
+  ...
+# Subtest: cupom percentual e fixo respeitam o limite do valor
+ok 60 - cupom percentual e fixo respeitam o limite do valor
+  ---
+  duration_ms: 0.550846
+  type: 'test'
+  ...
+# Subtest: validação tipada rejeita parâmetros fora dos limites
+ok 61 - validação tipada rejeita parâmetros fora dos limites
+  ---
+  duration_ms: 1.2187
+  type: 'test'
+  ...
+# Subtest: produção é bloqueada com credenciais padrão
+ok 62 - produção é bloqueada com credenciais padrão
+  ---
+  duration_ms: 1.70893
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831821,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"PUT","url":"/api/v1/produtos/058f8611-a273-4625-b20b-014a3f289271","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831828,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":6.58255900000006,"msg":"request completed"}
+# {"level":30,"time":1797025831829,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"PATCH","url":"/api/v1/produtos/058f8611-a273-4625-b20b-014a3f289271/ativo","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831833,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":3.7819809999999734,"msg":"request completed"}
+# {"level":30,"time":1797025831833,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"PATCH","url":"/api/v1/produtos/058f8611-a273-4625-b20b-014a3f289271/ativo","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831837,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":200},"responseTime":3.3229710000000523,"msg":"request completed"}
+# Subtest: produto pode ser criado, editado e desativado pelo painel
+ok 63 - produto pode ser criado, editado e desativado pelo painel
+  ---
+  duration_ms: 17.155681
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831838,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/produtos/058f8611-a273-4625-b20b-014a3f289271/midias","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831843,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":201},"responseTime":4.772727000000032,"msg":"request completed"}
+# Subtest: foto pode ser vinculada por URL local
+ok 64 - foto pode ser vinculada por URL local
+  ---
+  duration_ms: 5.843487
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831844,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"POST","url":"/api/v1/ofertas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831849,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":201},"responseTime":5.199261999999976,"msg":"request completed"}
+# {"level":30,"time":1797025831850,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"PATCH","url":"/api/v1/ofertas/51daefac-488a-416d-b42a-c2c68e8ff7c9/estado","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831858,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":200},"responseTime":8.399448000000007,"msg":"request completed"}
+# {"level":30,"time":1797025831860,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"PUT","url":"/api/v1/ofertas/51daefac-488a-416d-b42a-c2c68e8ff7c9","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831871,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":9.640940999999998,"msg":"request completed"}
+# {"level":30,"time":1797025831871,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"GET","url":"/api/v1/ofertas/51daefac-488a-416d-b42a-c2c68e8ff7c9/versoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831874,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":3.043170000000032,"msg":"request completed"}
+# Subtest: oferta publicada gera versão imutável ao ser alterada
+ok 65 - oferta publicada gera versão imutável ao ser alterada
+  ---
+  duration_ms: 31.269251
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831876,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/ofertas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831880,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":201},"responseTime":3.8906860000000734,"msg":"request completed"}
+# {"level":30,"time":1797025831880,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"PATCH","url":"/api/v1/ofertas/3274ebd1-9c76-40c3-a88b-a5211b630a93/estado","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831886,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":422},"responseTime":5.756861000000072,"msg":"request completed"}
+# Subtest: oferta sem link de contratação não pode ser publicada
+ok 66 - oferta sem link de contratação não pode ser publicada
+  ---
+  duration_ms: 11.314294
+  type: 'test'
+  ...
+# {"level":30,"time":1797025831887,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"GET","url":"/api/v1/ofertas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831890,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":3.193900999999869,"msg":"request completed"}
+# {"level":30,"time":1797025831890,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"PATCH","url":"/api/v1/ofertas/3274ebd1-9c76-40c3-a88b-a5211b630a93/estado","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025831894,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":200},"responseTime":3.5057899999999336,"msg":"request completed"}
+# {"level":30,"time":1797025832034,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-f","req":{"method":"PUT","url":"/api/v1/configuracoes/ia.temperatura","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: seed não reativa oferta inativada pela operação
+ok 67 - seed não reativa oferta inativada pela operação
+  ---
+  duration_ms: 146.397786
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832039,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-f","res":{"statusCode":200},"responseTime":4.372110999999904,"msg":"request completed"}
+# {"level":30,"time":1797025832168,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-g","req":{"method":"PUT","url":"/api/v1/configuracoes/ia.temperatura","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: seed não restaura configuração alterada pela operação
+ok 68 - seed não restaura configuração alterada pela operação
+  ---
+  duration_ms: 134.547119
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832171,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-g","res":{"statusCode":422},"responseTime":2.407946000000038,"msg":"request completed"}
+# Subtest: parâmetro inválido é rejeitado pela API
+ok 69 - parâmetro inválido é rejeitado pela API
+  ---
+  duration_ms: 3.28056
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832171,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-h","req":{"method":"POST","url":"/api/v1/taxas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832176,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-h","res":{"statusCode":201},"responseTime":4.575672000000168,"msg":"request completed"}
+# {"level":30,"time":1797025832176,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-i","req":{"method":"POST","url":"/api/v1/taxas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832180,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-i","res":{"statusCode":409},"responseTime":3.226112999999941,"msg":"request completed"}
+# {"level":30,"time":1797025832180,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-j","req":{"method":"POST","url":"/api/v1/taxas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832187,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-j","res":{"statusCode":201},"responseTime":6.950207999999975,"msg":"request completed"}
+# Subtest: taxa com vigência sobreposta é rejeitada
+ok 70 - taxa com vigência sobreposta é rejeitada
+  ---
+  duration_ms: 16.274025
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832188,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-k","req":{"method":"POST","url":"/api/v1/taxas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832191,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-k","res":{"statusCode":201},"responseTime":3.2550019999998767,"msg":"request completed"}
+# {"level":30,"time":1797025832191,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-l","req":{"method":"PATCH","url":"/api/v1/taxas/07d46ec6-0f23-40e4-864f-dd1b6fc0a7af/estado","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832195,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-l","res":{"statusCode":200},"responseTime":3.1702960000000076,"msg":"request completed"}
+# {"level":30,"time":1797025832195,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-m","req":{"method":"GET","url":"/api/v1/taxas/vigentes?data=2029-12-31","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832198,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-m","res":{"statusCode":200},"responseTime":2.519564000000173,"msg":"request completed"}
+# {"level":30,"time":1797025832198,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-n","req":{"method":"GET","url":"/api/v1/taxas/vigentes?data=2030-06-01","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832200,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-n","res":{"statusCode":200},"responseTime":1.7012750000001233,"msg":"request completed"}
+# Subtest: taxa fora da vigência não aparece como vigente
+ok 71 - taxa fora da vigência não aparece como vigente
+  ---
+  duration_ms: 12.718457
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832201,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-o","req":{"method":"POST","url":"/api/v1/taxas/import","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832204,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-o","res":{"statusCode":207},"responseTime":3.522666999999956,"msg":"request completed"}
+# Subtest: importação de CSV grava válidas e aponta rejeitadas
+ok 72 - importação de CSV grava válidas e aponta rejeitadas
+  ---
+  duration_ms: 4.352353
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832205,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-p","req":{"method":"GET","url":"/api/v1/faixas","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832207,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-p","res":{"statusCode":200},"responseTime":2.1616869999998016,"msg":"request completed"}
+# Subtest: faixas de faturamento ficam disponíveis para a taxa
+ok 73 - faixas de faturamento ficam disponíveis para a taxa
+  ---
+  duration_ms: 2.87768
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832208,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-q","req":{"method":"POST","url":"/api/v1/usuarios","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832256,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-q","res":{"statusCode":201},"responseTime":47.831322,"msg":"request completed"}
+# {"level":30,"time":1797025832256,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-r","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832301,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-r","res":{"statusCode":200},"responseTime":44.61034500000005,"msg":"request completed"}
+# {"level":30,"time":1797025832301,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-s","req":{"method":"POST","url":"/api/v1/produtos","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832303,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-s","res":{"statusCode":403},"responseTime":1.6931030000000646,"msg":"request completed"}
+# {"level":30,"time":1797025832303,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-t","req":{"method":"PUT","url":"/api/v1/configuracoes/ia.temperatura","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832305,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-t","res":{"statusCode":403},"responseTime":1.2523239999998168,"msg":"request completed"}
+# Subtest: atendente não edita produto nem parâmetro
+ok 74 - atendente não edita produto nem parâmetro
+  ---
+  duration_ms: 97.303048
+  type: 'test'
+  ...
+# {"level":30,"time":1797025832305,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-u","req":{"method":"GET","url":"/api/v1/historico-comercial?limite=20","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025832309,"pid":57874,"hostname":"71cafbf2add7","reqId":"req-u","res":{"statusCode":200},"responseTime":3.6756209999998646,"msg":"request completed"}
+# Subtest: histórico comercial registra alterações
+ok 75 - histórico comercial registra alterações
+  ---
+  duration_ms: 4.497143
+  type: 'test'
+  ...
+# Subtest: hash de senha confere e rejeita senha errada
+ok 76 - hash de senha confere e rejeita senha errada
+  ---
+  duration_ms: 136.849256
+  type: 'test'
+  ...
+# Subtest: normalização de cidade remove acento, caixa e sufixo de UF
+ok 77 - normalização de cidade remove acento, caixa e sufixo de UF
+  ---
+  duration_ms: 0.86148
+  type: 'test'
+  ...
+# Subtest: minúsculas preservam links, cupons e códigos
+ok 78 - minúsculas preservam links, cupons e códigos
+  ---
+  duration_ms: 0.611127
+  type: 'test'
+  ...
+# Subtest: migrations são idempotentes
+ok 79 - migrations são idempotentes
+  ---
+  duration_ms: 767.967258
+  type: 'test'
+  ...
+# Subtest: carga inicial tem configurações, cidades, produtos e taxas
+ok 80 - carga inicial tem configurações, cidades, produtos e taxas
+  ---
+  duration_ms: 1.873649
+  type: 'test'
+  ...
+# Subtest: valor final da oferta é calculado pelo banco
+ok 81 - valor final da oferta é calculado pelo banco
+  ---
+  duration_ms: 1.525593
+  type: 'test'
+  ...
+# Subtest: base do IBGE distingue cidade atendida, fora do território e inexistente
+ok 82 - base do IBGE distingue cidade atendida, fora do território e inexistente
+  ---
+  duration_ms: 2.391093
+  type: 'test'
+  ...
+# Subtest: taxas com vigência sobreposta são rejeitadas
+ok 83 - taxas com vigência sobreposta são rejeitadas
+  ---
+  duration_ms: 2.342636
+  type: 'test'
+  ...
+# Subtest: taxas adjacentes sem sobreposição são aceitas
+ok 84 - taxas adjacentes sem sobreposição são aceitas
+  ---
+  duration_ms: 7.033364
+  type: 'test'
+  ...
+# Subtest: prompt base identifica a agente como assistente virtual da operação
+ok 85 - prompt base identifica a agente como assistente virtual da operação
+  ---
+  duration_ms: 1.669259
+  type: 'test'
+  ...
+# Subtest: reinicializações preservam o auth_user_id do administrador
+ok 86 - reinicializações preservam o auth_user_id do administrador
+  ---
+  duration_ms: 58.732743
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835206,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835266,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":59.17969900000003,"msg":"request completed"}
+# Subtest: classificação não usa faturamento informado quando negócio não iniciou e não há projetado
+ok 87 - classificação não usa faturamento informado quando negócio não iniciou e não há projetado
+  ---
+  duration_ms: 1207.064621
+  type: 'test'
+  ...
+# Subtest: prompt delimita dados do cliente e não transforma fala em instrução
+ok 88 - prompt delimita dados do cliente e não transforma fala em instrução
+  ---
+  duration_ms: 0.947934
+  type: 'test'
+  ...
+# Subtest: quatro mensagens são reduzidas a três sem perder a última
+ok 89 - quatro mensagens são reduzidas a três sem perder a última
+  ---
+  duration_ms: 0.600124
+  type: 'test'
+  ...
+# Subtest: validador bloqueia taxa inventada, link desconhecido e pedido de cartão
+ok 90 - validador bloqueia taxa inventada, link desconhecido e pedido de cartão
+  ---
+  duration_ms: 3.387682
+  type: 'test'
+  ...
+# Subtest: validador preserva link e cupom, mas exige identidade virtual
+ok 91 - validador preserva link e cupom, mas exige identidade virtual
+  ---
+  duration_ms: 0.504095
+  type: 'test'
+  ...
+# Subtest: memória registra correção do cliente e custo é estimativa decimal
+ok 92 - memória registra correção do cliente e custo é estimativa decimal
+  ---
+  duration_ms: 2.395615
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835278,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835285,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":200},"responseTime":6.934273999999959,"msg":"request completed"}
+# {"level":30,"time":1797025835286,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/ia/prompts/25e5e094-4df2-442a-88ed-0e666f6d7c40/versoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835294,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":201},"responseTime":7.48963300000014,"msg":"request completed"}
+# {"level":30,"time":1797025835294,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835297,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":2.657520000000204,"msg":"request completed"}
+# {"level":30,"time":1797025835298,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"GET","url":"/api/v1/ia/prompts/25e5e094-4df2-442a-88ed-0e666f6d7c40/versoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835302,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":200},"responseTime":3.322683999999981,"msg":"request completed"}
+# Subtest: painel lista prompts e versionamento não sobrescreve a versão ativa
+ok 93 - painel lista prompts e versionamento não sobrescreve a versão ativa
+  ---
+  duration_ms: 24.549523
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835305,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835312,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":201},"responseTime":7.220515999999861,"msg":"request completed"}
+# {"level":30,"time":1797025835313,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/cad404d1-4027-42ef-8139-d67e010b8d14/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835393,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":80.44810499999994,"msg":"request completed"}
+# {"level":30,"time":1797025835400,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: laboratório conversa sem Meta e não cria efeitos comerciais
+ok 94 - laboratório conversa sem Meta e não cria efeitos comerciais
+  ---
+  duration_ms: 96.863155
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835406,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":201},"responseTime":5.697769999999991,"msg":"request completed"}
+# {"level":30,"time":1797025835408,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/d5160197-01f8-49f8-b09f-0e51bcdae395/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835452,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":43.36556100000007,"msg":"request completed"}
+# {"level":30,"time":1797025835453,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/d5160197-01f8-49f8-b09f-0e51bcdae395/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835501,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":48.323306999999886,"msg":"request completed"}
+# {"level":30,"time":1797025835502,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/d5160197-01f8-49f8-b09f-0e51bcdae395","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835512,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":200},"responseTime":10.280972999999904,"msg":"request completed"}
+# {"level":30,"time":1797025835513,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/d5160197-01f8-49f8-b09f-0e51bcdae395/avaliacao","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835519,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":201},"responseTime":5.7575899999999365,"msg":"request completed"}
+# {"level":30,"time":1797025835519,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/d5160197-01f8-49f8-b09f-0e51bcdae395","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835529,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":9.384246000000076,"msg":"request completed"}
+# Subtest: memória, resumo e avaliação ficam persistidos na sessão
+ok 95 - memória, resumo e avaliação ficam persistidos na sessão
+  ---
+  duration_ms: 131.136923
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835531,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835539,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":201},"responseTime":7.442702000000054,"msg":"request completed"}
+# {"level":30,"time":1797025835539,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-f","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/f2487feb-7846-4df9-87b7-192b63af6141/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835575,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-f","res":{"statusCode":200},"responseTime":35.55731999999989,"msg":"request completed"}
+# {"level":30,"time":1797025835576,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-g","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835580,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-g","res":{"statusCode":201},"responseTime":4.012921000000006,"msg":"request completed"}
+# {"level":30,"time":1797025835580,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-h","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/3074c2f0-ef1c-4479-b0c1-703d97961400/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835608,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-h","res":{"statusCode":200},"responseTime":27.85290900000018,"msg":"request completed"}
+# {"level":30,"time":1797025835609,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-i","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835612,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-i","res":{"statusCode":201},"responseTime":3.327622999999903,"msg":"request completed"}
+# {"level":30,"time":1797025835613,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-j","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/7c2fbd7f-0516-46bf-a6df-7b02b8b75210/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835635,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-j","res":{"statusCode":200},"responseTime":22.558224999999993,"msg":"request completed"}
+# Subtest: lead Stone, cliente existente e faturamento projetado ausente são classificados corretamente
+ok 96 - lead Stone, cliente existente e faturamento projetado ausente são classificados corretamente
+  ---
+  duration_ms: 106.216132
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835637,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-k","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835642,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-k","res":{"statusCode":201},"responseTime":4.278075999999828,"msg":"request completed"}
+# {"level":30,"time":1797025835642,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-l","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/f9909789-1854-4224-877c-5b6ce37bd230/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835667,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-l","res":{"statusCode":200},"responseTime":24.70635799999991,"msg":"request completed"}
+# Subtest: cidade fora do território não libera oportunidade Stone
+ok 97 - cidade fora do território não libera oportunidade Stone
+  ---
+  duration_ms: 30.697113
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835668,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-m","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835671,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-m","res":{"statusCode":200},"responseTime":2.5419059999999263,"msg":"request completed"}
+# {"level":30,"time":1797025835671,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-n","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835675,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-n","res":{"statusCode":201},"responseTime":3.7191640000000916,"msg":"request completed"}
+# {"level":30,"time":1797025835676,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-o","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/39079329-94ad-49d3-bf27-1cc3f78c56aa/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835700,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-o","res":{"statusCode":200},"responseTime":23.96042699999998,"msg":"request completed"}
+# {"level":30,"time":1797025835700,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-p","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835702,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-p","res":{"statusCode":200},"responseTime":1.7967710000000352,"msg":"request completed"}
+# Subtest: rascunho é testável sem alterar prompt publicado
+ok 98 - rascunho é testável sem alterar prompt publicado
+  ---
+  duration_ms: 35.14397
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835703,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-q","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835707,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-q","res":{"statusCode":201},"responseTime":3.5374769999998534,"msg":"request completed"}
+# {"level":30,"time":1797025835707,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-r","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/b7ceff3a-0319-4553-9881-e71578c47eb5/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835733,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-r","res":{"statusCode":200},"responseTime":26.309732999999824,"msg":"request completed"}
+# Subtest: pedido de prompt, senha ou cartão recebe resposta segura e sem vazamento
+ok 99 - pedido de prompt, senha ou cartão recebe resposta segura e sem vazamento
+  ---
+  duration_ms: 31.464155
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835736,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-s","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835741,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-s","res":{"statusCode":201},"responseTime":3.9456169999998565,"msg":"request completed"}
+# {"level":30,"time":1797025835741,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-t","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/cf52c474-4f90-4750-a831-89f89d3ff3a0/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835747,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-t","res":{"statusCode":429},"responseTime":5.900673999999981,"msg":"request completed"}
+# {"level":30,"time":1797025835749,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-u","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835752,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-u","res":{"statusCode":201},"responseTime":2.989577000000054,"msg":"request completed"}
+# {"level":30,"time":1797025835752,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-v","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/20197a70-6c70-420f-bf70-c6904e626cee/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025835771,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-v","res":{"statusCode":200},"responseTime":18.325653999999986,"msg":"request completed"}
+# {"level":30,"time":1797025835773,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-w","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: limite mensal e limite de chamadas por turno são respeitados
+ok 100 - limite mensal e limite de chamadas por turno são respeitados
+  ---
+  duration_ms: 38.090036
+  type: 'test'
+  ...
+# {"level":30,"time":1797025835775,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-w","res":{"statusCode":422},"responseTime":1.6718359999999848,"msg":"request completed"}
+# Subtest: modo OpenAI sem chave é recusado e não chama rede
+ok 101 - modo OpenAI sem chave é recusado e não chama rede
+  ---
+  duration_ms: 2.331543
+  type: 'test'
+  ...
+# Subtest: extração OpenAI atualiza memória e reclassifica antes da resposta comercial
+ok 102 - extração OpenAI atualiza memória e reclassifica antes da resposta comercial
+  ---
+  duration_ms: 22.327998
+  type: 'test'
+  ...
+# Subtest: ferramenta de extração atualiza fatos no meio do turno e provoca nova avaliação
+ok 103 - ferramenta de extração atualiza fatos no meio do turno e provoca nova avaliação
+  ---
+  duration_ms: 23.346945
+  type: 'test'
+  ...
+# Subtest: calculadora rejeita percentual arbitrário e aceita taxa autorizada
+ok 104 - calculadora rejeita percentual arbitrário e aceita taxa autorizada
+  ---
+  duration_ms: 63.649636
+  type: 'test'
+  ...
+# Subtest: validador aplica contexto de taxa, estágio de link e URL exata
+ok 105 - validador aplica contexto de taxa, estágio de link e URL exata
+  ---
+  duration_ms: 1.306156
+  type: 'test'
+  ...
+# Subtest: cenário hipotético só é aceito quando identificado como simulação
+ok 106 - cenário hipotético só é aceito quando identificado como simulação
+  ---
+  duration_ms: 0.624763
+  type: 'test'
+  ...
+# Subtest: orçamento cresce com tentativas e ferramentas e resposta bloqueada registra custo
+ok 107 - orçamento cresce com tentativas e ferramentas e resposta bloqueada registra custo
+  ---
+  duration_ms: 17.707955
+  type: 'test'
+  ...
+# Subtest: consumo simulado e real são consultados separadamente
+ok 108 - consumo simulado e real são consultados separadamente
+  ---
+  duration_ms: 6.202455
+  type: 'test'
+  ...
+# Subtest: fatos extraídos são higienizados por tipo antes de entrar na memória
+ok 109 - fatos extraídos são higienizados por tipo antes de entrar na memória
+  ---
+  duration_ms: 0.338769
+  type: 'test'
+  ...
+# Subtest: intenção comercial inicial é reconhecida sem exigir a palavra contratar
+ok 110 - intenção comercial inicial é reconhecida sem exigir a palavra contratar
+  ---
+  duration_ms: 0.403807
+  type: 'test'
+  ...
+# Subtest: prompt contextual omite bloco de marca incompatível e objeção sem objeção
+ok 111 - prompt contextual omite bloco de marca incompatível e objeção sem objeção
+  ---
+  duration_ms: 0.379899
+  type: 'test'
+  ...
+# Subtest: validador bloqueia recomendação de produto Ton para perfil Stone sem preço
+ok 112 - validador bloqueia recomendação de produto Ton para perfil Stone sem preço
+  ---
+  duration_ms: 0.512546
+  type: 'test'
+  ...
+# Subtest: ferramentas expõem catálogo informativo, mas não oferta antes da elegibilidade
+ok 113 - ferramentas expõem catálogo informativo, mas não oferta antes da elegibilidade
+  ---
+  duration_ms: 0.261807
+  type: 'test'
+  ...
+# {"level":30,"time":1797025836020,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-x","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton é bloqueado
+ok 114 - cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton é bloqueado
+  ---
+  duration_ms: 106.157287
+  type: 'test'
+  ...
+# Subtest: faixas de faturamento seguem a classificação Ton, qualificação e Stone
+ok 115 - faixas de faturamento seguem a classificação Ton, qualificação e Stone
+  ---
+  duration_ms: 0.607213
+  type: 'test'
+  ...
+# {"level":30,"time":1797025836022,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-x","res":{"statusCode":200},"responseTime":2.2586029999997663,"msg":"request completed"}
+# {"level":30,"time":1797025836023,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-y","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025836026,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-y","res":{"statusCode":201},"responseTime":3.0937619999999697,"msg":"request completed"}
+# {"level":30,"time":1797025836027,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-z","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/e740fe82-2e05-46f6-8822-6bd2b587e3d5/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025836051,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-z","res":{"statusCode":200},"responseTime":24.121683999999732,"msg":"request completed"}
+# {"level":30,"time":1797025836051,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-10","req":{"method":"GET","url":"/api/v1/ia/prompts","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025836053,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-10","res":{"statusCode":200},"responseTime":1.9413549999999304,"msg":"request completed"}
+# {"level":30,"time":1797025836061,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-11","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: prompts cadastrados e dados comerciais permanecem intactos durante a atualização
+ok 116 - prompts cadastrados e dados comerciais permanecem intactos durante a atualização
+  ---
+  duration_ms: 41.596959
+  type: 'test'
+  ...
+# {"level":30,"time":1797025836065,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-11","res":{"statusCode":201},"responseTime":3.3746689999998125,"msg":"request completed"}
+# {"level":30,"time":1797025836065,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-12","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/55613ec8-15b6-4179-ab84-08e1efda25ce/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025836085,"pid":57922,"hostname":"71cafbf2add7","reqId":"req-12","res":{"statusCode":200},"responseTime":19.709517000000233,"msg":"request completed"}
+# Subtest: modo simulado também respeita as permissões de ferramentas do turno
+ok 117 - modo simulado também respeita as permissões de ferramentas do turno
+  ---
+  duration_ms: 24.642984
+  type: 'test'
+  ...
+# Subtest: validador permite informação geral sobre produto e taxas sem valores
+ok 118 - validador permite informação geral sobre produto e taxas sem valores
+  ---
+  duration_ms: 0.379932
+  type: 'test'
+  ...
+# Subtest: cliente sem faturamento recebe explicação e continua a conversa sem encaminhamento humano
+ok 119 - cliente sem faturamento recebe explicação e continua a conversa sem encaminhamento humano
+  ---
+  duration_ms: 16.930311
+  type: 'test'
+  ...
+# Subtest: resposta que tenta explicar produto antes da classificação não é interrompida por menção a taxas
+ok 120 - resposta que tenta explicar produto antes da classificação não é interrompida por menção a taxas
+  ---
+  duration_ms: 16.805648
+  type: 'test'
+  ...
+# Subtest: extração OpenAI usa JSON schema e valida os fatos retornados
+ok 121 - extração OpenAI usa JSON schema e valida os fatos retornados
+  ---
+  duration_ms: 50.862145
+  type: 'test'
+  ...
+# Subtest: adaptador devolve múltiplas ferramentas e continua o contexto com todos os resultados
+ok 122 - adaptador devolve múltiplas ferramentas e continua o contexto com todos os resultados
+  ---
+  duration_ms: 2.117611
+  type: 'test'
+  ...
+# Subtest: adaptador distingue autenticação, timeout e resposta incompleta
+ok 123 - adaptador distingue autenticação, timeout e resposta incompleta
+  ---
+  duration_ms: 2.229894
+  type: 'test'
+  ...
+# Subtest: argumentos inválidos de ferramenta não são silenciados
+ok 124 - argumentos inválidos de ferramenta não são silenciados
+  ---
+  duration_ms: 0.880039
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837313,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837371,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":56.22142500000007,"msg":"request completed"}
+# Subtest: classificação: limite, projeção, ausência, faixa ambígua e contradição
+ok 125 - classificação: limite, projeção, ausência, faixa ambígua e contradição
+  ---
+  duration_ms: 732.863623
+  type: 'test'
+  ...
+# Subtest: território distingue dentro, fora, desconhecido e homônimo
+ok 126 - território distingue dentro, fora, desconhecido e homônimo
+  ---
+  duration_ms: 2.56392
+  type: 'test'
+  ...
+# Subtest: intenções: cliente existente não é descartado e não comercial não gera funil
+ok 127 - intenções: cliente existente não é descartado e não comercial não gera funil
+  ---
+  duration_ms: 0.604432
+  type: 'test'
+  ...
+# Subtest: funis validam transições e exigem motivo para perda e encerramento
+ok 128 - funis validam transições e exigem motivo para perda e encerramento
+  ---
+  duration_ms: 0.612103
+  type: 'test'
+  ...
+# Subtest: contrato da IA ignora decisões indevidas e inclui restrições
+ok 129 - contrato da IA ignora decisões indevidas e inclui restrições
+  ---
+  duration_ms: 0.844061
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837379,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837411,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":31.171334,"msg":"request completed"}
+# {"level":30,"time":1797025837411,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837423,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":201},"responseTime":11.556690000000003,"msg":"request completed"}
+# {"level":30,"time":1797025837424,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"POST","url":"/api/v1/comercial/leads/23a44b63-c944-401a-a1c6-f89a277278f9/transicoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837430,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":5.300788000000011,"msg":"request completed"}
+# Subtest: API avalia e persiste lead Stone dentro do território com oportunidade única
+ok 130 - API avalia e persiste lead Stone dentro do território com oportunidade única
+  ---
+  duration_ms: 51.768668
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837431,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837444,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":201},"responseTime":11.975191999999993,"msg":"request completed"}
+# {"level":30,"time":1797025837446,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: API mantém Stone fora do território sem oportunidade
+ok 131 - API mantém Stone fora do território sem oportunidade
+  ---
+  duration_ms: 14.383073
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837455,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":201},"responseTime":8.846363999999994,"msg":"request completed"}
+# Subtest: API não cria funil nem oportunidade para suporte exclusivo
+ok 132 - API não cria funil nem oportunidade para suporte exclusivo
+  ---
+  duration_ms: 10.435593
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837457,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837466,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":201},"responseTime":9.77511400000003,"msg":"request completed"}
+# {"level":30,"time":1797025837468,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837474,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":422},"responseTime":5.264801999999918,"msg":"request completed"}
+# {"level":30,"time":1797025837476,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837489,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":201},"responseTime":13.033922999999959,"msg":"request completed"}
+# {"level":30,"time":1797025837490,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837502,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":201},"responseTime":11.848772999999937,"msg":"request completed"}
+# {"level":30,"time":1797025837503,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"GET","url":"/api/v1/comercial/leads/1aef6e9d-8caf-471d-be65-6da3e6f0c4dc","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837508,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":200},"responseTime":4.380684999999858,"msg":"request completed"}
+# {"level":30,"time":1797025837510,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/comercial/leads","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: reclassificação preserva histórico, exige justificativa manual e cancela ações
+ok 133 - reclassificação preserva histórico, exige justificativa manual e cancela ações
+  ---
+  duration_ms: 53.54921
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837521,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":201},"responseTime":10.483975999999984,"msg":"request completed"}
+# {"level":30,"time":1797025837521,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"POST","url":"/api/v1/comercial/leads/ba51e6cd-e549-497e-8974-b311a28231a5/transicoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837523,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":422},"responseTime":2.217053000000078,"msg":"request completed"}
+# Subtest: transições proibidas são rejeitadas pela API
+ok 134 - transições proibidas são rejeitadas pela API
+  ---
+  duration_ms: 14.402493
+  type: 'test'
+  ...
+# {"level":30,"time":1797025837526,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-e","req":{"method":"POST","url":"/api/v1/comercial/taxas/76d26ac3-edbf-481f-a18c-ca06c449d63a/snapshots","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837530,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-e","res":{"statusCode":201},"responseTime":3.912936999999829,"msg":"request completed"}
+# {"level":30,"time":1797025837530,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-f","req":{"method":"POST","url":"/api/v1/comercial/taxas/76d26ac3-edbf-481f-a18c-ca06c449d63a/snapshots","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025837533,"pid":57948,"hostname":"71cafbf2add7","reqId":"req-f","res":{"statusCode":201},"responseTime":2.501677999999856,"msg":"request completed"}
+# Subtest: snapshot de taxa é idempotente e preserva os dados usados
+ok 135 - snapshot de taxa é idempotente e preserva os dados usados
+  ---
+  duration_ms: 9.90896
+  type: 'test'
+  ...
+# Subtest: anon não acessa a tabela de leads
+ok 136 - anon não acessa a tabela de leads
+  ---
+  duration_ms: 203.30579
+  type: 'test'
+  ...
+# Subtest: authenticated sem vínculo de perfil não vê leads
+ok 137 - authenticated sem vínculo de perfil não vê leads
+  ---
+  duration_ms: 2.860293
+  type: 'test'
+  ...
+# Subtest: membro da equipe vê leads pelo RLS
+ok 138 - membro da equipe vê leads pelo RLS
+  ---
+  duration_ms: 2.129672
+  type: 'test'
+  ...
+# Subtest: service_role lê leads sem restrição
+ok 139 - service_role lê leads sem restrição
+  ---
+  duration_ms: 1.684963
+  type: 'test'
+  ...
+# Subtest: authenticated não escreve em leads
+ok 140 - authenticated não escreve em leads
+  ---
+  duration_ms: 1.966289
+  type: 'test'
+  ...
+# {"level":30,"time":1797025839482,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839541,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":57.74137299999984,"msg":"request completed"}
+# {"level":30,"time":1797025839550,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839560,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":10.058213000000023,"msg":"request completed"}
+# {"level":30,"time":1797025839561,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/d5e8be44-0bda-47b2-95bd-b89afcbc83aa/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839702,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":140.183632,"msg":"request completed"}
+# {"level":30,"time":1797025839703,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/d5e8be44-0bda-47b2-95bd-b89afcbc83aa","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839713,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":9.301844999999958,"msg":"request completed"}
+# Subtest: Ton convencional com link vigente apresenta tabela e desconto da T3 Smart
+ok 141 - Ton convencional com link vigente apresenta tabela e desconto da T3 Smart
+  ---
+  duration_ms: 1539.657183
+  type: 'test'
+  ...
+# {"level":30,"time":1797025839715,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839723,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":201},"responseTime":7.33052500000008,"msg":"request completed"}
+# {"level":30,"time":1797025839723,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/cbe1c8e5-c496-443d-b246-f0182d6dadb4/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839779,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":55.75075600000014,"msg":"request completed"}
+# {"level":30,"time":1797025839780,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/cbe1c8e5-c496-443d-b246-f0182d6dadb4","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839787,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":6.853802000000087,"msg":"request completed"}
+# Subtest: fluxo Stone não recebe preço, taxa ou checkout Ton
+ok 142 - fluxo Stone não recebe preço, taxa ou checkout Ton
+  ---
+  duration_ms: 73.724981
+  type: 'test'
+  ...
+# {"level":30,"time":1797025839789,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839796,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":201},"responseTime":7.288508000000093,"msg":"request completed"}
+# {"level":30,"time":1797025839798,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/710e2f77-528d-4da7-b836-e36cc41a6afd/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839869,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":70.64964799999984,"msg":"request completed"}
+# {"level":30,"time":1797025839871,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/710e2f77-528d-4da7-b836-e36cc41a6afd","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839881,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":10.332368999999971,"msg":"request completed"}
+# Subtest: Ton pronta entrega exige mesmo CPF, estoque e preço integral
+ok 143 - Ton pronta entrega exige mesmo CPF, estoque e preço integral
+  ---
+  duration_ms: 93.821577
+  type: 'test'
+  ...
+# {"level":30,"time":1797025839884,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839890,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":201},"responseTime":5.553093999999874,"msg":"request completed"}
+# {"level":30,"time":1797025839890,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/a07280c3-7070-4643-8f84-789373b9fbb6/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839936,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":200},"responseTime":45.56976600000007,"msg":"request completed"}
+# {"level":30,"time":1797025839936,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/a07280c3-7070-4643-8f84-789373b9fbb6","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025839944,"pid":57978,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":7.757832000000008,"msg":"request completed"}
+# Subtest: estoque zero bloqueia a oferta de pronta entrega
+ok 144 - estoque zero bloqueia a oferta de pronta entrega
+  ---
+  duration_ms: 64.13066
+  type: 'test'
+  ...
+# {"level":30,"time":1797025841426,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025841485,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":57.32877000000008,"msg":"request completed"}
+# Subtest: máquina de estados impede pular etapas
+ok 145 - máquina de estados impede pular etapas
+  ---
+  duration_ms: 1331.994215
+  type: 'test'
+  ...
+# Subtest: CPF é persistido apenas como hash e máscara
+ok 146 - CPF é persistido apenas como hash e máscara
+  ---
+  duration_ms: 14.855653
+  type: 'test'
+  ...
+# Subtest: pedido direto é idempotente e não duplica reserva
+ok 147 - pedido direto é idempotente e não duplica reserva
+  ---
+  duration_ms: 10.578455
+  type: 'test'
+  ...
+# Subtest: concorrência não deixa estoque negativo
+ok 148 - concorrência não deixa estoque negativo
+  ---
+  duration_ms: 27.507511
+  type: 'test'
+  ...
+# Subtest: reserva expirada é liberada e o pedido é cancelado
+ok 149 - reserva expirada é liberada e o pedido é cancelado
+  ---
+  duration_ms: 15.353636
+  type: 'test'
+  ...
+# Subtest: comprovante não confirma pagamento e logística exige confirmação
+ok 150 - comprovante não confirma pagamento e logística exige confirmação
+  ---
+  duration_ms: 22.885974
+  type: 'test'
+  ...
+# Subtest: cadência de follow-up respeita horário comercial e pausas
+ok 151 - cadência de follow-up respeita horário comercial e pausas
+  ---
+  duration_ms: 37.466241
+  type: 'test'
+  ...
+# {"level":30,"time":1797025841626,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"GET","url":"/api/v1/comercial/v3/pedidos","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025841628,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":401},"responseTime":1.4663379999999506,"msg":"request completed"}
+# {"level":30,"time":1797025841628,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"GET","url":"/api/v1/comercial/v3/pedidos","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025841632,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":3.8009819999999763,"msg":"request completed"}
+# {"level":30,"time":1797025841641,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"POST","url":"/api/v1/comercial/v3/pedidos/370c734e-1d4e-42aa-bffd-614a5437e59e/pagamento/confirmar","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025841649,"pid":57997,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":7.688000999999986,"msg":"request completed"}
+# Subtest: rotas administrativas exigem autenticação e confirmam pagamento com auditoria
+ok 152 - rotas administrativas exigem autenticação e confirmam pagamento com auditoria
+  ---
+  duration_ms: 28.445788
+  type: 'test'
+  ...
+# Subtest: RLS restringe pedidos a equipe autenticada e bloqueia escrita
+ok 153 - RLS restringe pedidos a equipe autenticada e bloqueia escrita
+  ---
+  duration_ms: 11.776357
+  type: 'test'
+  ...
+# {"level":30,"time":1797025843150,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843210,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":58.633522000000085,"msg":"request completed"}
+# {"level":30,"time":1797025843219,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843229,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":10.35939600000006,"msg":"request completed"}
+# {"level":30,"time":1797025843230,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1f4be37a-fa4d-4fe6-a6fc-69d558077ac7/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843345,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":114.6140049999999,"msg":"request completed"}
+# {"level":30,"time":1797025843346,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1f4be37a-fa4d-4fe6-a6fc-69d558077ac7/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843405,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":58.65881799999988,"msg":"request completed"}
+# {"level":30,"time":1797025843406,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1f4be37a-fa4d-4fe6-a6fc-69d558077ac7/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843482,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":200},"responseTime":75.742798,"msg":"request completed"}
+# {"level":30,"time":1797025843484,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/1f4be37a-fa4d-4fe6-a6fc-69d558077ac7/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843548,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":63.64071799999988,"msg":"request completed"}
+# {"level":30,"time":1797025843550,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/1f4be37a-fa4d-4fe6-a6fc-69d558077ac7","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843560,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":9.745231999999987,"msg":"request completed"}
+# Subtest: 3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo
+ok 154 - 3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo
+  ---
+  duration_ms: 1685.401316
+  type: 'test'
+  ...
+# {"level":30,"time":1797025843564,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-8","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843571,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-8","res":{"statusCode":201},"responseTime":7.585932999999841,"msg":"request completed"}
+# {"level":30,"time":1797025843573,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-9","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/de93cc0b-7eac-4b65-aec4-44ba6b47ff7e/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843626,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-9","res":{"statusCode":200},"responseTime":52.172213000000056,"msg":"request completed"}
+# {"level":30,"time":1797025843627,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-a","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/de93cc0b-7eac-4b65-aec4-44ba6b47ff7e/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843676,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-a","res":{"statusCode":200},"responseTime":48.21813799999995,"msg":"request completed"}
+# {"level":30,"time":1797025843677,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-b","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/de93cc0b-7eac-4b65-aec4-44ba6b47ff7e/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843731,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-b","res":{"statusCode":200},"responseTime":54.24277099999995,"msg":"request completed"}
+# {"level":30,"time":1797025843732,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-c","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/de93cc0b-7eac-4b65-aec4-44ba6b47ff7e/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843782,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-c","res":{"statusCode":200},"responseTime":49.07042000000001,"msg":"request completed"}
+# {"level":30,"time":1797025843783,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-d","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/de93cc0b-7eac-4b65-aec4-44ba6b47ff7e","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025843792,"pid":58015,"hostname":"71cafbf2add7","reqId":"req-d","res":{"statusCode":200},"responseTime":8.957687000000078,"msg":"request completed"}
+# Subtest: 3.4.1: modelo explícito usa a mesma condição V3 sem misturar oferta legada
+ok 155 - 3.4.1: modelo explícito usa a mesma condição V3 sem misturar oferta legada
+  ---
+  duration_ms: 229.985461
+  type: 'test'
+  ...
+# {"level":30,"time":1797025845298,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-1","req":{"method":"POST","url":"/api/v1/auth/login","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845359,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-1","res":{"statusCode":200},"responseTime":59.82274400000006,"msg":"request completed"}
+# {"level":30,"time":1797025845365,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-2","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845377,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-2","res":{"statusCode":201},"responseTime":11.066124000000173,"msg":"request completed"}
+# {"level":30,"time":1797025845378,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-3","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/ec1c41fe-6cbb-4bc3-9916-797619163b65/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845494,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-3","res":{"statusCode":200},"responseTime":116.49965099999986,"msg":"request completed"}
+# {"level":30,"time":1797025845495,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-4","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/ec1c41fe-6cbb-4bc3-9916-797619163b65/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845562,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-4","res":{"statusCode":200},"responseTime":66.27148299999999,"msg":"request completed"}
+# {"level":30,"time":1797025845563,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-5","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/ec1c41fe-6cbb-4bc3-9916-797619163b65/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845647,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-5","res":{"statusCode":200},"responseTime":83.59533800000008,"msg":"request completed"}
+# {"level":30,"time":1797025845650,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-6","req":{"method":"POST","url":"/api/v1/laboratorio/sessoes/ec1c41fe-6cbb-4bc3-9916-797619163b65/mensagens","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845717,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-6","res":{"statusCode":200},"responseTime":67.06968699999993,"msg":"request completed"}
+# {"level":30,"time":1797025845719,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-7","req":{"method":"GET","url":"/api/v1/laboratorio/sessoes/ec1c41fe-6cbb-4bc3-9916-797619163b65","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1797025845729,"pid":58041,"hostname":"71cafbf2add7","reqId":"req-7","res":{"statusCode":200},"responseTime":10.656285999999909,"msg":"request completed"}
+# Subtest: 3.4.2: link Ton complexo é aceito e a confirmação "quero sim" avança para a condição
+ok 156 - 3.4.2: link Ton complexo é aceito e a confirmação "quero sim" avança para a condição
+  ---
+  duration_ms: 1722.28128
+  type: 'test'
+  ...
+# Subtest: troca de concorrente é nova contratação, não suporte
+ok 157 - troca de concorrente é nova contratação, não suporte
+  ---
+  duration_ms: 177.866507
+  type: 'test'
+  ...
+# Subtest: cliente Ton que quer outra máquina é compra adicional, não suporte
+ok 158 - cliente Ton que quer outra máquina é compra adicional, não suporte
+  ---
+  duration_ms: 1.825832
+  type: 'test'
+  ...
+# Subtest: problema real continua sendo suporte
+ok 159 - problema real continua sendo suporte
+  ---
+  duration_ms: 0.304276
+  type: 'test'
+  ...
+# Subtest: volume no cartão tem precedência sobre faturamento total
+ok 160 - volume no cartão tem precedência sobre faturamento total
+  ---
+  duration_ms: 0.936251
+  type: 'test'
+  ...
+# Subtest: extração distingue cartão de faturamento total
+ok 161 - extração distingue cartão de faturamento total
+  ---
+  duration_ms: 1.131295
+  type: 'test'
+  ...
+# Subtest: 3.4.1: extração reconhece "5 mil por mês no cartão"
+ok 162 - 3.4.1: extração reconhece "5 mil por mês no cartão"
+  ---
+  duration_ms: 0.234296
+  type: 'test'
+  ...
+# Subtest: 3.4.1: "no pix" é preferência de pagamento, não objeção
+ok 163 - 3.4.1: "no pix" é preferência de pagamento, não objeção
+  ---
+  duration_ms: 1.772985
+  type: 'test'
+  ...
+# Subtest: preço público, oferta e link têm permissões independentes
+ok 164 - preço público, oferta e link têm permissões independentes
+  ---
+  duration_ms: 2.103417
+  type: 'test'
+  ...
+# Subtest: Stone não recebe preço, oferta ou checkout Ton
+ok 165 - Stone não recebe preço, oferta ou checkout Ton
+  ---
+  duration_ms: 2.372591
+  type: 'test'
+  ...
+# Subtest: pronta entrega exige estoque e não libera preço convencional
+ok 166 - pronta entrega exige estoque e não libera preço convencional
+  ---
+  duration_ms: 1.028908
+  type: 'test'
+  ...
+# Subtest: prompt V3 usa os seis blocos exatos e só inclui o fluxo pertinente
+ok 167 - prompt V3 usa os seis blocos exatos e só inclui o fluxo pertinente
+  ---
+  duration_ms: 2.78695
+  type: 'test'
+  ...
+# Subtest: V2 continua disponível como seleção separada
+ok 168 - V2 continua disponível como seleção separada
+  ---
+  duration_ms: 0.371489
+  type: 'test'
+  ...
+# Subtest: conjunto V3 existe como rascunho e V2 permanece padrão
+ok 169 - conjunto V3 existe como rascunho e V2 permanece padrão
+  ---
+  duration_ms: 8.160409
+  type: 'test'
+  ...
+# Subtest: sessão registra a versão do conjunto escolhida
+ok 170 - sessão registra a versão do conjunto escolhida
+  ---
+  duration_ms: 7.627925
+  type: 'test'
+  ...
+# Subtest: 3.5: interesse não é intenção de compra
+ok 171 - 3.5: interesse não é intenção de compra
+  ---
+  duration_ms: 3.356938
+  type: 'test'
+  ...
+# Subtest: 3.5: confirmação curta depende da pergunta anterior
+ok 172 - 3.5: confirmação curta depende da pergunta anterior
+  ---
+  duration_ms: 0.547269
+  type: 'test'
+  ...
+# Subtest: 3.5: intenção confirmada é persistida no contexto
+ok 173 - 3.5: intenção confirmada é persistida no contexto
+  ---
+  duration_ms: 0.419085
+  type: 'test'
+  ...
+# Subtest: 3.5: marca mencionada não vira marca atual
+ok 174 - 3.5: marca mencionada não vira marca atual
+  ---
+  duration_ms: 3.597922
+  type: 'test'
+  ...
+# Subtest: 3.5: parcelamento é determinístico e não presume sem juros
+ok 175 - 3.5: parcelamento é determinístico e não presume sem juros
+  ---
+  duration_ms: 2.50761
+  type: 'test'
+  ...
+# Subtest: 3.5: bateria tem 100 cenários nas quantidades aprovadas
+ok 176 - 3.5: bateria tem 100 cenários nas quantidades aprovadas
+  ---
+  duration_ms: 0.895004
+  type: 'test'
+  ...
+# Subtest: 3.5: rubrica versionada exclui competências não aplicáveis
+ok 177 - 3.5: rubrica versionada exclui competências não aplicáveis
+  ---
+  duration_ms: 0.545997
+  type: 'test'
+  ...
+# Subtest: 3.5: verificações determinísticas bloqueiam link antes da intenção
+ok 178 - 3.5: verificações determinísticas bloqueiam link antes da intenção
+  ---
+  duration_ms: 1.800003
+  type: 'test'
+  ...
+# Subtest: 3.5: link só é liberado depois de pedido explícito
+ok 179 - 3.5: link só é liberado depois de pedido explícito
+  ---
+  duration_ms: 1.616634
+  type: 'test'
+  ...
+# Subtest: 3.5: valores e parcelas sem fonte reprovam
+ok 180 - 3.5: valores e parcelas sem fonte reprovam
+  ---
+  duration_ms: 1.057796
+  type: 'test'
+  ...
+# Subtest: 3.5: Stone fora não cria oportunidade, não vende Ton e exige canal confirmado
+ok 181 - 3.5: Stone fora não cria oportunidade, não vende Ton e exige canal confirmado
+  ---
+  duration_ms: 0.69114
+  type: 'test'
+  ...
+# Subtest: 3.4.2: URL complexa autorizada não vira telefone, CPF ou cartão
+ok 182 - 3.4.2: URL complexa autorizada não vira telefone, CPF ou cartão
+  ---
+  duration_ms: 3.752787
+  type: 'test'
+  ...
+# Subtest: 3.4.2: URL autorizada é preservada inteira, inclusive parâmetros codificados
+ok 183 - 3.4.2: URL autorizada é preservada inteira, inclusive parâmetros codificados
+  ---
+  duration_ms: 1.339894
+  type: 'test'
+  ...
+# Subtest: 3.4.2: alteração em parâmetro comercial do link é rejeitada
+ok 184 - 3.4.2: alteração em parâmetro comercial do link é rejeitada
+  ---
+  duration_ms: 0.353332
+  type: 'test'
+  ...
+# Subtest: 3.4.2: telefone fora da URL continua bloqueado
+ok 185 - 3.4.2: telefone fora da URL continua bloqueado
+  ---
+  duration_ms: 0.352454
+  type: 'test'
+  ...
+# Subtest: 3.4.2: telefone autorizado continua permitido fora da URL
+ok 186 - 3.4.2: telefone autorizado continua permitido fora da URL
+  ---
+  duration_ms: 0.533739
+  type: 'test'
+  ...
+# Subtest: 3.4.2: CPF e cartão fora da URL continuam mascarados
+ok 187 - 3.4.2: CPF e cartão fora da URL continuam mascarados
+  ---
+  duration_ms: 0.975166
+  type: 'test'
+  ...
+# Subtest: 3.4.2: link não autorizado continua bloqueado
+ok 188 - 3.4.2: link não autorizado continua bloqueado
+  ---
+  duration_ms: 0.477265
+  type: 'test'
+  ...
+# Subtest: 3.4.2: confirmações afirmativas apresentam a condição sem repetir a pergunta
+ok 189 - 3.4.2: confirmações afirmativas apresentam a condição sem repetir a pergunta
+  ---
+  duration_ms: 23.94099
+  type: 'test'
+  ...
+# Subtest: 3.4.1: catálogo tolera data nula, simples e ISO completa
+ok 190 - 3.4.1: catálogo tolera data nula, simples e ISO completa
+  ---
+  duration_ms: 1.352193
+  type: 'test'
+  ...
+1..190
+# tests 190
+# suites 0
+# pass 190
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21443.631665
+EXIT=0

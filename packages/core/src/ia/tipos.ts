@@ -152,6 +152,7 @@ export interface OpcoesValidacao {
   podeEnviarLinkContratacao?: boolean;
   marcaAtendimento?: 'ton' | 'stone' | null;
   podeApresentarOferta?: boolean;
+  podeRecomendar?: boolean;
   produtosPermitidos?: Array<{ nome: string; marca?: 'ton' | 'stone' | null }>;
   perguntaIdentidade?: boolean;
 }

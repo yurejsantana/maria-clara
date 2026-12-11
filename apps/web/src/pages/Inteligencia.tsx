@@ -27,6 +27,15 @@ interface Estoque { produtoId: string; codigo: string; nome: string; quantidade:
 interface Conhecimento {
   id: string; titulo: string; conteudo: string; marca: 'ton' | 'stone' | null; tags: string[]; ativo: boolean;
 }
+interface Canal {
+  id: string; marca: 'ton' | 'stone'; tipo: string; rotulo: string; telefone: string | null;
+  url: string | null; validado_em: string | null; ativo: boolean; finalidade: string | null;
+  contextos: string[]; prioridade: number; atualizado_em: string;
+}
+interface CanalHistorico {
+  id: string; canal_id: string | null; acao: string; antes: Record<string, unknown> | null;
+  depois: Record<string, unknown> | null; criado_em: string;
+}
 interface Pedido {
   id: string; leadId: string; produtoId: string; status: string; nomeCompleto: string;
   cpfMascarado: string; valorTabela: number; descontoPercentual: number; parcelas: number;
@@ -34,7 +43,7 @@ interface Pedido {
   pagamentoConfirmadoEm: string | null; simulado: boolean; criadoEm: string;
 }
 
-const ABAS = ['prompts', 'condicoes', 'pedidos', 'objecoes', 'conhecimento'] as const;
+const ABAS = ['prompts', 'condicoes', 'pedidos', 'objecoes', 'conhecimento', 'canais'] as const;
 type Aba = (typeof ABAS)[number];
 
 export function Inteligencia() {
@@ -44,6 +53,8 @@ export function Inteligencia() {
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [objecoes, setObjecoes] = useState<Objecao[]>([]);
   const [conhecimentos, setConhecimentos] = useState<Conhecimento[]>([]);
+  const [canais, setCanais] = useState<Canal[]>([]);
+  const [historicoCanais, setHistoricoCanais] = useState<CanalHistorico[]>([]);
   const [condicoes, setCondicoes] = useState<Condicao[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [estoque, setEstoque] = useState<Estoque[]>([]);
@@ -59,11 +70,12 @@ export function Inteligencia() {
   const [comparar, setComparar] = useState(false);
   const [objecaoEditando, setObjecaoEditando] = useState<Objecao | null>(null);
   const [conhecimentoEditando, setConhecimentoEditando] = useState<Conhecimento | null>(null);
+  const [canalEditando, setCanalEditando] = useState<Partial<Canal> | null>(null);
 
   async function carregar() {
     setCarregando(true);
     try {
-      const [p, o, c, v, pr, es, pe] = await Promise.all([
+      const [p, o, c, v, pr, es, pe, ca] = await Promise.all([
         api<{ prompts: Prompt[] }>('/api/v1/ia/prompts', { token }),
         api<{ objecoes: Objecao[] }>('/api/v1/ia/objecoes', { token }),
         api<{ conhecimentos: Conhecimento[] }>('/api/v1/ia/conhecimento', { token }),
@@ -71,6 +83,7 @@ export function Inteligencia() {
         api<{ produtos: Produto[] }>('/api/v1/produtos', { token }),
         api<{ estoque: Estoque[] }>('/api/v1/comercial/v3/estoque', { token }),
         api<{ pedidos: Pedido[] }>('/api/v1/comercial/v3/pedidos', { token }),
+        api<{ canais: Canal[]; historico: CanalHistorico[] }>('/api/v1/ia/canais', { token }),
       ]);
       setPrompts(p.prompts);
       setObjecoes(o.objecoes);
@@ -79,6 +92,8 @@ export function Inteligencia() {
       setProdutos(pr.produtos);
       setEstoque(es.estoque);
       setPedidos(pe.pedidos);
+      setCanais(ca.canais);
+      setHistoricoCanais(ca.historico);
       if (!selecionado && p.prompts[0]) {
         setSelecionado(p.prompts[0].id);
         setTexto(p.prompts[0].conteudo ?? '');
@@ -242,6 +257,43 @@ export function Inteligencia() {
     }
   }
 
+  async function salvarCanal() {
+    if (!canalEditando) return;
+    const corpo = {
+      marca: canalEditando.marca ?? 'stone',
+      tipo: canalEditando.tipo ?? 'encaminhamento',
+      rotulo: canalEditando.rotulo ?? '',
+      telefone: canalEditando.telefone || null,
+      url: canalEditando.url || null,
+      validadoEm: canalEditando.validado_em || null,
+      ativo: Boolean(canalEditando.ativo),
+      finalidade: canalEditando.finalidade || null,
+      contextos: canalEditando.contextos ?? [],
+      prioridade: canalEditando.prioridade ?? 100,
+    };
+    try {
+      await api(canalEditando.id ? `/api/v1/ia/canais/${canalEditando.id}` : '/api/v1/ia/canais', {
+        metodo: canalEditando.id ? 'PUT' : 'POST', corpo, token,
+      });
+      setCanalEditando(null);
+      setAviso('canal salvo com registro no histórico; a IA só usa canais ativos e validados');
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao salvar canal');
+    }
+  }
+
+  async function excluirCanal(canal: Canal) {
+    if (!window.confirm(`excluir o canal ${canal.rotulo}? o histórico será preservado.`)) return;
+    try {
+      await api(`/api/v1/ia/canais/${canal.id}`, { metodo: 'DELETE', token });
+      setAviso('canal excluído; histórico preservado');
+      await carregar();
+    } catch (falha) {
+      setErro(falha instanceof ApiError ? falha.message : 'Falha ao excluir canal');
+    }
+  }
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -268,7 +320,7 @@ export function Inteligencia() {
             onClick={() => setAba(item)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${aba === item ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
           >
-            {item === 'prompts' ? 'prompts e personalidade' : item === 'condicoes' ? 'condições V3' : item === 'pedidos' ? 'pedidos e reservas' : item === 'objecoes' ? 'objeções' : 'base de conhecimento'}
+            {item === 'prompts' ? 'prompts e personalidade' : item === 'condicoes' ? 'condições V3' : item === 'pedidos' ? 'pedidos e reservas' : item === 'objecoes' ? 'objeções' : item === 'conhecimento' ? 'base de conhecimento' : 'canais oficiais'}
           </button>
         ))}
       </div>
@@ -424,7 +476,7 @@ export function Inteligencia() {
             </div>
           )}
         </section>
-      ) : (
+      ) : aba === 'conhecimento' ? (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
@@ -447,6 +499,42 @@ export function Inteligencia() {
               ))}
             </div>
           )}
+        </section>
+      ) : (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">canais oficiais</h2>
+              <p className="text-sm text-slate-500">contratação, atendimento, suporte e encaminhamento fora do território. a IA só usa canais ativos e com data de validação.</p>
+            </div>
+            {podeEditar && <Botao onClick={() => setCanalEditando({ marca: 'stone', tipo: 'encaminhamento', rotulo: '', ativo: false, contextos: [], prioridade: 100 })}>novo canal</Botao>}
+          </div>
+          <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">o 0800 326 0506 permanece inativo até confirmação administrativa; não é usado pela IA enquanto não for validado.</div>
+          {canais.length === 0 ? <Vazio titulo="nenhum canal" descricao="cadastre os canais oficiais aprovados pela operação." /> : (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">canal</th><th className="px-4 py-3">tipo / finalidade</th><th className="px-4 py-3">contato</th><th className="px-4 py-3">contextos</th><th className="px-4 py-3">status</th><th className="px-4 py-3" /></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {canais.map((canal) => (
+                    <tr key={canal.id}>
+                      <td className="px-4 py-3"><p className="font-medium text-slate-800">{canal.rotulo}</p><p className="text-xs text-slate-500">{canal.marca} · prioridade {canal.prioridade}</p></td>
+                      <td className="px-4 py-3 text-slate-700">{canal.tipo}<p className="text-xs text-slate-500">{canal.finalidade ?? 'sem finalidade'}</p></td>
+                      <td className="px-4 py-3 text-slate-700">{canal.telefone ?? '—'}{canal.url && <p className="max-w-56 truncate text-xs text-brand-700">{canal.url}</p>}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{canal.contextos.join(', ') || 'geral'}</td>
+                      <td className="px-4 py-3"><BadgeEstado estado={canal.ativo ? 'ativo' : 'inativo'} /><p className="mt-1 text-[11px] text-slate-500">{canal.validado_em ? `validado em ${canal.validado_em}` : 'sem validação'}</p></td>
+                      <td className="px-4 py-3 text-right">{podeEditar && <div className="flex justify-end gap-1"><Botao variante="texto" onClick={() => setCanalEditando(canal)}>editar</Botao><Botao variante="texto" onClick={() => void excluirCanal(canal)}>excluir</Botao></div>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div>
+            <h3 className="mb-2 text-sm font-semibold text-slate-800">histórico de alterações</h3>
+            {historicoCanais.length === 0 ? <p className="text-sm text-slate-500">nenhuma alteração registrada.</p> : (
+              <div className="space-y-2">{historicoCanais.slice(0, 20).map((item) => <div key={item.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><span className="font-medium text-slate-800">{item.acao}</span> · {new Date(item.criado_em).toLocaleString('pt-BR')} · canal {item.canal_id?.slice(0, 8) ?? 'removido'}</div>)}</div>
+            )}
+          </div>
         </section>
       )}
 
@@ -515,6 +603,24 @@ export function Inteligencia() {
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={conhecimentoEditando.ativo} onChange={(e) => setConhecimentoEditando({ ...conhecimentoEditando, ativo: e.target.checked })} /> ativo</label>
             <div className="flex justify-end gap-2"><Botao variante="secundario" onClick={() => setConhecimentoEditando(null)}>cancelar</Botao><Botao onClick={() => void salvarConhecimento()}>salvar</Botao></div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal aberto={Boolean(canalEditando)} titulo="canal oficial" descricao="ativar exige contato e data de validação. toda alteração fica auditada." onFechar={() => setCanalEditando(null)}>
+        {canalEditando && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo rotulo="marca"><select className={entrada} value={canalEditando.marca ?? 'stone'} onChange={(e) => setCanalEditando({ ...canalEditando, marca: e.target.value as 'ton' | 'stone' })}><option value="ton">ton</option><option value="stone">stone</option></select></Campo>
+            <Campo rotulo="tipo"><select className={entrada} value={canalEditando.tipo ?? 'encaminhamento'} onChange={(e) => setCanalEditando({ ...canalEditando, tipo: e.target.value })}>{['contratacao', 'atendimento', 'suporte', 'cancelamento', 'relacionamento', 'recrutamento', 'backoffice', 'encaminhamento'].map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}</select></Campo>
+            <Campo rotulo="nome do canal"><input className={entrada} value={canalEditando.rotulo ?? ''} onChange={(e) => setCanalEditando({ ...canalEditando, rotulo: e.target.value })} /></Campo>
+            <Campo rotulo="finalidade"><input className={entrada} value={canalEditando.finalidade ?? ''} onChange={(e) => setCanalEditando({ ...canalEditando, finalidade: e.target.value })} placeholder="ex.: encaminhamento fora do território" /></Campo>
+            <Campo rotulo="telefone / WhatsApp"><input className={entrada} value={canalEditando.telefone ?? ''} onChange={(e) => setCanalEditando({ ...canalEditando, telefone: e.target.value })} /></Campo>
+            <Campo rotulo="URL"><input className={entrada} value={canalEditando.url ?? ''} onChange={(e) => setCanalEditando({ ...canalEditando, url: e.target.value })} /></Campo>
+            <Campo rotulo="validado em"><input type="date" className={entrada} value={canalEditando.validado_em ?? ''} onChange={(e) => setCanalEditando({ ...canalEditando, validado_em: e.target.value || null })} /></Campo>
+            <Campo rotulo="prioridade"><input type="number" className={entrada} value={canalEditando.prioridade ?? 100} onChange={(e) => setCanalEditando({ ...canalEditando, prioridade: Number(e.target.value) })} /></Campo>
+            <Campo rotulo="contextos" dica="separe por vírgula: contratacao, atendimento, suporte, fora_territorio"><input className={entrada} value={(canalEditando.contextos ?? []).join(', ')} onChange={(e) => setCanalEditando({ ...canalEditando, contextos: e.target.value.split(',').map((v) => v.trim()).filter(Boolean) })} /></Campo>
+            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={Boolean(canalEditando.ativo)} onChange={(e) => setCanalEditando({ ...canalEditando, ativo: e.target.checked })} /> ativo e utilizável pela IA</label>
+            <div className="flex justify-end gap-2 sm:col-span-2"><Botao variante="secundario" onClick={() => setCanalEditando(null)}>cancelar</Botao><Botao onClick={() => void salvarCanal()}>salvar canal</Botao></div>
           </div>
         )}
       </Modal>

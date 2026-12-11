@@ -91,10 +91,14 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_canais_oficiais',
-    description: 'Retorna somente canais oficiais ativos e validados.',
+    description: 'Retorna somente canais oficiais ativos e validados, com finalidade e contexto de uso.',
     parameters: {
       type: 'object', additionalProperties: false,
-      properties: { marca: { type: 'string', enum: ['ton', 'stone'] }, tipo: { type: 'string' } },
+      properties: {
+        marca: { type: 'string', enum: ['ton', 'stone'] },
+        tipo: { type: 'string' },
+        contexto: { type: 'string', enum: ['contratacao', 'atendimento', 'suporte', 'fora_territorio'] },
+      },
     },
   },
   {

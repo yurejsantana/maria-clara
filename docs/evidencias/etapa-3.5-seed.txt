@@ -1,0 +1,23 @@
+# Evidência de seed — Etapa 3.5
+# 2026-12-11T21:49:39+00:00
+# Banco: maria_clara_test (credenciais locais omitidas)
+
+
+> maria-clara@3.5.0 db:seed
+> tsx packages/db/src/cli.ts seed
+
+Municípios carregados: 5571
+┌────────────────────┬────────┐
+│ (index)            │ Values │
+├────────────────────┼────────┤
+│ configuracoes      │ 42     │
+│ municipios_brasil  │ 5571   │
+│ cidades_territorio │ 5      │
+│ produtos           │ 4      │
+│ ofertas            │ 4      │
+│ taxas              │ 4      │
+└────────────────────┴────────┘
+EXIT=0
+
+# Prompts V3 (rascunho, sem publicação)
+versao=1 publicado=false blocos=6

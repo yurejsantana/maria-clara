@@ -1,10 +1,28 @@
 # Estado do projeto
 
-Atualizado em: 2026-12-10
+Atualizado em: 2026-12-11
 
 ## Fase atual
 
-**Etapa 3.4.2 — correção do validador de links comerciais (candidata à homologação).** A 3.4.1 foi reprovada na homologação porque um link real da Ton, com parâmetros longos, foi rejeitado como `contato_nao_autorizado` e teve números mascarados como cartão. A 3.4.2 separa a validação de links da proteção de dados sensíveis, compara a URL completa e faz confirmações como “Quero sim” avançarem para a condição. A suíte está em 179/179, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.2.md`.
+**Etapa 3.5 — jornada comercial, canais e homologação automatizada (candidata à homologação).** A 3.5 separa interesse de intenção de compra, mantém o link bloqueado até a confirmação, corrige Stone fora do território, melhora produto/mídia/parcelamento/objeções, cria a administração de canais oficiais e entrega o motor próprio de homologação com 100 cenários, rubrica, verificações determinísticas, auditoria por IA, comparação e diagnóstico. A suíte está em 190/190, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A qualidade comercial com IA real ainda não foi medida; a bateria completa de 100 cenários não foi executada por falta de orçamento autorizado. A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.5.md`.
+
+## Entregue na Etapa 3.5
+
+**Intenção separada de interesse.** `inferirIntencaoCompra` exige pedido direto de link, compra/fechamento explícito ou confirmação curta cuja pergunta anterior era sobre link/fechamento. “Quero saber mais”, “quanto custa”, “gostei”, “quero conhecer as condições” e respostas afirmativas a uma pergunta sobre preço não autorizam. `permissoesV3` só libera `link` e `execucao` com intenção confirmada; a URL não chega ao modelo antes disso. Cliente elegível que pede o link diretamente não percorre roteiro extra.
+
+**Produto, mídia e parcelamento.** `consultar_produtos` devolve até três mídias oficiais por produto e a resposta anexa a imagem do produto citado, sem repetir. O Laboratório separa partes e mídias em bolhas, quebra URLs longas e usa o proxy `/media`. `calcularParcelamento` calcula tabela, desconto, valor do desconto, final, à vista, cada parcela, juros, total e diferença de arredondamento com `decimal.js`; as autorizações incluem cada parcela, `Nx` e total. A 12x só é dita sem juros quando a condição oficial confirma.
+
+**Objeções e continuidade.** A memória comercial registra produto recomendado, em negociação, já apresentados, objeções, tentativas, preferência, orçamento e última proposta. A ordem de alternativa é T3 Smart → T3 → T2 → T1, flexível quando o cliente informa orçamento/modelo/necessidade. A primeira objeção de preço reconhece, defende valor e explora parcelamento; a persistente não reinicia a T3 Smart nem inventa condição para modelo sem preço vigente.
+
+**Stone e canais.** A distinção entre marca mencionada, desejada e atual impede inferir uso de Stone por interesse. Fora do território, a orientação é cordial e direta ao canal oficial, sem oportunidade local, oferta Ton ou promessa de visita; `oferta_incompativel` deixou de tratar orientação legítima como oferta. O 0800 326 0506 foi cadastrado como `encaminhamento`, inativo e sem validação, até confirmação administrativa. **Maria Clara → Canais oficiais** permite cadastrar, editar, ativar/desativar, priorizar e excluir por marca, tipo, finalidade, contato, URL e contextos, com histórico/auditoria e exigência de contato e data de validação para canal ativo. `consultar_canais_oficiais` filtra contexto, finalidade e prioridade.
+
+**Prompts V3.** Os seis blocos foram revisados em `prompts-v3.ts`: identidade “Maria Clara, especialista virtual da Stone Cariri”, minúsculas, uma pergunta, sem bordões, link só após confirmação, mídias oficiais, parcelamento real, objeções T3→T3→T2→T1 e Stone fora do território. `garantirConjuntoV3` cria nova versão de rascunho quando os blocos mudam. O banco de teste ficou com a versão 1, `publicado=false`, seis blocos; novas versões só surgem quando o conteúdo muda. **Nenhuma publicação automática ocorreu**.
+
+**Motor de homologação.** `packages/core/src/homologacao/` contém tipos, rubrica 3.5.0 com 13 competências (mínimo 8/10, aprovação 90%), verificações determinísticas e 100 cenários em 11 categorias. `apps/api/src/homologacao/servico.ts` usa o fluxo real `processarTurno` para a Maria Clara, cliente simulado por IA e auditor por IA separados, orçamento, persistência, retomada e critérios que não contam não executado como aprovado. As rotas permitem catálogo, iniciar, pausar, retomar, cancelar, reexecutar reprovados, comparar, diagnosticar causas prováveis e exportar JSON/CSV/Markdown; exigem admin/gestor e registram auditoria. O boot retoma execuções pendentes sem depender do navegador.
+
+**Interface.** **Laboratório → Homologação automatizada** oferece modalidades 10/30/100/personalizado, modelos separados para cliente, Maria Clara e auditor, prompt/conjunto, turnos, repetições, orçamento e estimativa; acompanha progresso, pausa/cancela/retoma, abre conversa, mídias, ferramentas, determinismo e auditoria; mostra categorias, competências, comparação e diagnóstico; exporta os três formatos.
+
+**Testes e limitações.** A suíte passou de 179 para **190/190**, com `tests/v35.test.ts` e ajustes de contrato em seis testes antigos. Typecheck e build passam. A bateria real completa **não foi executada** por falta de orçamento autorizado; não há resultado comercial para declarar. O 0800 permanece inativo, os prompts V3 permanecem em rascunho e a Etapa 4 não foi iniciada.
 
 ## Entregue na Etapa 3.4.2
 
@@ -145,6 +163,14 @@ Atualizado em: 2026-12-10
 
 | Evidência | Arquivo |
 |---|---|
+| Guia da Etapa 3.5 | [`13-guia-3.5.md`](13-guia-3.5.md) |
+| Arquitetura da homologação | [`etapa-3.5-arquitetura-homologacao.md`](etapa-3.5-arquitetura-homologacao.md) |
+| Diagnóstico de causas da Etapa 3.5 | [`etapa-3.5-diagnostico-causas.md`](etapa-3.5-diagnostico-causas.md) |
+| Relatório da Etapa 3.5 | [`etapa-3.5-relatorio.md`](etapa-3.5-relatorio.md) |
+| Saída final de `npm test` (190/190) | [`evidencias/etapa-3.5-testes.txt`](evidencias/etapa-3.5-testes.txt) |
+| Typecheck e build da Etapa 3.5 | [`evidencias/etapa-3.5-typecheck.txt`](evidencias/etapa-3.5-typecheck.txt) e [`evidencias/etapa-3.5-build.txt`](evidencias/etapa-3.5-build.txt) |
+| Migrations e seed da Etapa 3.5 | [`evidencias/etapa-3.5-migrations.txt`](evidencias/etapa-3.5-migrations.txt) e [`evidencias/etapa-3.5-seed.txt`](evidencias/etapa-3.5-seed.txt) |
+| Smoke HTTP e catálogo de homologação | [`evidencias/etapa-3.5-smoke.txt`](evidencias/etapa-3.5-smoke.txt) |
 | Guia da Etapa 3.4.2 | [`13-guia-3.4.2.md`](13-guia-3.4.2.md) |
 | Diagnóstico de causas da Etapa 3.4.2 | [`etapa-3.4.2-diagnostico-causas.md`](etapa-3.4.2-diagnostico-causas.md) |
 | Relatório da Etapa 3.4.2 | [`etapa-3.4.2-relatorio.md`](etapa-3.4.2-relatorio.md) |
@@ -232,9 +258,12 @@ A suíte completa continua passando: autenticação local, RLS, configurações,
 | Número e token do WhatsApp Business | Integração real | Etapa 5 |
 | Chave da OpenAI e validação do modelo real | O modo simulado cobre desenvolvimento e testes; a qualidade do modelo real não foi validada | Atendimento real |
 | Homologação real da Etapa 3.4.2 pelo proprietário | A conversa obrigatória foi validada no modo simulado com link complexo, T3 Smart, 25%, R$ 146,16, 12x e “Quero sim.”; falta repetir com GPT-4.1 Mini real no Railway, usar um link real da operação e avaliar naturalidade, objeções e fechamento | Aceite da etapa |
+| Bateria real de 100 cenários da Etapa 3.5 | O motor, a rubrica, os cenários e o painel estão prontos; falta autorizar orçamento e executar com OpenAI real, preferencialmente 3 repetições nos críticos | Aceite comercial da 3.5 |
+| Confirmação administrativa do 0800 326 0506 | O canal está inativo, sem `validado_em`, para não inventar atendimento; só deve ser ativado após confirmação da operação | Atendimento fora do território |
+| Publicação dos prompts V3 | As duas versões estão em rascunho; a publicação exige revisão e ato explícito do administrador | Atendimento real com V3 |
 | Link do banco de currículos e valores definitivos de desconto, parcelamento e cadência | Parâmetros parametrizáveis; nenhum valor definitivo foi inventado | Definição pela operação |
 
-A homologação real da 3.4.2 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
+A homologação comercial real da 3.5 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
 
 ## Limitações conhecidas
 

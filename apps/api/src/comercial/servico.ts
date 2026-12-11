@@ -40,11 +40,19 @@ export interface FatosComerciais extends FatosFaturamento {
   marcaInteresse?: 'ton' | 'stone' | null;
   marcaAtual?: 'ton' | 'stone' | 'concorrente' | null;
   marcaDesejada?: 'ton' | 'stone' | null;
+  marcaMencionada?: 'ton' | 'stone' | null;
   mesmoCpfTon?: boolean | null;
   modelo?: string | null;
   segmento?: string | null;
   faturamentoTotal?: number | string | null;
   objecao?: string | null;
+  objecoes?: string[] | null;
+  tentativasObjecao?: number | null;
+  produtosApresentados?: string[] | null;
+  orcamento?: number | null;
+  ultimaProposta?: string | null;
+  intencaoCompra?: boolean | null;
+  linkSolicitado?: boolean | null;
   estadoPedido?: string | null;
   acoesRealizadas?: string[] | null;
   origem?: string | null;
@@ -224,10 +232,19 @@ export async function avaliarComercial(
       faturamentoTotal: fatos.faturamentoTotal != null ? Number(fatos.faturamentoTotal) : null,
       marcaAtual: fatos.marcaAtual ?? null,
       marcaDesejada: fatos.marcaDesejada ?? null,
+      marcaMencionada: fatos.marcaMencionada ?? null,
+      marcaInteresse: fatos.marcaInteresse ?? null,
       mesmoCpfTon: fatos.mesmoCpfTon ?? null,
       preferenciaAtendimento: fatos.preferenciaAtendimento ?? null,
       modelo: fatos.modelo ?? null,
       objecao: fatos.objecao ?? null,
+      objecoes: fatos.objecoes ?? [],
+      tentativasObjecao: fatos.tentativasObjecao ?? null,
+      produtosApresentados: fatos.produtosApresentados ?? [],
+      orcamento: fatos.orcamento != null ? Number(fatos.orcamento) : null,
+      ultimaProposta: fatos.ultimaProposta ?? null,
+      intencaoCompra: fatos.intencaoCompra ?? null,
+      linkSolicitado: fatos.linkSolicitado ?? null,
       estadoPedido: fatos.estadoPedido ?? null,
       acoesRealizadas: fatos.acoesRealizadas ?? [],
       origem: fatos.origem ?? null,
@@ -277,6 +294,7 @@ export async function avaliarComercial(
       && estoqueProntaEntrega.disponivel > 0),
     canalOficialValidado: Boolean(canalEncaminhamento),
     fechamentoConfirmado: fatos.estadoPedido === 'dados_confirmados',
+    intencaoCompraConfirmada: fatos.intencaoCompra === true,
   });
 
   return {

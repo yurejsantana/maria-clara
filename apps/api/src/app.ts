@@ -17,6 +17,7 @@ import { rotasConfiguracoes } from './routes/configuracoes';
 import { rotasCupons } from './routes/cupons';
 import { rotasSaude } from './routes/health';
 import { rotasHistorico } from './routes/historico';
+import { rotasHomologacao } from './routes/homologacao';
 import { rotasInteligencia } from './routes/inteligencia';
 import { rotasLaboratorio } from './routes/laboratorio';
 import { rotasOfertas } from './routes/ofertas';
@@ -131,6 +132,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(rotasInteligencia);
   await app.register(rotasLaboratorio);
   await app.register(rotasV3);
+  await app.register(rotasHomologacao);
 
   await app.register(fastifyStatic, {
     root: pastaStorage,

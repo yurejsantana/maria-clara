@@ -89,7 +89,7 @@ test('3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo', 
   assert.doesNotMatch(respostaVolume, /senha|número de cartão/i);
   assert.match(respostaVolume, /já vende no cartão/i);
   assert.match(respostaVolume, /t3 smart/i);
-  const resposta = await conversar(sessao, 'Quanto custa?');
+  const resposta = await conversar(sessao, 'Quanto custa? Pode mandar o link para eu comprar?');
   const ultima = await ultimoDiagnostico(sessao);
   const diagnostico = ultima.diagnostico;
 

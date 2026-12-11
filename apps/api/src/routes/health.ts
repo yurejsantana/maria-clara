@@ -14,7 +14,7 @@ export async function rotasSaude(app: FastifyInstance): Promise<void> {
     const status = banco === 'ok' ? 'ok' : 'degradado';
     return reply.status(banco === 'ok' ? 200 : 503).send({
       status,
-      versao: process.env.npm_package_version ?? '0.1.0',
+      versao: process.env.npm_package_version ?? '3.5.0',
       banco,
       horario: new Date().toISOString(),
     });

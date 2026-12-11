@@ -77,7 +77,7 @@ test('3.4.2: link Ton complexo é aceito e a confirmação "quero sim" avança p
     .filter((item) => item.papel === 'maria_clara').at(-1)!.conteudo;
   assert.match(pergunta, /quer que eu te passe o valor/i);
 
-  const resposta = await conversar(sessao, 'Quero sim.');
+  const resposta = await conversar(sessao, 'Quero sim, pode mandar o link para eu comprar.');
   const ultima = await ultimaMaria(sessao);
   const diagnostico = ultima.diagnostico;
   const ferramentas = diagnostico.ferramentas as Array<{ nome: string; argumentos: any; resultado: any; erro: string | null }>;

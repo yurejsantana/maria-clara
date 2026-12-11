@@ -1,0 +1,16 @@
+# Evidência de typecheck — Etapa 3.5
+# 2026-12-11T21:50:47+00:00
+
+
+> maria-clara@3.5.0 typecheck
+> npm run typecheck --workspace @maria-clara/api && npm run typecheck --workspace @maria-clara/web
+
+
+> @maria-clara/api@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+
+> @maria-clara/web@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+EXIT=0

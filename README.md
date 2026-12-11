@@ -2,7 +2,7 @@
 
 Plataforma de inteligência comercial com atendimento pelo WhatsApp para as marcas Stone e Ton. A agente qualifica leads, apresenta a oferta adequada e encaminha cada oportunidade para o time certo; a operação acompanha tudo em um painel único.
 
-**Status: Etapa 3.4.2 — correção do validador de links comerciais (candidata à homologação).** A 3.4.2 impede que números legítimos de um link Ton complexo sejam lidos como telefone, CPF ou cartão, preserva a URL autorizada inteira e faz confirmações como “Quero sim” avançarem para a condição. A suíte está em 179/179 e a bateria de 50 cenários registra 45 aprovados, 0 falhas e 5 não executados. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O roteiro específico está em `docs/13-guia-3.4.2.md`.
+**Status: Etapa 3.5 — jornada comercial, canais e homologação automatizada (candidata à homologação).** A 3.5 separa interesse de intenção de compra, bloqueia o link até a confirmação, corrige Stone fora do território, melhora produto/mídia/parcelamento/objeções, cria a administração de canais e entrega o motor de homologação com 100 cenários, rubrica, verificações determinísticas, auditoria por IA e painel de comparação. A suíte está em 190/190, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A qualidade comercial com IA real ainda não foi declarada aprovada e a Etapa 4 continua proibida. O roteiro está em `docs/13-guia-3.5.md`.
 
 ## Requisitos
 
@@ -19,7 +19,7 @@ packages/core     regras puras: dinheiro, credenciais, comercial e motor de IA
 packages/db       pool, migrations, seed, repositórios
 packages/shared   schemas Zod e registry de configurações
 worker            heartbeat, expiração de reservas e follow-up simulado
-supabase/migrations  DDL versionado (0001_init a 0009_v3_fluxos_pedidos)
+supabase/migrations  DDL versionado (0001_init a 0011_v3_5_canal_encaminhamento)
 db                seed idempotente, base IBGE e bootstrap local
 docs              especificação, plano, revisão 1.1, estado e evidências
 tests             suíte de API, banco, core e RLS
@@ -109,7 +109,7 @@ A IA da Etapa 3 recebe o contexto estruturado e só pode devolver fatos extraíd
 
 ## Inteligência e laboratório (Etapa 3)
 
-As migrations incrementais são `0006_inteligencia_laboratorio.sql`, `0007_consumo_separado.sql`, `0008_diagnostico_turno.sql` e `0009_v3_fluxos_pedidos.sql`; rode `npm run db:migrate` e `npm run db:seed` antes de usar as telas novas.
+As migrations incrementais são `0006_inteligencia_laboratorio.sql`, `0007_consumo_separado.sql`, `0008_diagnostico_turno.sql`, `0009_v3_fluxos_pedidos.sql`, `0010_v3_5_homologacao_canais.sql` e `0011_v3_5_canal_encaminhamento.sql`; rode `npm run db:migrate` e `npm run db:seed` antes de usar as telas novas.
 
 - **Inteligência:** edita identidade, prompt principal, instruções Ton e Stone, comunicação, técnicas, objeções, base de conhecimento, modelo, parâmetros e limites. Cada prompt tem versões; é possível criar rascunho, ativar, comparar e restaurar. Prompts nunca sobrescrevem as regras determinísticas.
 - **Laboratório:** cria uma sessão de teste com lead sintético, escolhe prompt publicado ou rascunho e o modo `simulado` ou `openai`. Mostra respostas separadas, fatos extraídos, classificação, intenção, território, estágio, ferramentas, bloqueios, tokens e custo estimado. Sessões podem ser reiniciadas, consultadas e avaliadas.
@@ -159,7 +159,7 @@ npm test
 npm run typecheck
 ```
 
-A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2, a inteligência/laboratório da Etapa 3 e os incrementos V3 da Etapa 3.4. Resultado atual: **179 testes, todos aprovados**. A bateria de 50 cenários faz parte do `npm test` e gera `docs/evidencias/cenarios-50-resultados.json`. As saídas finais estão em `docs/evidencias/etapa-3.4.2-testes.txt`, `docs/evidencias/etapa-3.4.2-typecheck.txt` e `docs/evidencias/etapa-3.4.2-build.txt`.
+A suíte usa o banco `maria_clara_test` (ou `TEST_DATABASE_URL`), aplica migrations, cria o administrador de teste e cobre API, banco, regras puras, políticas RLS, os fluxos comerciais das etapas 1 e 2, a inteligência/laboratório da Etapa 3 e os incrementos V3 da Etapa 3.4 e 3.5. Resultado atual: **190 testes, todos aprovados**. A bateria de 50 cenários faz parte do `npm test` e gera `docs/evidencias/cenarios-50-resultados.json`; a bateria versionada da 3.5 tem 100 cenários. As saídas finais estão em `docs/evidencias/etapa-3.5-testes.txt`, `docs/evidencias/etapa-3.5-typecheck.txt` e `docs/evidencias/etapa-3.5-build.txt`.
 
 O workflow `.github/workflows/ci.yml` executa typecheck, testes e build com um serviço PostgreSQL 16. A execução remota no GitHub ainda é pendência de homologação.
 
@@ -172,7 +172,7 @@ Papéis: `admin` (edita tudo), `gestor` e `atendente` (leitura; alterações exi
 
 ## Documentação
 
-Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo da 3.4.2, em `docs/13-guia-3.4.2.md`; o diagnóstico e o relatório da 3.4.2, em `docs/etapa-3.4.2-diagnostico-causas.md` e `docs/etapa-3.4.2-relatorio.md`; o guia geral de homologação, em `docs/12-guia-implantacao.md`; os materiais da 3.4.1 e 3.4 continuam em `docs/13-guia-3.4.1.md`, `docs/etapa-3.4.1-diagnostico-causas.md`, `docs/etapa-3.4.1-relatorio.md` e `docs/evidencias/`; os da Etapa 3.3, em `etapa-3.3-diagnostico.md` e `etapa-3.3-criterios.md`; os da Etapa 3.2, em `etapa-3.2-diagnostico.md` e `etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
+Comece por `docs/00-leia-me.md`. O estado atual e a próxima etapa estão em `docs/ESTADO.md`; o passo a passo da 3.5, em `docs/13-guia-3.5.md`; a arquitetura da homologação, em `docs/etapa-3.5-arquitetura-homologacao.md`; o diagnóstico e o relatório da 3.5, em `docs/etapa-3.5-diagnostico-causas.md` e `docs/etapa-3.5-relatorio.md`; o guia geral de homologação, em `docs/12-guia-implantacao.md`; os materiais da 3.4.2, 3.4.1 e 3.4 continuam em `docs/13-guia-3.4.2.md`, `docs/etapa-3.4.2-diagnostico-causas.md`, `docs/etapa-3.4.2-relatorio.md`, `docs/13-guia-3.4.1.md`, `docs/etapa-3.4.1-diagnostico-causas.md`, `docs/etapa-3.4.1-relatorio.md` e `docs/evidencias/`; os da Etapa 3.3, em `etapa-3.3-diagnostico.md` e `etapa-3.3-criterios.md`; os da Etapa 3.2, em `etapa-3.2-diagnostico.md` e `etapa-3.2-criterios.md`; os critérios das etapas anteriores, em `docs/evidencias/etapa-3.1-criterios.md`, `etapa-3-criterios.md`, `etapa-2-criterios.md` e `etapa-1-criterios.md`; os ajustes aprovados na revisão 1.1, em `docs/10-revisao-1.1.md`.
 
 ## Princípios
 
@@ -187,8 +187,23 @@ Parâmetros comerciais ficam no banco e são editáveis pelo painel com auditori
 - Sem Docker no ambiente de desenvolvimento usado, o `docker compose up` não foi executado; apenas a sintaxe e o build foram verificados.
 - Conversas e CRM continuam placeholders navegáveis; Inteligência, Laboratório, condições V3, pedidos, reservas e follow-up estão implementados em modo simulado.
 - O worker expira reservas e enfileira follow-up candidato em simulação; não há envio real de WhatsApp.
-- Não há credenciais reais de WhatsApp, OpenAI ou Supabase neste ambiente; o guia explica como configurá-las sem versioná-las. O Supabase Storage ainda não substituiu o volume local de fotos.
+- Não há envio real por WhatsApp, pagamento ou deploy. A execução da homologação com IA real depende de uma chave configurada apenas no backend; nenhuma chave é versionada, exibida no painel ou gravada nas evidências. O Supabase Storage ainda não substituiu o volume local de fotos.
 - Os percentuais de taxa continuam em rascunho até a conferência da planilha oficial da operação.
+- A bateria completa de 100 cenários com IA real não foi executada nesta entrega por falta de orçamento autorizado; o motor, o painel e os critérios estão prontos. O 0800 326 0506 permanece inativo até confirmação administrativa, e os prompts V3 continuam em rascunho.
+
+## Evidências da Etapa 3.5
+
+| Evidência | Arquivo |
+|---|---|
+| Guia da Etapa 3.5 | [`docs/13-guia-3.5.md`](docs/13-guia-3.5.md) |
+| Arquitetura da homologação | [`docs/etapa-3.5-arquitetura-homologacao.md`](docs/etapa-3.5-arquitetura-homologacao.md) |
+| Diagnóstico de causas | [`docs/etapa-3.5-diagnostico-causas.md`](docs/etapa-3.5-diagnostico-causas.md) |
+| Relatório da revisão | [`docs/etapa-3.5-relatorio.md`](docs/etapa-3.5-relatorio.md) |
+| Saída final de `npm test` (190/190) | [`docs/evidencias/etapa-3.5-testes.txt`](docs/evidencias/etapa-3.5-testes.txt) |
+| Typecheck e build | [`docs/evidencias/etapa-3.5-typecheck.txt`](docs/evidencias/etapa-3.5-typecheck.txt), [`etapa-3.5-build.txt`](docs/evidencias/etapa-3.5-build.txt) |
+| Migrations e seed | [`docs/evidencias/etapa-3.5-migrations.txt`](docs/evidencias/etapa-3.5-migrations.txt), [`etapa-3.5-seed.txt`](docs/evidencias/etapa-3.5-seed.txt) |
+| Smoke HTTP e catálogo de homologação | [`docs/evidencias/etapa-3.5-smoke.txt`](docs/evidencias/etapa-3.5-smoke.txt) |
+| Bateria versionada (100 cenários) | [`packages/core/src/homologacao/cenarios-v3.5.json`](packages/core/src/homologacao/cenarios-v3.5.json) |
 
 ## Evidências da Etapa 3.4.2
 
