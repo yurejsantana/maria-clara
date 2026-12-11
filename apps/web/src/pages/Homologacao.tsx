@@ -6,6 +6,10 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { Alerta, Botao, Campo, entrada, Vazio } from '../components/ui';
 import { api, ApiError } from '../lib/api';
+import {
+  montarPayloadHomologacao, validarFormularioHomologacao,
+  type FormularioHomologacao,
+} from './homologacao-payload';
 
 interface Cenario {
   id: string; categoria: string; objetivo: string; objetivoCliente: string;
@@ -47,6 +51,18 @@ interface Auditoria {
   origemProvavel?: string[]; modelo?: string;
 }
 interface Categoria { categoria: string; total: number; aprovados: number; reprovados: number; nota_media: string | null; }
+interface VersaoPromptOpcao { id: string; versao: number; ativa: boolean; criadoEm: string; }
+interface PromptOpcao { id: string; nome: string; escopo: string; versaoAtiva: number | null; versoes: VersaoPromptOpcao[]; }
+interface ConjuntoOpcao {
+  id: string; codigo: string; nome: string; versaoId: string | null; versao: number | null;
+  publicado: boolean | null; blocos: number; criadoEm: string | null;
+}
+interface OpcoesHomologacao { prompts: PromptOpcao[]; conjuntos: ConjuntoOpcao[]; }
+interface Estimativa {
+  cenarios: number; repeticoes: number; chamadasPorCenario: number; chamadasTotais: number;
+  tokensEntrada: number; tokensSaida: number; custoEstimado: number; moeda: 'USD';
+  fontePrecos: string; limitacao: string;
+}
 
 const CATEGORIAS: Array<[string, string]> = [
   ['qualificacao_ton', 'qualificação Ton'], ['apresentacao_produtos', 'apresentação de produtos'],
@@ -70,7 +86,7 @@ function dataHora(valor: string | null): string {
 }
 
 function dinheiro(valor: string | number | null | undefined): string {
-  return `r$ ${Number(valor ?? 0).toFixed(4)}`;
+  return `US$ ${Number(valor ?? 0).toFixed(4)}`;
 }
 
 function corStatus(status: string): string {
@@ -84,6 +100,9 @@ export function Homologacao() {
   const { token } = useAuth();
   const [cenarios, setCenarios] = useState<Cenario[]>([]);
   const [execucoes, setExecucoes] = useState<Execucao[]>([]);
+  const [opcoes, setOpcoes] = useState<OpcoesHomologacao>({ prompts: [], conjuntos: [] });
+  const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
+  const [estimando, setEstimando] = useState(false);
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [detalhe, setDetalhe] = useState<{
     execucao: Execucao; resultados: Resultado[]; categorias: Categoria[];
@@ -96,22 +115,24 @@ export function Homologacao() {
   const [comparando, setComparando] = useState<{ a: string; b: string }>({ a: '', b: '' });
   const [comparacao, setComparacao] = useState<Record<string, unknown> | null>(null);
   const [diagnostico, setDiagnostico] = useState<Record<string, unknown> | null>(null);
-  const [form, setForm] = useState({
-    nome: 'homologação comercial', modalidade: 'rapido', categoria: '', cenarios: '',
+  const [form, setForm] = useState<FormularioHomologacao>({
+    nome: 'homologação comercial', modalidade: 'rapido', categorias: [] as string[], cenarios: [] as string[],
     modeloMariaClara: 'gpt-4.1-mini', modeloCliente: 'gpt-4.1-mini', modeloAuditor: 'gpt-4.1-mini',
-    limiteTurnos: 8, repeticoes: 1, orcamentoMaximo: 5, maxChamadas: 20, versaoPrompt: '3.5.0',
+    limiteTurnos: 8, repeticoes: 1, orcamentoMaximo: 15, maxChamadas: 40,
     conjuntoVersaoId: '', promptVersaoId: '',
   });
 
-  async function carregar() {
+  async function carregar(alvoForcado?: string) {
     try {
-      const [catalogo, lista] = await Promise.all([
+      const [catalogo, lista, opcoesCarregadas] = await Promise.all([
         api<{ cenarios: Cenario[] }>('/api/v1/homologacao/catalogo', { token }),
         api<{ execucoes: Execucao[] }>('/api/v1/homologacao/execucoes', { token }),
+        api<OpcoesHomologacao>('/api/v1/homologacao/opcoes', { token }),
       ]);
       setCenarios(catalogo.cenarios);
       setExecucoes(lista.execucoes);
-      const alvo = selecionada ?? lista.execucoes[0]?.id ?? null;
+      setOpcoes(opcoesCarregadas);
+      const alvo = alvoForcado ?? selecionada ?? lista.execucoes[0]?.id ?? null;
       if (alvo) {
         setSelecionada(alvo);
         await carregarDetalhe(alvo);
@@ -129,11 +150,27 @@ export function Homologacao() {
       `/api/v1/homologacao/execucoes/${id}`, { token },
     );
     setDetalhe(resposta);
+    setExecucoes((atual) => atual.map((item) => item.id === resposta.execucao.id ? resposta.execucao : item));
     setResultadoAberto((atual) => resposta.resultados.some((item) => item.id === atual)
       ? atual : resposta.resultados.find((item) => item.status === 'reprovado')?.id ?? null);
   }
 
   useEffect(() => { void carregar(); }, [token]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setEstimando(true);
+      void api<{ estimativa: Estimativa }>('/api/v1/homologacao/estimativa', {
+        metodo: 'POST', token,
+        corpo: {
+          modalidade: form.modalidade, categorias: form.categorias, cenarios: form.cenarios,
+          repeticoes: form.repeticoes, maxChamadas: form.maxChamadas,
+        },
+      }).then((resposta) => setEstimativa(resposta.estimativa))
+        .catch(() => setEstimativa(null))
+        .finally(() => setEstimando(false));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [token, form.modalidade, form.categorias, form.cenarios, form.repeticoes, form.maxChamadas]);
   useEffect(() => {
     if (!selecionada) return;
     const emAndamento = detalhe?.execucao.status === 'em_andamento' || detalhe?.execucao.status === 'pendente';
@@ -142,32 +179,50 @@ export function Homologacao() {
       void api<{ execucao: Execucao }>(`/api/v1/homologacao/execucoes/${selecionada}`, { token })
         .then(() => carregarDetalhe(selecionada))
         .catch(() => undefined);
+      void api<{ execucoes: Execucao[] }>('/api/v1/homologacao/execucoes', { token })
+        .then((resposta) => setExecucoes(resposta.execucoes))
+        .catch(() => undefined);
     }, 5000);
     return () => window.clearInterval(timer);
   }, [selecionada, detalhe?.execucao.status, token]);
 
   const cenarioSelecionado = useMemo(() => cenarios.find((item) => item.id === resultadoAberto), [cenarios, resultadoAberto]);
   const resultado = detalhe?.resultados.find((item) => item.id === resultadoAberto) ?? null;
+  const conjuntoSelecionado = useMemo(
+    () => opcoes.conjuntos.find((item) => item.versaoId === form.conjuntoVersaoId) ?? null,
+    [opcoes.conjuntos, form.conjuntoVersaoId],
+  );
+  const promptSelecionado = useMemo(
+    () => opcoes.prompts.flatMap((prompt) => prompt.versoes.map((versao) => ({ ...versao, nome: prompt.nome })))
+      .find((item) => item.id === form.promptVersaoId) ?? null,
+    [opcoes.prompts, form.promptVersaoId],
+  );
+  const cenariosDisponiveis = useMemo(
+    () => cenarios.filter((item) => form.categorias.length === 0 || form.categorias.includes(item.categoria)),
+    [cenarios, form.categorias],
+  );
+  useEffect(() => {
+    const disponiveis = new Set(cenariosDisponiveis.map((item) => item.id));
+    setForm((atual) => {
+      const mantidos = atual.cenarios.filter((id) => disponiveis.has(id));
+      return mantidos.length === atual.cenarios.length ? atual : { ...atual, cenarios: mantidos };
+    });
+  }, [cenariosDisponiveis]);
 
   async function iniciar() {
     setErro(null); setAviso(null); setOcupado(true);
     try {
+      const invalido = validarFormularioHomologacao(form);
+      if (invalido) throw new Error(invalido);
       const resposta = await api<{ execucao: Execucao }>('/api/v1/homologacao/execucoes', {
         metodo: 'POST', token,
-        corpo: {
-          ...form,
-          categorias: form.modalidade === 'personalizado' && form.categoria ? [form.categoria] : [],
-          cenarios: form.modalidade === 'personalizado'
-            ? form.cenarios.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean) : [],
-          conjuntoVersaoId: form.conjuntoVersaoId || null,
-          promptVersaoId: form.promptVersaoId || null,
-        },
+        corpo: montarPayloadHomologacao(form),
       });
       setAviso('execução iniciada. o processamento continua no servidor, mesmo com o navegador fechado.');
       setSelecionada(resposta.execucao.id);
-      await carregar();
+      await carregar(resposta.execucao.id);
     } catch (falha) {
-      setErro(falha instanceof ApiError ? falha.message : 'falha ao iniciar a homologação');
+      setErro(falha instanceof ApiError ? falha.message : falha instanceof Error ? falha.message : 'falha ao iniciar a homologação');
     } finally { setOcupado(false); }
   }
 
@@ -245,31 +300,109 @@ export function Homologacao() {
                   <option value="personalizado">personalizado</option>
                 </select>
               </Campo>
+              <Campo rotulo="categorias" dica="vazio inclui todas; a seleção reduz a bateria">
+                <div className="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                  {CATEGORIAS.map(([valor, nome]) => (
+                    <label key={valor} className="flex cursor-pointer items-center gap-2 text-[11px] text-slate-600">
+                      <input
+                        type="checkbox"
+                        checked={form.categorias.includes(valor)}
+                        onChange={(e) => setForm({
+                          ...form,
+                          categorias: e.target.checked
+                            ? [...form.categorias, valor]
+                            : form.categorias.filter((item) => item !== valor),
+                        })}
+                      />
+                      {nome}
+                    </label>
+                  ))}
+                </div>
+              </Campo>
               {form.modalidade === 'personalizado' && (
-                <>
-                  <Campo rotulo="categoria" dica="opcional; vazio inclui todas">
-                    <select className={entrada} value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
-                      <option value="">todas</option>
-                      {CATEGORIAS.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-                    </select>
-                  </Campo>
-                  <Campo rotulo="cenários" dica="ids separados por vírgula">
-                    <textarea className={`${entrada} min-h-16`} value={form.cenarios} onChange={(e) => setForm({ ...form, cenarios: e.target.value })} placeholder="ton-qual-01, ton-obj-02" />
-                  </Campo>
-                </>
+                <Campo rotulo="cenários" dica={`${form.cenarios.length} selecionado(s) de ${cenariosDisponiveis.length}`}>
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                    {cenariosDisponiveis.map((cenario) => (
+                      <label key={cenario.id} className="flex cursor-pointer items-start gap-2 text-[11px] text-slate-600">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={form.cenarios.includes(cenario.id)}
+                          onChange={(e) => setForm({
+                            ...form,
+                            cenarios: e.target.checked
+                              ? [...form.cenarios, cenario.id]
+                              : form.cenarios.filter((item) => item !== cenario.id),
+                          })}
+                        />
+                        <span><strong className="text-slate-800">{cenario.id}</strong> · {cenario.objetivo}</span>
+                      </label>
+                    ))}
+                    {cenariosDisponiveis.length === 0 && <p className="text-[11px] text-slate-500">nenhum cenário nesta combinação de categorias.</p>}
+                  </div>
+                </Campo>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <Campo rotulo="modelo maria clara"><input className={entrada} value={form.modeloMariaClara} onChange={(e) => setForm({ ...form, modeloMariaClara: e.target.value })} /></Campo>
                 <Campo rotulo="modelo cliente"><input className={entrada} value={form.modeloCliente} onChange={(e) => setForm({ ...form, modeloCliente: e.target.value })} /></Campo>
                 <Campo rotulo="modelo auditor"><input className={entrada} value={form.modeloAuditor} onChange={(e) => setForm({ ...form, modeloAuditor: e.target.value })} /></Campo>
-                <Campo rotulo="versão prompt"><input className={entrada} value={form.versaoPrompt} onChange={(e) => setForm({ ...form, versaoPrompt: e.target.value })} /></Campo>
                 <Campo rotulo="turnos"><input type="number" min={1} max={20} className={entrada} value={form.limiteTurnos} onChange={(e) => setForm({ ...form, limiteTurnos: Number(e.target.value) })} /></Campo>
                 <Campo rotulo="repetições"><input type="number" min={1} max={3} className={entrada} value={form.repeticoes} onChange={(e) => setForm({ ...form, repeticoes: Number(e.target.value) })} /></Campo>
-                <Campo rotulo="orçamento r$"><input type="number" min={0.01} step={0.01} className={entrada} value={form.orcamentoMaximo} onChange={(e) => setForm({ ...form, orcamentoMaximo: Number(e.target.value) })} /></Campo>
-                <Campo rotulo="máx. chamadas"><input type="number" min={1} max={50} className={entrada} value={form.maxChamadas} onChange={(e) => setForm({ ...form, maxChamadas: Number(e.target.value) })} /></Campo>
+                <Campo rotulo="orçamento US$" dica="teto estimado da execução"><input type="number" min={0.01} step={0.01} className={entrada} value={form.orcamentoMaximo} onChange={(e) => setForm({ ...form, orcamentoMaximo: Number(e.target.value) })} /></Campo>
+                <Campo rotulo="máx. chamadas / cenário" dica="maria, cliente, ferramentas e auditor"><input type="number" min={3} max={120} className={entrada} value={form.maxChamadas} onChange={(e) => setForm({ ...form, maxChamadas: Number(e.target.value) })} /></Campo>
               </div>
-              <Campo rotulo="id do conjunto V3" dica="opcional; vazio usa o publicado"><input className={entrada} value={form.conjuntoVersaoId} onChange={(e) => setForm({ ...form, conjuntoVersaoId: e.target.value })} /></Campo>
-              <Campo rotulo="id da versão de prompt" dica="opcional; rascunhos são permitidos"><input className={entrada} value={form.promptVersaoId} onChange={(e) => setForm({ ...form, promptVersaoId: e.target.value })} /></Campo>
+              <Campo rotulo="conjunto comercial" dica="V2 usa os blocos ativos; V3 mostra rascunhos e versões anteriores">
+                <select className={entrada} value={form.conjuntoVersaoId} onChange={(e) => setForm({ ...form, conjuntoVersaoId: e.target.value })}>
+                  <option value="">V2 — blocos ativos</option>
+                  {opcoes.conjuntos.filter((item) => item.versaoId).map((item) => (
+                    <option key={item.versaoId!} value={item.versaoId!}>
+                      {item.codigo === 'v3_comercial' ? 'V3 — inteligência comercial' : item.nome} v{item.versao} · {item.publicado ? 'publicado' : 'rascunho'} · {item.blocos} blocos
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              {conjuntoSelecionado && (
+                <p className="-mt-1 text-[10px] text-slate-500">
+                  usando {conjuntoSelecionado.codigo} v{conjuntoSelecionado.versao} ({conjuntoSelecionado.publicado ? 'publicado' : 'rascunho'}); nenhum rascunho é publicado por iniciar a bateria.
+                </p>
+              )}
+              <Campo rotulo="substituir bloco de prompt" dica="opcional; versões históricas e rascunhos podem ser comparados">
+                <select className={entrada} value={form.promptVersaoId} onChange={(e) => setForm({ ...form, promptVersaoId: e.target.value })}>
+                  <option value="">nenhuma substituição — usar o conjunto/versão ativa</option>
+                  {opcoes.prompts.map((prompt) => (
+                    <optgroup key={prompt.id} label={prompt.nome}>
+                      {prompt.versoes.map((versao) => (
+                        <option key={versao.id} value={versao.id}>
+                          {prompt.nome} v{versao.versao} · {versao.ativa ? 'ativa' : 'histórica/rascunho'}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </Campo>
+              {promptSelecionado && (
+                <p className="-mt-1 text-[10px] text-slate-500">
+                  substituindo o bloco {promptSelecionado.nome} pela versão v{promptSelecionado.versao} ({promptSelecionado.ativa ? 'ativa' : 'não ativa'}).
+                </p>
+              )}
+              {estimativa && (
+                <div className="rounded-xl bg-slate-50 p-2 text-[10px] text-slate-600 ring-1 ring-slate-200">
+                  <p className="font-semibold text-slate-800">
+                    estimativa: {estimativa.cenarios} cenário(s) × {estimativa.repeticoes} · até {estimativa.chamadasTotais} chamadas
+                  </p>
+                  <p className="mt-0.5">
+                    {estimativa.chamadasPorCenario} chamadas/cenário · {dinheiro(estimativa.custoEstimado)} · {estimando ? 'recalculando…' : 'limite superior conservador'}
+                  </p>
+                  <p className="mt-1 text-slate-500">preços configurados em US$/1M; não é faturamento, câmbio ou imposto.</p>
+                  <button
+                    type="button"
+                    className="mt-1 font-semibold text-brand-700 underline"
+                    onClick={() => setForm({ ...form, orcamentoMaximo: Math.max(0.01, Math.ceil(estimativa.custoEstimado * 120) / 100) })}
+                  >
+                    usar estimativa como orçamento (com 20% de margem)
+                  </button>
+                </div>
+              )}
               <Botao className="w-full" onClick={() => void iniciar()} disabled={ocupado}><FlaskConical size={15} /> iniciar bateria</Botao>
               <p className="text-[10px] text-slate-500">a execução é retomável após reinício da api. cancelar interrompe no próximo turno.</p>
             </div>
@@ -302,7 +435,9 @@ export function Homologacao() {
                       <span className={`rounded-full px-2 py-0.5 text-[11px] ring-1 ${corStatus(detalhe.execucao.status)}`}>{rotuloStatus[detalhe.execucao.status] ?? detalhe.execucao.status}</span>
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
-                      {detalhe.execucao.modalidade} · modelo {String(detalhe.execucao.configuracao.modeloMariaClara ?? '—')} · prompt {String(detalhe.execucao.configuracao.versaoPrompt ?? '—')} · rubrica {String(detalhe.execucao.configuracao.versaoRubrica ?? '—')}
+                      {detalhe.execucao.modalidade} · modelo {String(detalhe.execucao.configuracao.modeloMariaClara ?? '—')} · conjunto {String(detalhe.execucao.configuracao.versaoPrompt ?? '—')} ({detalhe.execucao.configuracao.conjuntoPublicado === true ? 'publicado' : detalhe.execucao.configuracao.conjuntoPublicado === false ? 'rascunho' : 'V2'}) · rubrica {String(detalhe.execucao.configuracao.versaoRubrica ?? '—')}
+                      {typeof detalhe.execucao.configuracao.orcamentoMaximo === 'number' ? ` · orçamento ${dinheiro(detalhe.execucao.configuracao.orcamentoMaximo)}` : ''}
+                      {detalhe.execucao.configuracao.promptNome ? ` · substituição ${String(detalhe.execucao.configuracao.promptNome)} v${String(detalhe.execucao.configuracao.promptVersaoNumero ?? '—')}` : ''}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -425,9 +560,17 @@ export function Homologacao() {
                       <p className="text-[11px] text-slate-500">{cenarioSelecionado?.objetivo ?? resultado.categoria} · criticidade {cenarioSelecionado?.criticidade ?? '—'}</p>
                     </div>
                     <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${corStatus(resultado.status)}`}>{rotuloStatus[resultado.status] ?? resultado.status}</span>
-                  </div>
+                    </div>
 
-                  {resultado.erro && <Alerta>{resultado.erro}</Alerta>}
+                    {resultado.diagnostico && Number(resultado.diagnostico.chamadas) > 0 && (
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        chamadas deste cenário: {String(resultado.diagnostico.chamadas)} / {String(resultado.diagnostico.maxChamadas)} · maria {String(resultado.diagnostico.chamadasMaria ?? '—')} · cliente {String(resultado.diagnostico.chamadasCliente ?? '—')} · ferramentas {String(resultado.diagnostico.chamadasFerramenta ?? '—')} · auditor {String(resultado.diagnostico.chamadasAuditor ?? '—')}
+                        {resultado.diagnostico.limiteChamadasAtingido === true ? ' · limite de chamadas atingido' : ''}
+                        {resultado.diagnostico.orcamentoAtingido === true ? ' · orçamento atingido' : ''}
+                      </p>
+                    )}
+
+                    {resultado.erro && <Alerta>{resultado.erro}</Alerta>}
 
                   <div className="mt-3 grid gap-3 lg:grid-cols-2">
                     <div className="rounded-xl bg-[#efeae2] p-3">

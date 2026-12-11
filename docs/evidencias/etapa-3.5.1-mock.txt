@@ -1,0 +1,64 @@
+Etapa 3.5.1 — execução mockada pela interface
+Data: 2026-12-11 (America/Sao_Paulo)
+Ambiente: API 3.5.1 na porta 3000, banco maria_clara_test, provedor OpenAI simulado local na porta 4010 (POST /v1/responses). Nenhuma chamada real, nenhum custo real.
+
+Como foi executado
+1. Login como admin@teste.local no painel (Vite, porta 5174).
+2. Em Laboratório → homologação automatizada, modalidade "personalizado".
+3. Cenário único ton-qual-01; o restante dos cenários foi desmarcado.
+4. Conjunto comercial "V3 — inteligência comercial v1 · rascunho · 6 blocos" e versão de prompt "base v1 · ativa".
+5. Máximo de 8 chamadas por cenário e orçamento de US$ 2,00.
+6. Envio pelo botão "iniciar bateria", sem DevTools e sem informar UUIDs.
+7. A tela acompanhou a execução até "concluída" e exibiu o resumo e o detalhe do cenário.
+
+Resultado registrado
+- ID da execução: 6ad6f9c1-090f-4750-85e3-3f0622cd78b5
+- Status: concluida
+- Cenário: ton-qual-01 — aprovado (nota 8,00, 1 turno)
+- Versão exata usada: versaoPrompt="v3_comercial v1"; conjuntoCodigo="v3_comercial"; conjuntoVersao=1; conjuntoPublicado=false; promptNome="base"; promptVersaoNumero=1; promptAtivo=true
+- versaoSistema: 3.5.1; versaoRubrica: 3.5.0
+- Limites: maxChamadas=8 por cenário; orcamentoMaximo=US$ 2,00; limiteChamadasAtingido=false; orcamentoAtingido=false
+- Chamadas: 4 de 8 — Maria Clara 2 (extração + resposta), cliente simulado 1, ferramentas 0, auditor 1
+- Tokens: 600 no total (480 de entrada e 120 de saída)
+- Custo estimado: US$ 0,000384; custo antes da auditoria: US$ 0,000288
+- Auditoria executada: sim; falhas críticas: nenhuma
+- Critérios: 1/1 executado, 1 aprovado, 100% de aprovação, críticos 1/1, sem erros de infraestrutura
+
+Configuração persistida (recorte)
+{
+  "modalidade": "personalizado",
+  "cenarios": ["ton-qual-01"],
+  "versaoPrompt": "v3_comercial v1",
+  "conjuntoCodigo": "v3_comercial",
+  "conjuntoVersao": 1,
+  "conjuntoPublicado": false,
+  "promptNome": "base",
+  "promptVersaoNumero": 1,
+  "promptAtivo": true,
+  "maxChamadas": 8,
+  "orcamentoMaximo": 2,
+  "limiteTurnos": 8,
+  "versaoSistema": "3.5.1"
+}
+
+Diagnóstico do cenário (recorte)
+{
+  "chamadas": 4,
+  "maxChamadas": 8,
+  "chamadasMaria": 2,
+  "chamadasCliente": 1,
+  "chamadasFerramenta": 0,
+  "chamadasAuditor": 1,
+  "orcamentoAtingido": false,
+  "limiteChamadasAtingido": false,
+  "auditoriaExecutada": true,
+  "custoAntesDaAuditoria": 0.000288,
+  "tokensEntrada": 480,
+  "tokensSaida": 120,
+  "custoEstimado": 0.000384
+}
+
+Limitações
+- O provedor foi um mock local que devolve respostas determinísticas; a execução prova que o fluxo, os limites, o orçamento, a contagem por papel e o registro da versão funcionam ponta a ponta.
+- Ela não mede qualidade comercial, aderência ao manual V1.0 nem desempenho com IA real. A aprovação comercial continua dependendo da homologação do responsável da operação com uma chave OpenAI configurada apenas no backend.
+- O conjunto v3_comercial permanece em rascunho (conjuntoPublicado=false). Nenhum prompt V3 foi publicado e o 0800 continua inativo.

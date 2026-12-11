@@ -8,7 +8,7 @@ export interface PrecosIA {
   entradaCachePorMilhao?: number;
 }
 
-/** Estimativa em reais; não representa faturamento confirmado da OpenAI. */
+/** Estimativa em dólares (US$), conforme preços configurados; não representa faturamento confirmado da OpenAI. */
 export function calcularCustoEstimado(
   tokensEntrada: number,
   tokensSaida: number,
@@ -68,10 +68,11 @@ export function somarUso(usos: UsoIA[]): UsoIA {
     tokensSaida: total.tokensSaida + uso.tokensSaida,
     custoEstimado: Number((total.custoEstimado + uso.custoEstimado).toFixed(6)),
     chamadasFerramenta: total.chamadasFerramenta + uso.chamadasFerramenta,
+    chamadasModelo: (total.chamadasModelo ?? 0) + (uso.chamadasModelo ?? 0),
     simulado: total.simulado && uso.simulado,
   }), {
     modelo: '', tokensEntrada: 0, tokensEntradaCache: 0, tokensSaida: 0, custoEstimado: 0,
-    chamadasFerramenta: 0, simulado: true,
+    chamadasFerramenta: 0, chamadasModelo: 0, simulado: true,
   });
 }
 

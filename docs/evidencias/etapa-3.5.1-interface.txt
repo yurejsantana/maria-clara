@@ -1,0 +1,27 @@
+Etapa 3.5.1 — teste da interface administrativa pelo navegador
+Data: 2026-12-11 (America/Sao_Paulo)
+URL: Vite na porta 5174 (https://5174-iozdqzsmho7dbweiywmra-2cbe3731.us5.manus.computer/)
+Usuário: admin@teste.local (perfil administrador)
+Método: navegador real controlado por automação; nenhuma chamada foi feita por DevTools, cURL ou edição manual de requisição.
+
+Roteiro executado e resultados
+1. Carregamento: login com senha de teste, abertura de Inteligência → Homologação. A tela carregou sem erro e sem exigir UUID.
+2. Modalidades: o seletor listou as modalidades disponíveis; Ton convencional foi selecionada.
+3. Categorias e cenários: os cenários foram exibidos em checkboxes por categoria. A seleção de ton-qual-01 foi aceita.
+4. Conjunto V3 em rascunho: o seletor "Conjunto de prompts" exibiu "V3 comercial — versão 1 — rascunho (6 blocos)" e "V2 — blocos ativos"; o rascunho pôde ser escolhido sem publicação automática.
+5. Versão de prompt: o seletor "Versão de prompt" exibiu nome, número e estado de publicação; "base — v1 — ativa" foi escolhida.
+6. Parâmetros e estimativa: máximo de 8 chamadas por cenário e orçamento de US$ 2,00. A estimativa apareceu antes do envio; no cenário rápido de 10 cenários × 40 chamadas ela mostrou 400 chamadas, 1.600.000 tokens de entrada, 480.000 de saída e US$ 1,4080, com a ressalva de limite superior conservador e ausência de câmbio/impostos.
+7. Envio: "Iniciar homologação" criou a execução, selecionou o registro recém-criado e manteve a lista sincronizada com o detalhe.
+8. Validação local: sem cenário marcado, a tela bloqueou o envio com a mensagem em português "Selecione ao menos um cenário para homologar." Nenhuma requisição inválida foi enviada.
+9. Ausência de chave OpenAI: com o backend sem chave, a tela mostrou o banner em português explicando que a homologação com IA real está indisponível e que o administrador deve configurar a chave no servidor; a execução não foi iniciada.
+10. Erros em português: as mensagens de limite e orçamento são exibidas no painel com o motivo e o valor aplicado, sem texto técnico em inglês.
+11. Execução mockada: com o provedor simulado, a execução 6ad6f9c1-090f-4750-85e3-3f0622cd78b5 concluiu 1/1 cenário e exibiu 4/8 chamadas (Maria 2, cliente 1, ferramentas 0, auditor 1), versão "v3_comercial v1" e estado de rascunho. Ver etapa-3.5.1-mock.txt.
+
+Capturas
+- etapa-3.5.1-interface-formulario.png — formulário preenchido, seletores de conjunto/prompt e estimativa em US$.
+- etapa-3.5.1-interface-validacao.png — bloqueio por falta de cenário, com mensagem em português.
+- etapa-3.5.1-interface-sem-chave.png — banner de ausência de chave OpenAI.
+- etapa-3.5.1-interface-execucao.png — execução concluída com chamadas por papel, versão exata e custo.
+
+Conclusão
+O critério de aceite da 3.5.1 foi atendido no fluxo técnico: o administrador configura e inicia a homologação pelo painel, sem DevTools, UUIDs ou intervenção técnica. A qualidade comercial real continua não homologada; as capturas usam dados de teste e o provedor simulado.

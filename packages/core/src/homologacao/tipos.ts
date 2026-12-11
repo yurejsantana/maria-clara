@@ -78,6 +78,12 @@ export interface ConfiguracaoHomologacao {
   modeloAuditor: string;
   conjuntoVersaoId: string | null;
   promptVersaoId: string | null;
+  conjuntoCodigo?: string | null;
+  conjuntoVersao?: number | null;
+  conjuntoPublicado?: boolean | null;
+  promptNome?: string | null;
+  promptVersaoNumero?: number | null;
+  promptAtivo?: boolean | null;
   limiteTurnos: number;
   repeticoes: number;
   orcamentoMaximo: number;

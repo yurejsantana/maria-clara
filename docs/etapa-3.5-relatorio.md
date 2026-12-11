@@ -74,3 +74,25 @@ Quando a operação autorizar o orçamento, abra **Laboratório → homologaçã
 - A execução é sequencial e não usa fila distribuída nesta versão.
 - A bateria real completa e a decisão de publicar o prompt 3.5 dependem de autorização e revisão da operação.
 - Não iniciar a Etapa 4.
+
+## Revisão 3.5.1 — correção da homologação pela interface
+
+A 3.5.1 corrige a falha que impedia iniciar a bateria pelo painel. O formulário da 3.5.0 espalhava `...form` e enviava `categoria` (singular); o schema estrito da API só aceita `categorias`. A API respondia 422 antes de criar a execução.
+
+O payload agora é montado por `montarPayloadHomologacao`, sem `categoria`, com validação local em português. Os campos de ID manual foram substituídos por seletores de conjunto/versão e de bloco de prompt. A tela mostra nome, versão, estado de publicação e quantidade de blocos, com V2 como padrão e V3 em rascunho como escolha explícita.
+
+A execução grava a versão exata (`versaoPrompt`, `conjuntoCodigo`, `conjuntoVersao`, `conjuntoPublicado`, `promptNome`, `promptVersaoNumero`, `promptAtivo`, `versaoSistema`). O limite de chamadas é por cenário e o diagnóstico separa Maria, cliente, ferramentas e auditor. O orçamento é verificado durante o cenário e antes da auditoria. A estimativa é apresentada em US$ e explica a limitação.
+
+| Verificação | Resultado 3.5.1 | Evidência |
+|---|---|---|
+| `npm test` | 198/198 | `docs/evidencias/etapa-3.5.1-testes.txt` |
+| `npm run typecheck` | EXIT=0 | `docs/evidencias/etapa-3.5.1-typecheck.txt` |
+| `npm run build` | EXIT=0 | `docs/evidencias/etapa-3.5.1-build.txt` |
+| Interface — formulário e estimativa | V2 padrão, 10 cenários, 400 chamadas, US$ 1,4080 | `docs/evidencias/etapa-3.5.1-interface-formulario.png` |
+| Interface — validação | “selecione ao menos um cenário…” | `docs/evidencias/etapa-3.5.1-interface-validacao.png` |
+| Interface — sem chave | HTTP 422 em português | `docs/evidencias/etapa-3.5.1-interface-sem-chave.png` |
+| Interface — execução mockada | 1/1 aprovado, 4/8 chamadas (2 Maria, 1 cliente, 0 ferramentas, 1 auditor) | `docs/evidencias/etapa-3.5.1-interface-execucao.png` |
+| Smoke HTTP | opções, estimativa, recusa de `categoria`, versão registrada | `docs/evidencias/etapa-3.5.1-smoke.txt` |
+| Execução mockada | `v3_comercial v1` rascunho, `base v1` ativa, 600 tokens, US$ 0,0004 | `docs/evidencias/etapa-3.5.1-mock.txt` |
+
+**A execução mockada não homologa a qualidade comercial.** O mock responde texto genérico e auditoria artificial; ela prova criação, processamento, ferramentas, auditor, persistência, custo e encerramento. A bateria real de 100 cenários continua pendente de chave e orçamento autorizados.

@@ -92,10 +92,10 @@ export const DEFINICOES_CONFIGURACAO: Record<string, DefinicaoConfiguracao> = {
   'ia.temperatura': { ...numero(0, 2, 'Temperatura do modelo') },
   'ia.max_tentativas': { ...inteiro(1, 5, 'Tentativas em caso de saída inválida') },
   'ia.limite_mensal_estimado': {
-    ...numero(0, 1_000_000, 'Teto mensal estimado de consumo real da IA', 'R$'),
+    ...numero(0, 1_000_000, 'Teto mensal estimado de consumo real da IA', 'US$'),
   },
   'ia.limite_mensal_simulado': {
-    ...numero(0, 1_000_000, 'Teto mensal estimado de consumo simulado', 'R$'),
+    ...numero(0, 1_000_000, 'Teto mensal estimado de consumo simulado', 'US$'),
   },
   'ia.max_chamadas_por_turno': {
     ...inteiro(1, 20, 'Limite de chamadas de ferramenta por turno'),
@@ -107,13 +107,13 @@ export const DEFINICOES_CONFIGURACAO: Record<string, DefinicaoConfiguracao> = {
     ...inteiro(200, 2_000, 'Máximo de caracteres por resposta'),
   },
   'ia.preco_entrada_por_milhao': {
-    ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada', 'R$/1M'),
+    ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada', 'US$/1M'),
   },
   'ia.preco_entrada_cache_por_milhao': {
-    ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada cacheados', 'R$/1M'),
+    ...numero(0, 1_000, 'Estimativa por milhão de tokens de entrada cacheados', 'US$/1M'),
   },
   'ia.preco_saida_por_milhao': {
-    ...numero(0, 1_000, 'Estimativa por milhão de tokens de saída', 'R$/1M'),
+    ...numero(0, 1_000, 'Estimativa por milhão de tokens de saída', 'US$/1M'),
   },
   'ia.modo_padrao': {
     tipo: 'texto',

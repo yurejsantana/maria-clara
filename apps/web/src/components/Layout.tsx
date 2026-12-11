@@ -164,7 +164,7 @@ export function Layout() {
         </nav>
 
         <div className="border-t border-slate-100 px-5 py-4 text-[11px] text-slate-400">
-          v3.5.0 · etapa 3.5 · homologação comercial automatizada
+          v3.5.1 · etapa 3.5.1 · homologação comercial automatizada
         </div>
       </aside>
 

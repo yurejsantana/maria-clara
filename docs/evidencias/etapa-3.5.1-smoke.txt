@@ -1,0 +1,214 @@
+== smoke 3.5.1 ==
+2026-12-11T22:28:03+00:00
+
+== GET /api/v1/homologacao/opcoes ==
+{
+  "prompts": [
+    {
+      "nome": "base",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "comunicacao",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "identidade",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "objecoes",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "tecnicas",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "stone",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    },
+    {
+      "nome": "ton",
+      "versoes": [
+        [
+          1,
+          true
+        ]
+      ]
+    }
+  ],
+  "conjuntos": [
+    {
+      "codigo": "v2_legado",
+      "versao": null,
+      "publicado": null,
+      "blocos": 0
+    },
+    {
+      "codigo": "v3_comercial",
+      "versao": 1,
+      "publicado": false,
+      "blocos": 6
+    }
+  ]
+}
+
+== POST /api/v1/homologacao/estimativa (rapido, 40/cenario) ==
+{
+    "estimativa": {
+        "cenarios": 10,
+        "repeticoes": 1,
+        "chamadasPorCenario": 40,
+        "chamadasTotais": 400,
+        "tokensEntrada": 1600000,
+        "tokensSaida": 480000,
+        "custoEstimado": 1.408,
+        "moeda": "USD",
+        "fontePrecos": "configura\u00e7\u00f5es ia.preco_entrada_por_milhao e ia.preco_saida_por_milhao",
+        "limitacao": "limite superior conservador por chamada; n\u00e3o inclui c\u00e2mbio, impostos ou faturamento real da OpenAI"
+    }
+}
+
+== POST /api/v1/homologacao/execucoes com categoria (deve recusar) ==
+HTTP 422
+{"type":"urn:maria-clara:validacao","title":"Dados inválidos","status":422,"detail":"Unrecognized key(s) in object: 'categoria'","traceId":"req-1b"}
+
+== POST /api/v1/homologacao/execucoes sem categoria (aceita) ==
+HTTP 202
+{
+  "id": "9524fe1d-c4b2-404f-a769-3e124238b1a8",
+  "status": "pendente",
+  "total_cenarios": 1,
+  "configuracao": {
+    "versaoPrompt": "V2 — blocos ativos",
+    "versaoSistema": "3.5.1",
+    "maxChamadas": 4,
+    "orcamentoMaximo": 0.5,
+    "conjuntoPublicado": null,
+    "conjuntoVersao": null,
+    "promptNome": null,
+    "promptVersaoNumero": null,
+    "promptAtivo": null
+  }
+}
+
+== execução mockada final (6ad6f9c1-090f-4750-85e3-3f0622cd78b5) ==
+{
+  "status": "concluida",
+  "configuracao": {
+    "nome": "homologação comercial",
+    "cenarios": [
+      "ton-qual-01"
+    ],
+    "categorias": [],
+    "cenarioIds": [
+      "ton-qual-01"
+    ],
+    "modalidade": "personalizado",
+    "promptNome": "base",
+    "repeticoes": 1,
+    "maxChamadas": 8,
+    "promptAtivo": true,
+    "limiteTurnos": 8,
+    "versaoPrompt": "v3_comercial v1",
+    "modeloAuditor": "gpt-4.1-mini",
+    "modeloCliente": "gpt-4.1-mini",
+    "versaoRubrica": "3.5.0",
+    "versaoSistema": "3.5.1",
+    "conjuntoCodigo": "v3_comercial",
+    "conjuntoVersao": 1,
+    "promptVersaoId": "c3aec22d-c05c-4681-ab92-e8ab5492a6df",
+    "orcamentoMaximo": 2,
+    "conjuntoVersaoId": "a7b46504-c8bb-4f16-9bbd-c98fabada28a",
+    "modeloMariaClara": "gpt-4.1-mini",
+    "conjuntoPublicado": false,
+    "promptVersaoNumero": 1,
+    "condicoesComerciais": {}
+  },
+  "resumo": {
+    "erros": 0,
+    "total": 1,
+    "aprovados": 1,
+    "criterios": {
+      "aprovado": true,
+      "bateriaCompleta": true,
+      "cenariosCriticos": 1,
+      "percentualMinimo": 90,
+      "atingiuPercentual": true,
+      "criticosAprovados": 1,
+      "todosCriticosAprovados": true,
+      "semErrosDeInfraestrutura": true
+    },
+    "notaMedia": 8,
+    "executados": 1,
+    "reprovados": 0,
+    "tokensSaida": 120,
+    "custoEstimado": 0.000384,
+    "inconclusivos": 0,
+    "naoExecutados": 0,
+    "tokensEntrada": 480,
+    "falhasCriticas": 0,
+    "percentualAprovacao": 100
+  },
+  "resultado": {
+    "cenario": "ton-qual-01",
+    "status": "aprovado",
+    "nota": "8.00",
+    "diagnostico": {
+      "turnos": 1,
+      "chamadas": 4,
+      "sessaoId": "74155a23-582b-4705-95fd-a73d90f5463d",
+      "maxChamadas": 8,
+      "limiteTurnos": 8,
+      "chamadasMaria": 2,
+      "modeloAuditor": "gpt-4.1-mini",
+      "modeloCliente": "gpt-4.1-mini",
+      "falhasCriticas": [],
+      "chamadasAuditor": 1,
+      "chamadasCliente": 1,
+      "orcamentoMaximo": 2,
+      "modeloMariaClara": "gpt-4.1-mini",
+      "orcamentoAtingido": false,
+      "auditoriaExecutada": true,
+      "chamadasFerramenta": 0,
+      "custoAntesDaAuditoria": 0.000288,
+      "limiteChamadasAtingido": false
+    },
+    "tokens_entrada": "480",
+    "tokens_saida": "120",
+    "custo_estimado": "0.000384"
+  }
+}
+
+nota: execução com provedor mockado local; mede o fluxo técnico, não a qualidade comercial real.

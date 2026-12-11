@@ -82,6 +82,18 @@ export async function listarConjuntos(): Promise<ConjuntoPromptRow[]> {
   return rows;
 }
 
+export async function listarTodasVersoesConjuntos(): Promise<ConjuntoPromptRow[]> {
+  const { rows } = await query<ConjuntoPromptRow>(
+    `select c.id, c.codigo, c.nome, c.descricao, c.ativo,
+       v.id as versao_id, v.versao, v.blocos, v.publicado, v.criado_em
+     from conjuntos_prompt c
+     left join conjuntos_prompt_versoes v on v.conjunto_id = c.id
+     where c.ativo
+     order by c.codigo, v.versao desc`,
+  );
+  return rows;
+}
+
 export async function buscarConjuntoVersao(id: string): Promise<(ConjuntoPromptRow & { codigo: string; blocos: Array<{ nome: string; conteudo: string }> }) | null> {
   const { rows } = await query<ConjuntoPromptRow & { codigo: string; blocos: Array<{ nome: string; conteudo: string }> }>(
     `select c.id, c.codigo, c.nome, c.descricao, c.ativo, v.id as versao_id, v.versao, v.blocos, v.publicado, v.criado_em

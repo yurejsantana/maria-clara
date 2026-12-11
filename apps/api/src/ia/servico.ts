@@ -1157,6 +1157,12 @@ export interface TurnoResultado {
 export interface OpcoesTurno {
   provedor?: ProvedorIA;
   provedorExtracao?: ProvedorIA;
+  /**
+   * Teto de etapas do turno para orçamentos fechados: conta chamadas de modelo
+   * (extração, resposta, retentativas e continuações) e execuções de ferramentas,
+   * sem contar a pseudo-ferramenta de extração. Sem valor, não há teto local.
+   */
+  limiteChamadasTotais?: number;
 }
 
 export async function processarTurno(
@@ -1236,6 +1242,11 @@ export async function processarTurno(
     const provedor = opcoes.provedor ?? provedorDoModo(sessao.modo);
     const extrator = opcoes.provedorExtracao ?? provedor;
     const usos: UsoIA[] = [];
+    const limiteTurno = opcoes.limiteChamadasTotais === undefined
+      ? Number.POSITIVE_INFINITY : Math.max(1, opcoes.limiteChamadasTotais);
+    const ferramentasExecutadas = () => estado.ferramentas
+      .filter((ferramenta) => ferramenta.nome !== 'extrair_informacoes').length;
+    const etapasDoTurno = () => usos.length + ferramentasExecutadas();
     const respostas: RespostaProvedor[] = [];
     let extracaoSimulada = sessao.modo === 'simulado';
     let falha: string | null = null;
@@ -1348,6 +1359,10 @@ export async function processarTurno(
 
       const maxPassos = Math.max(1, parametros.maxTentativas) + Math.max(0, parametros.maxChamadas) + 2;
       for (let passo = 0; passo < maxPassos; passo += 1) {
+        if (etapasDoTurno() >= limiteTurno) {
+          falha = 'limite_chamadas_turno';
+          break;
+        }
         const prompt = comporPrompt(blocos, {
           fatos: estado.fatos as never,
           contexto: resumoAvaliacao(estado.avaliacao) as never,
@@ -1404,7 +1419,12 @@ export async function processarTurno(
         });
 
         if (resposta.ferramentas.length > 0) {
+          let limiteFerramenta = false;
           for (const ferramenta of resposta.ferramentas) {
+            if (etapasDoTurno() >= limiteTurno) {
+              limiteFerramenta = true;
+              break;
+            }
             if (estado.ferramentas.length >= parametros.maxChamadas) {
               ferramenta.erro = 'limite_de_chamadas_por_turno';
               estado.ferramentas.push(ferramenta);
@@ -1413,6 +1433,10 @@ export async function processarTurno(
             ferramenta.resultado = await executarFerramenta(ferramenta.nome, ferramenta.argumentos, estado);
             const registro = estado.ferramentas[estado.ferramentas.length - 1];
             if (registro) registro.resultado = ferramenta.resultado;
+          }
+          if (limiteFerramenta) {
+            falha = 'limite_chamadas_turno';
+            break;
           }
           continuacao = {
             saidaAnterior: resposta.bruto,
@@ -1452,7 +1476,8 @@ export async function processarTurno(
     }
 
     const uso = somarUso(usos);
-    uso.chamadasFerramenta = estado.ferramentas.length;
+    uso.chamadasFerramenta = ferramentasExecutadas();
+    uso.chamadasModelo = usos.length;
     uso.simulado = extracaoSimulada;
     const exigeHumano = Boolean(falha) || validacao.problemas.some((motivo) => MOTIVOS_ENCAMINHAMENTO.has(motivo));
     const textoFallback = exigeHumano ? respostaSegura() : RESPOSTA_COMERCIAL_SEGURA;

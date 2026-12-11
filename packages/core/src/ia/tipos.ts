@@ -164,6 +164,8 @@ export interface UsoIA {
   tokensSaida: number;
   custoEstimado: number;
   chamadasFerramenta: number;
+  /** Chamadas de modelo do turno (extração, Maria Clara, retentativas e continuações). */
+  chamadasModelo?: number;
   simulado: boolean;
 }
 

@@ -4,7 +4,25 @@ Atualizado em: 2026-12-11
 
 ## Fase atual
 
-**Etapa 3.5 — jornada comercial, canais e homologação automatizada (candidata à homologação).** A 3.5 separa interesse de intenção de compra, mantém o link bloqueado até a confirmação, corrige Stone fora do território, melhora produto/mídia/parcelamento/objeções, cria a administração de canais oficiais e entrega o motor próprio de homologação com 100 cenários, rubrica, verificações determinísticas, auditoria por IA, comparação e diagnóstico. A suíte está em 190/190, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A qualidade comercial com IA real ainda não foi medida; a bateria completa de 100 cenários não foi executada por falta de orçamento autorizado. A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.5.md`.
+**Etapa 3.5.1 — correção da homologação automatizada (candidata à homologação).** A revisão elimina o erro `Unrecognized key(s) in object: 'categoria'` na interface, substitui IDs manuais por seletores de conjuntos/prompts, registra a versão exata usada, esclarece o limite de chamadas por cenário, conta separadamente Maria/cliente/ferramentas/auditor, reforça o orçamento e apresenta a estimativa em US$. A suíte está em **198/198**, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A execução de 11/12/2026 usou mock local e mede o fluxo técnico; a qualidade comercial com IA real continua não medida. A bateria completa de 100 cenários não foi executada por falta de orçamento autorizado. O V3 permanece em rascunho, o 0800 continua inativo e a Etapa 4 segue proibida. O guia específico está em `docs/13-guia-3.5.1.md`.
+
+## Entregue na Etapa 3.5.1
+
+**Causa raiz.** O formulário da 3.5.0 guardava `form.categoria` (singular) e fazia `...form` no POST. O schema `configuracaoSchema` é `.strict()` e só aceita `categorias` (plural), então a API devolvia 422 antes de criar a execução. A validação tipada estava correta; faltava separar o estado da tela do contrato HTTP.
+
+**Payload explícito e testável.** `apps/web/src/pages/homologacao-payload.ts` monta o corpo campo a campo e valida nome, cenários, chamadas, orçamento, turnos e repetições em português. O schema estrito da API foi preservado. `tests/homologacao-351.test.ts` prova que o payload não contém `categoria`, que a API ainda recusa a chave e que a versão exata é registrada.
+
+**Seletores no lugar de UUIDs.** `GET /api/v1/homologacao/opcoes` devolve prompts com todas as versões e conjuntos ativos com código, versão, `publicado` e blocos. A tela mostra **V2 — blocos ativos** como padrão, **V3 — inteligência comercial v1 · rascunho · 6 blocos** e qualquer versão histórica para comparação. O texto confirma “nenhum rascunho é publicado por iniciar a bateria”.
+
+**Versão exata.** A execução grava `versaoPrompt`, `conjuntoCodigo`, `conjuntoVersao`, `conjuntoPublicado`, `promptNome`, `promptVersaoNumero`, `promptAtivo` e `versaoSistema=3.5.1`. A execução mockada registrou `v3_comercial v1`, rascunho, `base v1` ativa, sem publicar nada.
+
+**Limites e orçamento.** `maxChamadas` é por cenário (3 a 120; padrão 40). O diagnóstico separa `chamadasMaria`, `chamadasCliente`, `chamadasFerramenta` e `chamadasAuditor`, registra `limiteChamadasAtingido`, `orcamentoAtingido` e `custoAntesDaAuditoria`. O orçamento é checado antes do turno, depois da Maria e antes da auditoria; a auditoria é reservada. O teto é aplicado também dentro do turno: `processarTurno` recebe o saldo restante e interrompe extração, resposta, retentativas, continuações e ferramentas antes de ultrapassá-lo; cliente e auditor têm uma chamada reservada cada. `tests/homologacao-351.test.ts` cobre o teto rígido.
+
+**Estimativa em US$.** `POST /api/v1/homologacao/estimativa` calcula cenários × repetições × chamadas, tokens de entrada (limite de 4.000/chamada), saída configurada, custo em **US$**, fonte dos preços e limitação. A tela aplica 20% de margem ao orçamento. `R$` foi corrigido para `US$` na tela, na exportação Markdown, nas unidades de configuração e no comentário do cálculo.
+
+**Teste da interface.** A tela foi aberta no navegador e testada em carregamento, modalidades, categorias, cenários, V3 em rascunho, substituição de prompt, estimativa, validação, ausência de chave e execução mockada concluída. Evidências em `docs/evidencias/etapa-3.5.1-interface-*.png`, `etapa-3.5.1-smoke.txt` e `etapa-3.5.1-mock.txt`.
+
+**Testes.** A suíte passou de 190 para **198/198**, com oito testes novos: payload sem `categoria`, recusa da chave pela API, opções de prompts/conjuntos, estimativa US$ com 400 chamadas, recusa de menos de 3 chamadas, versão exata registrada, recusa sem chave em português e teto rígido de chamadas por turno. Typecheck e build passam.
 
 ## Entregue na Etapa 3.5
 

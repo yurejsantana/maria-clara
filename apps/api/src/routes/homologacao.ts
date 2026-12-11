@@ -6,7 +6,7 @@ import {
 import { auditoriaRepo, homologacaoRepo, inteligenciaRepo } from '@maria-clara/db';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { HttpError } from '../errors';
-import { iniciarExecucao, rodarExecucao } from '../homologacao/servico';
+import { estimarExecucao, iniciarExecucao, rodarExecucao } from '../homologacao/servico';
 
 const modalidade = z.enum(['rapido', 'intermediario', 'completo', 'personalizado']);
 const configuracaoSchema = z.object({
@@ -21,10 +21,18 @@ const configuracaoSchema = z.object({
   promptVersaoId: z.string().uuid().nullish(),
   limiteTurnos: z.number().int().min(1).max(20).default(8),
   repeticoes: z.number().int().min(1).max(3).default(1),
-  orcamentoMaximo: z.number().positive().max(1000).default(5),
-  maxChamadas: z.number().int().min(1).max(50).default(20),
+  orcamentoMaximo: z.number().positive().max(1000).default(15),
+  maxChamadas: z.number().int().min(3).max(120).default(40),
   versaoPrompt: z.string().trim().max(80).default('3.5.0'),
   condicoesComerciais: z.record(z.string(), z.unknown()).default({}),
+}).strict();
+
+const estimativaSchema = z.object({
+  modalidade: modalidade.default('rapido'),
+  categorias: z.array(z.enum(CATEGORIAS_HOMOLOGACAO as [string, ...string[]])).max(20).default([]),
+  cenarios: z.array(z.string().trim().min(1).max(120)).max(200).default([]),
+  repeticoes: z.number().int().min(1).max(3).default(1),
+  maxChamadas: z.number().int().min(3).max(120).default(40),
 }).strict();
 
 export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
@@ -40,6 +48,38 @@ export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
       dados, ip: request.ip,
     });
   };
+  app.get('/api/v1/homologacao/opcoes', { preHandler: somenteGestao }, async () => {
+    const [prompts, conjuntos] = await Promise.all([
+      inteligenciaRepo.listarPrompts(),
+      inteligenciaRepo.listarTodasVersoesConjuntos(),
+    ]);
+    const versoes = await Promise.all(prompts.map((prompt) => inteligenciaRepo.listarVersoes(prompt.id)));
+    return {
+      prompts: prompts.map((prompt, indice) => ({
+        id: prompt.id, nome: prompt.nome, escopo: prompt.escopo,
+        versaoAtiva: prompt.versao, versoes: (versoes[indice] ?? []).map((versao) => ({
+          id: versao.id, versao: versao.versao, ativa: versao.ativo, criadoEm: versao.criado_em,
+        })),
+      })),
+      conjuntos: conjuntos.map((conjunto) => ({
+        id: conjunto.id, codigo: conjunto.codigo, nome: conjunto.nome,
+        versaoId: conjunto.versao_id, versao: conjunto.versao,
+        publicado: conjunto.publicado, blocos: Array.isArray(conjunto.blocos) ? conjunto.blocos.length : 0,
+        criadoEm: conjunto.criado_em,
+      })),
+    };
+  });
+
+  app.post('/api/v1/homologacao/estimativa', { preHandler: somenteGestao }, async (request) => {
+    const dados = estimativaSchema.parse(request.body);
+    return {
+      estimativa: await estimarExecucao({
+        ...dados,
+        categorias: dados.categorias as never,
+      }),
+    };
+  });
+
   app.get('/api/v1/homologacao/catalogo', { preHandler: somenteGestao }, async () => {
     return {
       cenarios: CENARIOS_V3_5,
@@ -57,18 +97,32 @@ export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
     preHandler: somenteGestao,
   }, async (request, reply) => {
     const dados = configuracaoSchema.parse(request.body);
-    if (dados.conjuntoVersaoId && !await inteligenciaRepo.buscarConjuntoVersao(dados.conjuntoVersaoId)) {
+    const conjunto = dados.conjuntoVersaoId
+      ? await inteligenciaRepo.buscarConjuntoVersao(dados.conjuntoVersaoId) : null;
+    if (dados.conjuntoVersaoId && !conjunto) {
       throw new HttpError(404, 'Conjunto não encontrado', dados.conjuntoVersaoId, 'urn:maria-clara:nao-encontrado');
     }
-    if (dados.promptVersaoId && !await inteligenciaRepo.buscarVersao(dados.promptVersaoId)) {
+    const prompt = dados.promptVersaoId
+      ? await inteligenciaRepo.buscarVersao(dados.promptVersaoId) : null;
+    if (dados.promptVersaoId && !prompt) {
       throw new HttpError(404, 'Prompt não encontrado', dados.promptVersaoId, 'urn:maria-clara:nao-encontrado');
     }
+    const versaoPrompt = conjunto
+      ? `${conjunto.codigo} v${conjunto.versao}`
+      : prompt ? `${prompt.prompt_nome} v${prompt.versao}` : 'V2 — blocos ativos';
     try {
       const execucao = await iniciarExecucao({
         ...dados,
         categorias: dados.categorias as never,
         conjuntoVersaoId: dados.conjuntoVersaoId ?? null,
         promptVersaoId: dados.promptVersaoId ?? null,
+        versaoPrompt,
+        conjuntoCodigo: conjunto?.codigo ?? null,
+        conjuntoVersao: conjunto?.versao ?? null,
+        conjuntoPublicado: conjunto?.publicado ?? null,
+        promptNome: prompt?.prompt_nome ?? null,
+        promptVersaoNumero: prompt?.versao ?? null,
+        promptAtivo: prompt?.ativo ?? null,
       }, request.perfil.id);
       await registrar(request, 'homologacao.iniciar', execucao.id, { modalidade: execucao.modalidade });
       return reply.status(202).send({ execucao });
@@ -272,7 +326,7 @@ export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
       `- aprovados: ${execucao.aprovados}`,
       `- reprovados: ${execucao.reprovados}`,
       `- inconclusivos: ${execucao.inconclusivos}`,
-      `- custo estimado: r$ ${Number(execucao.custo_estimado).toFixed(4)}`,
+      `- custo estimado: US$ ${Number(execucao.custo_estimado).toFixed(4)}`,
       `- critérios atingidos: ${(execucao.resumo as { criterios?: { aprovado?: boolean } }).criterios?.aprovado ? 'sim' : 'não'}`,
       '',
       '| cenário | categoria | status | nota |',

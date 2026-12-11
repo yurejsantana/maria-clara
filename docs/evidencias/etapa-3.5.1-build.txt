@@ -1,0 +1,19 @@
+Etapa 3.5.1 — npm run build
+Data: 2026-12-11 22:39:05 +0000
+
+  dist/cli/seed.js.map     272.2kb
+  dist/cli/admin.js.map    249.1kb
+  dist/cli/migrate.js.map  247.0kb
+
+⚡ Done in 45ms
+
+> @maria-clara/worker@0.1.0 build
+> esbuild src/worker.ts --bundle --platform=node --format=esm --outdir=dist --sourcemap --external:pg --external:dotenv
+
+
+  dist/worker.js      110.8kb
+  dist/worker.js.map  289.5kb
+
+⚡ Done in 19ms
+
+EXIT=0

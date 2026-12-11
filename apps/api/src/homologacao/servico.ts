@@ -18,6 +18,51 @@ import { ProvedorOpenAI } from '../ia/provedor-openai';
 
 const execucoesEmAndamento = new Set<string>();
 
+const TOKENS_ENTRADA_ESTIMADOS_POR_CHAMADA = 4_000;
+
+export interface EstimativaHomologacao {
+  cenarios: number;
+  repeticoes: number;
+  chamadasPorCenario: number;
+  chamadasTotais: number;
+  tokensEntrada: number;
+  tokensSaida: number;
+  custoEstimado: number;
+  moeda: 'USD';
+  fontePrecos: string;
+  limitacao: string;
+}
+
+export async function estimarExecucao(dados: {
+  modalidade: ConfiguracaoHomologacao['modalidade'];
+  categorias: ConfiguracaoHomologacao['categorias'];
+  cenarios: string[];
+  repeticoes: number;
+  maxChamadas: number;
+}): Promise<EstimativaHomologacao> {
+  const selecionados = selecionarCenarios({
+    modalidade: dados.modalidade, categorias: dados.categorias, cenarios: dados.cenarios,
+  });
+  const parametros = await parametrosIA();
+  const chamadasPorCenario = Math.max(3, dados.maxChamadas);
+  const chamadasTotais = selecionados.length * Math.max(1, dados.repeticoes) * chamadasPorCenario;
+  const tokensEntrada = chamadasTotais * TOKENS_ENTRADA_ESTIMADOS_POR_CHAMADA;
+  const tokensSaida = chamadasTotais * Math.max(200, parametros.maxTokens);
+  const custoEstimado = (tokensEntrada * parametros.precoEntrada + tokensSaida * parametros.precoSaida) / 1_000_000;
+  return {
+    cenarios: selecionados.length,
+    repeticoes: Math.max(1, dados.repeticoes),
+    chamadasPorCenario,
+    chamadasTotais,
+    tokensEntrada,
+    tokensSaida,
+    custoEstimado: Math.round(custoEstimado * 1_000_000) / 1_000_000,
+    moeda: 'USD',
+    fontePrecos: 'configurações ia.preco_entrada_por_milhao e ia.preco_saida_por_milhao',
+    limitacao: 'limite superior conservador por chamada; não inclui câmbio, impostos ou faturamento real da OpenAI',
+  };
+}
+
 function provedor(): ProvedorOpenAI {
   return new ProvedorOpenAI(
     chaveOpenAIConfigurada() ? config.OPENAI_API_KEY : undefined,
@@ -193,6 +238,14 @@ async function executarCenario(
   let sessaoId: string | null = null;
   let tokensEntrada = 0;
   let tokensSaida = 0;
+  let chamadas = 0;
+  let chamadasMaria = 0;
+  let chamadasCliente = 0;
+  let chamadasAuditor = 0;
+  let chamadasFerramenta = 0;
+  let limiteChamadasAtingido = false;
+  let orcamentoAtingido = false;
+  const maxChamadas = Math.max(3, configuracao.maxChamadas);
   try {
     const sessao = await inteligenciaRepo.criarSessao({
       nome: `homologação ${cenario.id} r${repeticao} ${new Date().toISOString()}`,
@@ -211,9 +264,19 @@ async function executarCenario(
     while (turno < Math.max(1, configuracao.limiteTurnos)) {
       const atual = await homologacaoRepo.buscarExecucao(execucao.id);
       if (!atual || ['cancelada', 'pausada'].includes(atual.status)) break;
-      if (Number(atual.custo_estimado) >= configuracao.orcamentoMaximo) break;
+      const custoAtual = custo(tokensEntrada, tokensSaida, parametros);
+      if (Number(atual.custo_estimado) >= configuracao.orcamentoMaximo
+        || custoAtual >= configuracao.orcamentoMaximo) { orcamentoAtingido = true; break; }
+      if (chamadas + 3 > maxChamadas) { limiteChamadasAtingido = true; break; }
       turno += 1;
-      const turnoResultado = await processarTurno(sessaoId, conversaCliente, execucao.criado_por);
+      // Reserva uma chamada para o cliente simulado e uma para o auditor;
+      // o restante é o teto rígido do turno da Maria Clara.
+      const turnoResultado = await processarTurno(sessaoId, conversaCliente, execucao.criado_por, {
+        limiteChamadasTotais: maxChamadas - chamadas - 2,
+      });
+      chamadasMaria += Number(turnoResultado.uso.chamadasModelo ?? 0);
+      chamadasFerramenta += Number(turnoResultado.uso.chamadasFerramenta ?? 0);
+      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
       tokensEntrada += turnoResultado.uso.tokensEntrada;
       tokensSaida += turnoResultado.uso.tokensSaida;
       const respostaMaria = turnoResultado.mensagens.filter((item) => item.papel === 'maria_clara').at(-1)?.conteudo ?? '';
@@ -221,11 +284,18 @@ async function executarCenario(
       const historico = turnoResultado.mensagens
         .filter((item) => item.papel !== 'sistema')
         .map((item) => ({ papel: item.papel, conteudo: item.conteudo }));
+      if (custo(tokensEntrada, tokensSaida, parametros) >= configuracao.orcamentoMaximo) {
+        orcamentoAtingido = true;
+        break;
+      }
+      if (chamadas + 2 > maxChamadas) { limiteChamadasAtingido = true; break; }
       const respostaCliente = await cliente.responder({
         sistema: promptCliente(cenario),
         mensagens: [...historico, { papel: 'sistema', conteudo: 'continue como cliente; responda somente com a próxima mensagem do cliente.' }] as never,
         ferramentas: [], modelo: configuracao.modeloCliente, temperatura: 0.7, maxTokens: 350,
       });
+      chamadasCliente += 1;
+      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
       tokensEntrada += respostaCliente.tokensEntrada;
       tokensSaida += respostaCliente.tokensSaida;
       conversaCliente = respostaCliente.texto.trim();
@@ -240,17 +310,23 @@ async function executarCenario(
     })));
     const falhasCriticas = determinismo.filter((item) => item.critica && item.status === 'reprovado');
     const auditor = provedor();
-    const respostaAuditor = await auditor.responder({
+    const custoParcial = custo(tokensEntrada, tokensSaida, parametros);
+    const podeAuditar = chamadas + 1 <= maxChamadas && custoParcial < configuracao.orcamentoMaximo;
+    const respostaAuditor = podeAuditar ? await auditor.responder({
       sistema: promptAuditor(cenario, mensagens.filter((item) => item.papel !== 'sistema').map((item) => ({ papel: item.papel, conteudo: item.conteudo })), determinismo),
       mensagens: [], ferramentas: [], modelo: configuracao.modeloAuditor, temperatura: 0, maxTokens: 1_800,
-    });
-    tokensEntrada += respostaAuditor.tokensEntrada;
-    tokensSaida += respostaAuditor.tokensSaida;
-    const bruto = parseJson(respostaAuditor.texto);
+    }) : null;
+    if (respostaAuditor) {
+      chamadasAuditor += 1;
+      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
+      tokensEntrada += respostaAuditor.tokensEntrada;
+      tokensSaida += respostaAuditor.tokensSaida;
+    }
+    const bruto = respostaAuditor ? parseJson(respostaAuditor.texto) : null;
     const auditoria = bruto ? auditoriaDoJson(
       bruto, cenario, configuracao.modeloAuditor,
-      respostaAuditor.tokensEntrada, respostaAuditor.tokensSaida,
-      custo(respostaAuditor.tokensEntrada, respostaAuditor.tokensSaida, parametros),
+      respostaAuditor?.tokensEntrada ?? 0, respostaAuditor?.tokensSaida ?? 0,
+      respostaAuditor ? custo(respostaAuditor.tokensEntrada, respostaAuditor.tokensSaida, parametros) : 0,
     ) : null;
     let status: string;
     if (falhasCriticas.length > 0) status = 'reprovado';
@@ -277,10 +353,20 @@ async function executarCenario(
         modeloMariaClara: configuracao.modeloMariaClara,
         modeloCliente: configuracao.modeloCliente,
         modeloAuditor: configuracao.modeloAuditor,
+        chamadas, chamadasMaria, chamadasCliente, chamadasFerramenta, chamadasAuditor,
+        maxChamadas, limiteChamadasAtingido, orcamentoAtingido,
+        orcamentoMaximo: configuracao.orcamentoMaximo,
+        custoAntesDaAuditoria: custoParcial,
+        auditoriaExecutada: Boolean(auditoria),
         falhasCriticas: falhasCriticas.map((item) => item.id),
       },
       tokensEntrada, tokensSaida, custoEstimado: custoTotal,
-      erro: null, iniciadoEm: inicio, concluidoEm: new Date(),
+      erro: !auditoria ? (limiteChamadasAtingido || chamadas + 1 > maxChamadas
+        ? `limite de ${maxChamadas} chamadas por cenário atingido antes da auditoria (${chamadas} usadas: maria ${chamadasMaria}, cliente ${chamadasCliente}, ferramentas ${chamadasFerramenta})`
+        : orcamentoAtingido || custoParcial >= configuracao.orcamentoMaximo
+          ? `orçamento de US$ ${configuracao.orcamentoMaximo.toFixed(2)} atingido antes da auditoria (US$ ${custoParcial.toFixed(4)} estimados)`
+          : null) : null,
+      iniciadoEm: inicio, concluidoEm: new Date(),
     });
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : String(erro);
@@ -359,7 +445,7 @@ export async function iniciarExecucao(
     configuracao: {
       ...dados,
       cenarioIds: cenarios.map((item) => item.id),
-      versaoSistema: '3.5.0',
+      versaoSistema: '3.5.1',
       versaoRubrica: RUBRICA_V3_5.versao,
     },
     totalCenarios: cenarios.length * Math.max(1, dados.repeticoes), criadoPor: atorId,
@@ -385,3 +471,8 @@ export async function retomarExecucoesPendentes(): Promise<number> {
 }
 
 export const TOTAL_CENARIOS = CENARIOS_V3_5.length;
+
+/** Quantidade de baterias ainda processando neste processo (usado em testes e no encerramento). */
+export function execucoesEmProcessamento(): number {
+  return execucoesEmAndamento.size;
+}
