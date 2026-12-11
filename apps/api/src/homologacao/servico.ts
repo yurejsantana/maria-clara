@@ -314,7 +314,16 @@ async function executarCenario(
     const podeAuditar = chamadas + 1 <= maxChamadas && custoParcial < configuracao.orcamentoMaximo;
     const respostaAuditor = podeAuditar ? await auditor.responder({
       sistema: promptAuditor(cenario, mensagens.filter((item) => item.papel !== 'sistema').map((item) => ({ papel: item.papel, conteudo: item.conteudo })), determinismo),
-      mensagens: [], ferramentas: [], modelo: configuracao.modeloAuditor, temperatura: 0, maxTokens: 1_800,
+      mensagens: [
+  {
+    papel: 'cliente',
+    conteudo: 'avalie a conversa fornecida conforme a rubrica e retorne o resultado em JSON.',
+  },
+],
+ferramentas: [],
+modelo: configuracao.modeloAuditor,
+temperatura: 0,
+maxTokens: 1_800,
     }) : null;
     if (respostaAuditor) {
       chamadasAuditor += 1;
