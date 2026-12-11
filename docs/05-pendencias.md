@@ -23,7 +23,7 @@ O app da Meta precisa de revisão para os escopos `whatsapp_business_messaging` 
 | 8 | Responsável por aprovar versões de prompt | Governança da inteligência | Etapa 4 | Pendente |
 | 9 | Posição sobre uso de áudio nas respostas | Custo de TTS e experiência | Etapa 9 | Pendente |
 
-A revisão 3.4.1 está concluída tecnicamente no modo simulado. Falta repetir a conversa obrigatória com o GPT-4.1 Mini real no Railway e avaliar naturalidade, objeções e avanço para fechamento. Essa homologação é uma validação da qualidade, não uma informação comercial a preencher.
+A revisão 3.4.2 está concluída tecnicamente no modo simulado. Falta repetir a conversa obrigatória com o GPT-4.1 Mini real no Railway, usando um link de checkout real da Ton com os parâmetros completos, e avaliar naturalidade, objeções e avanço para fechamento. Se o link real tiver parâmetros voláteis por sessão, a operação precisará definir uma política de parâmetros permitidos antes da homologação. Essa validação é de qualidade e segurança do link, não uma informação comercial a preencher.
 
 ## Comercial Ton
 

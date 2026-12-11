@@ -1,10 +1,22 @@
 # Estado do projeto
 
-Atualizado em: 2026-12-09
+Atualizado em: 2026-12-10
 
 ## Fase atual
 
-**Etapa 3.4.1 — revisão corretiva da Inteligência Comercial V3 (candidata à homologação).** A 3.4 entregou os fluxos V3, mas a qualidade comercial ficou abaixo do esperado. A 3.4.1 corrigiu a causa técnica: a T3 Smart não era sugerida sem o cliente repetir o modelo, a ferramenta de preço dependia desse modelo, a permissão de preço era calculada antes da oferta e a autorização do validador só conhecia ofertas legadas. O V3 passou a ler `condicoes_fluxo` como fonte única. A suíte está em 170/170, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.1.md`.
+**Etapa 3.4.2 — correção do validador de links comerciais (candidata à homologação).** A 3.4.1 foi reprovada na homologação porque um link real da Ton, com parâmetros longos, foi rejeitado como `contato_nao_autorizado` e teve números mascarados como cartão. A 3.4.2 separa a validação de links da proteção de dados sensíveis, compara a URL completa e faz confirmações como “Quero sim” avançarem para a condição. A suíte está em 179/179, typecheck e build passam. **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A Etapa 4 continua proibida. O guia específico está em `docs/13-guia-3.4.2.md`.
+
+## Entregue na Etapa 3.4.2
+
+**Validação de links.** `normalizarUrl` passou a incluir query e fragmento. O link autorizado é comparado pelo endereço completo; alterar `utm_campaign`, trocar o cupom codificado no `redirect` ou acrescentar um parâmetro faz o link deixar de ser autorizado. Links fora da lista continuam bloqueados.
+
+**Contatos e dados sensíveis.** `validarContatos` roda sobre o texto sem URLs, e a expressão de telefone ganhou limites de dígito. Números de rastreamento, atribuição e campanha dentro do link não são mais lidos como telefone. `mascararDadosSensiveis` preserva URLs inteiras e continua mascarando CPF, CNPJ, cartão, CVV e senha no texto conversacional e nos logs.
+
+**Continuidade comercial.** O simulador reconhece confirmações afirmativas quando o objetivo pendente é apresentar condição. “Quero sim”, “Pode mandar”, “Sim”, “Manda aí”, “Pode ser”, “Claro”, “Beleza”, “Quero ver”, “Gostaria” e “Ok” apresentam tabela, desconto, final, parcelas e link sem repetir a pergunta. A apresentação foi centralizada em `respostaComCondicao`.
+
+**Documentação.** O guia da 3.4.1 foi corrigido: condições V3 ficam em **Maria Clara → Condições V3**, não no Catálogo. O guia da 3.4.2 registra o link completo, as variantes de confirmação e o procedimento de rollback.
+
+**Testes.** A suíte passou de 170 para **179/179**. Oito testes puros cobrem link complexo, preservação da URL, parâmetro alterado, telefone, CPF/cartão, link não autorizado e confirmações. Um teste integrado reproduz a conversa com T3 Smart a R$ 194,88, 25%, R$ 146,16, 12x, link complexo e “Quero sim.”, sem resposta segura, bloqueios ou respostas rejeitadas. A qualidade do GPT-4.1 Mini real continua sem medição e **não** foi declarada aprovada.
 
 ## Entregue na Etapa 3.4.1
 
@@ -38,7 +50,7 @@ Atualizado em: 2026-12-09
 
 **Correções durante a bateria.** Eventos comerciais passaram a participar da mesma transação do pedido; datas `date` do PostgreSQL passaram a ser normalizadas antes da comparação de vigência; a busca de produto prioriza código/nome exatos para não confundir T3 com T3 Smart; a extração simulada reconhece “estou abrindo uma loja”.
 
-**Testes.** A suíte da 3.4 fechou em **165/165**; após a revisão 3.4.1 está em 170/170. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados (17, 19, 20, 21 e 24), por dependerem de LLM real ou fixture comercial oficial. Typecheck e build retornam EXIT=0. A qualidade comercial **não** está aprovada: depende da homologação humana.
+**Testes.** A suíte da 3.4 fechou em **165/165**; após as revisões 3.4.1 e 3.4.2 está em 179/179. A bateria de 50 cenários registrou 45 aprovados, 0 falhas e 5 não executados (17, 19, 20, 21 e 24), por dependerem de LLM real ou fixture comercial oficial. Typecheck e build retornam EXIT=0. A qualidade comercial **não** está aprovada: depende da homologação humana.
 
 ## Entregue na Etapa 3.3
 
@@ -133,6 +145,12 @@ Atualizado em: 2026-12-09
 
 | Evidência | Arquivo |
 |---|---|
+| Guia da Etapa 3.4.2 | [`13-guia-3.4.2.md`](13-guia-3.4.2.md) |
+| Diagnóstico de causas da Etapa 3.4.2 | [`etapa-3.4.2-diagnostico-causas.md`](etapa-3.4.2-diagnostico-causas.md) |
+| Relatório da Etapa 3.4.2 | [`etapa-3.4.2-relatorio.md`](etapa-3.4.2-relatorio.md) |
+| Conversa obrigatória da Etapa 3.4.2 | [`evidencias/etapa-3.4.2-conversa.md`](evidencias/etapa-3.4.2-conversa.md) |
+| Saída final de `npm test` (179/179) | [`evidencias/etapa-3.4.2-testes.txt`](evidencias/etapa-3.4.2-testes.txt) |
+| Typecheck e build da Etapa 3.4.2 | [`evidencias/etapa-3.4.2-typecheck.txt`](evidencias/etapa-3.4.2-typecheck.txt) e [`evidencias/etapa-3.4.2-build.txt`](evidencias/etapa-3.4.2-build.txt) |
 | Guia da Etapa 3.4.1 | [`13-guia-3.4.1.md`](13-guia-3.4.1.md) |
 | Diagnóstico de causas da Etapa 3.4.1 | [`etapa-3.4.1-diagnostico-causas.md`](etapa-3.4.1-diagnostico-causas.md) |
 | Relatório da Etapa 3.4.1 | [`etapa-3.4.1-relatorio.md`](etapa-3.4.1-relatorio.md) |
@@ -213,10 +231,10 @@ A suíte completa continua passando: autenticação local, RLS, configurações,
 | Primeiro login real pelo Supabase e vínculo do administrador | O código do painel e da API está pronto; falta configurar o projeto e validar com credenciais reais | Homologação |
 | Número e token do WhatsApp Business | Integração real | Etapa 5 |
 | Chave da OpenAI e validação do modelo real | O modo simulado cobre desenvolvimento e testes; a qualidade do modelo real não foi validada | Atendimento real |
-| Homologação real da Etapa 3.4.1 pelo proprietário | A conversa obrigatória foi validada no modo simulado com T3 Smart, 25%, R$ 143,91, 12x e link; falta repetir com GPT-4.1 Mini real no Railway e avaliar naturalidade, objeções e fechamento | Aceite da etapa |
+| Homologação real da Etapa 3.4.2 pelo proprietário | A conversa obrigatória foi validada no modo simulado com link complexo, T3 Smart, 25%, R$ 146,16, 12x e “Quero sim.”; falta repetir com GPT-4.1 Mini real no Railway, usar um link real da operação e avaliar naturalidade, objeções e fechamento | Aceite da etapa |
 | Link do banco de currículos e valores definitivos de desconto, parcelamento e cadência | Parâmetros parametrizáveis; nenhum valor definitivo foi inventado | Definição pela operação |
 
-A homologação real da 3.4.1 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
+A homologação real da 3.4.2 é necessária antes de qualquer avanço. A Etapa 4 permanece proibida até aprovação explícita do proprietário.
 
 ## Limitações conhecidas
 

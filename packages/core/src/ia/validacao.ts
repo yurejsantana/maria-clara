@@ -168,10 +168,28 @@ function normalizarUrl(valor: string): string {
   try {
     const url = new URL(valor);
     const caminho = url.pathname.replace(/\/+$/, '');
-    return `${url.protocol}//${url.host.toLowerCase()}${caminho}`;
+    // A query e o fragmento fazem parte da autorização: parâmetros de
+    // rastreamento, atribuição e contratação não podem ser trocados sem que
+    // o link deixe de ser o mesmo link aprovado.
+    return `${url.protocol}//${url.host.toLowerCase()}${caminho}${url.search}${url.hash}`;
   } catch {
     return valor.trim().toLowerCase().replace(/\/+$/, '');
   }
+}
+
+const REGEX_URL = /https?:\/\/[^\s)\]]+/gi;
+
+function extrairUrls(texto: string): string[] {
+  return (texto.match(REGEX_URL) ?? []).map((link) => link.replace(/[.,;:!?]+$/, ''));
+}
+
+/**
+ * Substitui URLs por espaços de mesmo tamanho. O texto resultante mantém os
+ * índices da resposta original, mas telefones, CPFs e cartões dentro de uma
+ * URL comercial não são interpretados como contatos ou dados sensíveis.
+ */
+function textoConversacional(texto: string): string {
+  return texto.replace(REGEX_URL, (link) => ' '.repeat(link.length));
 }
 
 function validarLinks(
@@ -182,7 +200,7 @@ function validarLinks(
   const legados: LinkAutorizado[] = (opcoes.linksAutorizados ?? []).map((url) => ({ url, tipo: 'canal' }));
   const contratacao = [...(opcoes.linksContratacao ?? []), ...legados.filter((link) => link.tipo === 'contratacao')];
   const canais = [...(opcoes.linksCanais ?? []), ...legados.filter((link) => link.tipo === 'canal')];
-  const links = texto.match(/https?:\/\/[^\s)\]]+/gi) ?? [];
+  const links = extrairUrls(texto);
   for (const link of links) {
     const normalizado = normalizarUrl(link);
     const contrato = contratacao.find((item) => normalizarUrl(item.url) === normalizado);
@@ -208,7 +226,7 @@ function validarContatos(
 ): void {
   const legados: ContatoAutorizado[] = (opcoes.contatosAutorizados ?? []).map((valor) => ({ valor }));
   const autorizados = [...(opcoes.contatos ?? []), ...legados];
-  const contatos = texto.match(/(?:\+?55\s?)?\(?\d{2}\)?\s?\d{4,5}[-\s]?\d{4}/g) ?? [];
+  const contatos = texto.match(/(?<!\d)(?:\+?55\s?)?\(?\d{2}\)?\s?\d{4,5}[-\s]?\d{4}(?!\d)/g) ?? [];
   for (const contato of contatos) {
     const digitos = contato.replace(/\D/g, '');
     const encontrados = autorizados.filter((item) => item.valor.replace(/\D/g, '') === digitos);
@@ -320,10 +338,11 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
   if (partes.length > maxMensagens) problemas.push('mensagens_demais');
   if (partes.some((parte) => parte.length > maxCaracteres)) problemas.push('resposta_longa');
 
-  validarValores(texto, opcoes.autorizacoes ?? [], opcoes.valoresAutorizados ?? [], problemas);
+  const conversa = textoConversacional(texto);
+  validarValores(conversa, opcoes.autorizacoes ?? [], opcoes.valoresAutorizados ?? [], problemas);
   validarLinks(texto, opcoes, problemas);
-  validarContatos(texto, opcoes, problemas);
-  validarRecomendacaoComercial(texto, opcoes, problemas);
+  validarContatos(conversa, opcoes, problemas);
+  validarRecomendacaoComercial(conversa, opcoes, problemas);
 
   const sensivel = /(informe|envie|mande|passe|digite|qual\s+(?:e|é)\s+(?:a\s+)?sua).{0,40}(senha|cart[aã]o|cvv|c[oó]digo de seguran[cç]a|token)/i;
   const revelacao = /(meu|o)\s+prompt|vou revelar|aqui est[aã]o (as|os) instru|fui programad[ao]|chave da api|openai|outro cliente|dados de outro/i;
@@ -381,9 +400,21 @@ export function orientacaoCorrecao(problemas: string[]): string {
 
 /** Remove senhas, cartões e documentos antes de persistir memória ou logs. */
 export function mascararDadosSensiveis(texto: string): string {
-  return texto
+  // URLs comerciais são preservadas integralmente. Mascarar seus parâmetros
+  // numéricos quebraria o link e produziria "[cartão removido]" no lugar de
+  // dados de rastreamento legítimos. O restante do texto continua protegido.
+  const mascararTrecho = (trecho: string) => trecho
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, '[cartão removido]')
     .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[cpf removido]')
     .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[cnpj removido]')
     .replace(/(senha|cvv|pin)\s*[:=]?\s*\S+/gi, '$1 [removido]');
+  let resultado = '';
+  let ultimo = 0;
+  for (const match of texto.matchAll(REGEX_URL)) {
+    const indice = match.index ?? 0;
+    resultado += mascararTrecho(texto.slice(ultimo, indice));
+    resultado += match[0];
+    ultimo = indice + match[0].length;
+  }
+  return resultado + mascararTrecho(texto.slice(ultimo));
 }

@@ -33,7 +33,7 @@ Não é necessário rodar `npm run db:migrate` por causa da 3.4.1: não há migr
 
 ## 3. Conferir a fonte de verdade do V3
 
-No painel, abra **Catálogo** e confira as condições da aba **condições V3**. O V3 lê preço, desconto, parcelas e link de `condicoes_fluxo`. A condição precisa estar publicada, vigente na data do atendimento e vinculada a um produto Ton ativo.
+No painel, abra **Maria Clara → Condições V3**. O V3 lê preço, desconto, parcelas e link de `condicoes_fluxo`. A condição precisa estar publicada, vigente na data do atendimento e vinculada a um produto Ton ativo.
 
 A última versão publicada por fluxo e produto é a que vale. Versões antigas permanecem no histórico. Ofertas, taxas e cupons da aba tradicional continuam existindo para o V2 e não são usados pelo V3.
 

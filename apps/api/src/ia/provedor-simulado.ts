@@ -91,11 +91,26 @@ function reais(valor: unknown): string {
   });
 }
 
+function respostaComCondicao(
+  preco: Record<string, unknown> | null,
+  link: Record<string, unknown> | null,
+): string | null {
+  if (!preco || numero(preco.valorTabela) === null) return null;
+  const partes = [`a ${String(preco.produto ?? 'máquina ton')} está com tabela de ${reais(preco.valorTabela)}.`];
+  if (numero(preco.valorFinal) !== null) {
+    partes.push(`com ${numero(preco.descontoPercentual) ?? 0}% de desconto, o valor final fica ${reais(preco.valorFinal)}, em até ${numero(preco.parcelasMax) ?? 12}x.`);
+  }
+  if (link?.url) partes.push(`o link oficial é ${String(link.url)}`);
+  partes.push('qual forma de pagamento você prefere: pix ou cartão?');
+  return partes.join(' ');
+}
+
 export function respostaSimulada(mensagem: string, sistema: string): string {
   const normal = mensagem.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const contexto = contextoDoPrompt(sistema);
   const fatos = (contexto.fatos ?? {}) as Record<string, unknown>;
   const avaliacao = (contexto.contexto ?? {}) as Record<string, unknown>;
+  const contextoV3 = (contexto.contextoV3 ?? {}) as Record<string, unknown>;
   const classificacao = (avaliacao.classificacao ?? {}) as Record<string, unknown>;
   const territorio = (avaliacao.territorio ?? {}) as Record<string, unknown>;
   const intencao = (avaliacao.intencao ?? {}) as Record<string, unknown>;
@@ -119,19 +134,18 @@ export function respostaSimulada(mensagem: string, sistema: string): string {
   if (normal.length < 24 && /(bom dia|boa tarde|boa noite|^oi|^ola|^e ai)/.test(normal)) {
     return `${saudacao} eu sou a maria clara, assistente virtual da operação. você está pensando em ton, stone ou os dois?`;
   }
+  const confirmacao = /^(sim|quero sim|quero|pode mandar|manda ai|manda|mande|pode ser|claro|beleza|quero ver|gostaria|ok)\b/.test(normal.trim());
+  const objetivo = String(contextoV3.objetivoPendente ?? avaliacao.objetivoPendente ?? '');
+  if (confirmacao && objetivo.includes('apresentar_condicao')) {
+    return respostaComCondicao(preco, link)
+      ?? 'certo. vou confirmar a condição vigente da t3 smart e já te passo os valores.';
+  }
   if (/(vou pensar|depois eu vejo|mais tarde)/.test(normal)) {
     return 'claro, sem pressa. quer que eu deixe registrado um retorno em até 48 horas ou prefere falar com uma pessoa da operação?';
   }
   if (/(taxa|percentual|quanto (?:fica|custa)|maquininha|maquina|preco|valor)/.test(normal)) {
-    if (preco && numero(preco.valorTabela) !== null) {
-      const partes = [`a ${String(preco.produto ?? 'máquina ton')} está com tabela de ${reais(preco.valorTabela)}.`];
-      if (numero(preco.valorFinal) !== null) {
-        partes.push(`com ${numero(preco.descontoPercentual) ?? 0}% de desconto, o valor final fica ${reais(preco.valorFinal)}, em até ${numero(preco.parcelasMax) ?? 12}x.`);
-      }
-      if (link?.url) partes.push(`o link oficial é ${String(link.url)}`);
-      partes.push('qual forma de pagamento você prefere: pix ou cartão?');
-      return partes.join(' ');
-    }
+    const comCondicao = respostaComCondicao(preco, link);
+    if (comCondicao) return comCondicao;
     if (avaliacao.podeApresentarOferta !== true) {
       return 'antes de eu falar de condições, preciso entender um pouco melhor o seu negócio. qual faturamento você espera faturar por mês?';
     }
