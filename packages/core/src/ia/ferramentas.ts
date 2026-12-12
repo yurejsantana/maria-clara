@@ -45,7 +45,7 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_produtos',
-    description: 'Lista produtos ativos, características e benefícios para informação geral. Não retorna preços, taxas, cupons nem links.',
+    description: 'Lista produtos ativos com características, benefícios, diferenciais, fotos/mídias cadastradas e garantia (somente quando autorizada). Não retorna preços, taxas, cupons nem links.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { marca: { type: 'string', enum: ['ton', 'stone'] }, termo: { type: 'string' } },
@@ -91,7 +91,7 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_canais_oficiais',
-    description: 'Retorna somente canais oficiais ativos e validados, com finalidade e contexto de uso.',
+    description: 'Retorna somente canais oficiais ativos e validados, com finalidade e contexto de uso. Aceita marca (ton/stone), tipo (suporte, comercial, atendimento, relacionamento, whatsapp) e contexto. Se retornar vazio, nunca invente telefone ou 0800.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: {
@@ -104,10 +104,14 @@ export const FERRAMENTAS_IA = [
   {
     type: 'function',
     name: 'consultar_preco_publico',
-    description: 'Consulta a condição pública do modelo Ton recomendado ou informado. Devolve tabela e, quando a oferta estiver autorizada, desconto, valor final e parcelas. Sem produto, usa a recomendação padrão do backend.',
+    description: 'Consulta a condição pública canônica do modelo Ton recomendado ou informado. Passe o código ou nome do modelo (ex.: t3_smart, T3 Smart, T3, T2, T1) em codigo/modelo/produto; nunca passe apenas o nome da marca ("ton"). Sem modelo, usa a recomendação padrão do backend.',
     parameters: {
       type: 'object', additionalProperties: false,
-      properties: { produto: { type: 'string' }, modelo: { type: 'string' } },
+      properties: {
+        codigo: { type: 'string', description: 'Código do modelo (ex.: t3_smart, t3, t2, t1)' },
+        modelo: { type: 'string', description: 'Nome do modelo (ex.: T3 Smart, T3, T2, T1)' },
+        produto: { type: 'string', description: 'ID, código ou nome do produto (não use apenas a marca)' },
+      },
     },
   },
   {

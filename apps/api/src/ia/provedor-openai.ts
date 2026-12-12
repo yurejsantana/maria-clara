@@ -106,10 +106,17 @@ export class ProvedorOpenAI implements ProvedorIA {
   }
 
   async responder(chamada: ChamadaProvedor): Promise<RespostaProvedor> {
-    const entrada: unknown[] = chamada.mensagens.map((mensagem) => ({
-      role: mensagem.papel === 'maria_clara' ? 'assistant' : 'user',
-      content: mensagem.conteudo,
-    }));
+    const entrada: unknown[] = chamada.mensagens.map((mensagem) => {
+      let role: 'user' | 'assistant';
+      if (chamada.inverterPapeis) {
+        // Perspectiva do cliente simulado: falas da Maria Clara entram como "user"
+        // (a atendente falando com o cliente) e falas anteriores do cliente como "assistant".
+        role = mensagem.papel === 'cliente' ? 'assistant' : 'user';
+      } else {
+        role = mensagem.papel === 'maria_clara' ? 'assistant' : 'user';
+      }
+      return { role, content: mensagem.conteudo };
+    });
     if (chamada.correcao) {
       entrada.push({
         role: 'user',
@@ -128,16 +135,30 @@ export class ProvedorOpenAI implements ProvedorIA {
       }
     }
 
-    const dados = await this.chamar({
+    const corpo: Record<string, unknown> = {
       model: chamada.modelo,
       instructions: chamada.sistema,
       input: entrada,
-      tools: chamada.ferramentas,
-      tool_choice: 'auto',
       temperature: chamada.temperatura,
       max_output_tokens: chamada.maxTokens,
       store: false,
-    });
+    };
+    if (Array.isArray(chamada.ferramentas) && chamada.ferramentas.length > 0) {
+      corpo.tools = chamada.ferramentas;
+      corpo.tool_choice = 'auto';
+    }
+    if (chamada.jsonSchema) {
+      corpo.text = {
+        format: {
+          type: 'json_schema',
+          name: chamada.jsonSchema.nome,
+          strict: true,
+          schema: chamada.jsonSchema.schema,
+        },
+      };
+    }
+
+    const dados = await this.chamar(corpo);
 
     const ferramentas: FerramentaChamada[] = [];
     for (const item of dados.output ?? []) {
@@ -207,8 +228,9 @@ export class ProvedorOpenAI implements ProvedorIA {
         resposta.status, entrada, saida);
     }
     if (dados.status === 'incomplete' || dados.incomplete_details?.reason) {
+      const parcial = extrairTexto(dados).slice(0, 500);
       throw new ErroProvedorIA('RESPOSTA_INCOMPLETA',
-        `A OpenAI retornou uma resposta incompleta: ${dados.incomplete_details?.reason ?? 'sem motivo'}`,
+        `A OpenAI retornou uma resposta incompleta: ${dados.incomplete_details?.reason ?? 'sem motivo'}${parcial ? ` | parcial: ${parcial}` : ''}`,
         502, entrada, saida);
     }
     return dados;

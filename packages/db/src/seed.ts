@@ -3,6 +3,7 @@ import path from 'node:path';
 import { BLOCOS_PROMPT_V3, normalizarTexto } from '@maria-clara/core';
 import { getPool, query } from './client';
 import { garantirConjuntoV3 } from './repos/inteligencia';
+import { sincronizarCatalogoLegado } from './repos/catalogo';
 
 const ARQUIVO_MUNICIPIOS = process.env.MUNICIPIOS_FILE
   ?? path.resolve(process.cwd(), 'db/data/municipios.csv');
@@ -94,6 +95,7 @@ export async function carregarSeed(): Promise<void> {
   const sql = await readFile(ARQUIVO_SEED, 'utf8');
   await query(sql);
   await garantirPromptsV3();
+  await sincronizarCatalogoLegado();
 }
 
 export async function garantirPromptsV3(): Promise<void> {

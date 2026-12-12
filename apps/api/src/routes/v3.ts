@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { auditoriaRepo, pedidosRepo, produtosRepo, v3Repo } from '@maria-clara/db';
+import { auditoriaRepo, catalogoRepo, pedidosRepo, produtosRepo, v3Repo } from '@maria-clara/db';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { HttpError } from '../errors';
 
@@ -14,8 +14,8 @@ const condicaoSchema = z.object({
   freteGratis: z.boolean().default(false),
   prazoMinDias: z.number().int().min(0).nullable(),
   prazoMaxDias: z.number().int().min(0).nullable(),
-  linkContratacao: z.string().url().max(500).nullable(),
-  linkCartao: z.string().url().max(500).nullable(),
+  linkContratacao: z.string().url().max(10000).refine((v) => /^https?:\/\//i.test(v), 'Informe um link http:// ou https:// válido').nullable(),
+  linkCartao: z.string().url().max(10000).refine((v) => /^https?:\/\//i.test(v), 'Informe um link http:// ou https:// válido').nullable(),
   pixChaveMascarada: z.string().max(120).nullable(),
   pixBeneficiario: z.string().max(200).nullable(),
   territorio: z.array(z.string().trim().min(2).max(120)).max(20).default([]),
@@ -69,6 +69,40 @@ export async function rotasV3(app: FastifyInstance): Promise<void> {
       if (!produto) throw new HttpError(422, 'Produto inválido', 'Produto não encontrado', 'urn:maria-clara:validacao');
     }
     const condicao = await v3Repo.salvarCondicaoFluxo({ ...dados, criadoPor: request.perfil.id });
+    if (dados.produtoId) {
+      const conflitos = (await catalogoRepo.listarConflitos('pendente'))
+        .filter((item) => item.produto_id === dados.produtoId && item.modalidade === dados.codigo);
+      if (conflitos.length === 0) {
+        await catalogoRepo.salvarCondicao({
+          produtoId: dados.produtoId,
+          modalidade: dados.codigo,
+          rotuloModalidade: dados.codigo === 'ton_pronta_entrega' ? 'Pronta entrega local' : 'Venda convencional',
+          valorTabela: dados.valorTabela,
+          tipoDesconto: 'percentual',
+          descontoPercentual: dados.descontoPercentual,
+          parcelasMax: dados.parcelasMax,
+          jurosPercentual: dados.jurosPercentual,
+          freteGratis: dados.freteGratis,
+          prazoMinDias: dados.prazoMinDias,
+          prazoMaxDias: dados.prazoMaxDias,
+          linkContratacao: dados.linkContratacao,
+          linkCartao: dados.linkCartao,
+          pixChaveMascarada: dados.pixChaveMascarada,
+          pixBeneficiario: dados.pixBeneficiario,
+          territorio: dados.territorio,
+          aplicativos: dados.aplicativos,
+          canais: dados.canais,
+          simulacao: dados.simulacao,
+          estado: dados.publicada ? 'publicado' : 'rascunho',
+          vigenciaInicio: dados.vigenciaInicio,
+          vigenciaFim: dados.vigenciaFim,
+          origemMigracao: 'condicao_v3',
+          condicaoV3Id: condicao.id,
+          atorId: request.perfil.id,
+          motivo: 'condicao_v3_legada_salva',
+        });
+      }
+    }
     await auditoriaRepo.registrar({
       atorId: request.perfil.id, acao: 'condicao_fluxo.criada', entidade: 'condicoes_fluxo',
       entidadeId: condicao.id, dados: { codigo: condicao.codigo, versao: condicao.versao, publicada: condicao.publicada },

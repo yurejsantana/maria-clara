@@ -206,12 +206,36 @@ export interface InferenciaComercial {
 const PADRAO_MAQUININHA = /\b(maquininha|maquinha|maquina de cartao|maquina|aparelho|maquininha de cartao|maquininha nova)\b/;
 const PADRAO_COMPRA = /\b(quero|queria|preciso|penso em|pensando em|pretendo|vou querer)\b.{0,50}\b(comprar|contratar|adquirir|ter|pegar|uma|a)\b/;
 const PADRAO_PRECO = /\b(preco|valor|taxa|condicoes|quanto fica|simular|simulacao|indique|indicar|recomende|recomendar|explica|explicar|melhor opcao)\b/;
-const PADRAO_CLIENTE_STONE = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?stone\b/;
-const PADRAO_CLIENTE_TON = /\b(ja sou|ja tenho|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\b(cliente )?ton\b/;
-const PADRAO_PROBLEMA = /\b(suporte|problema|nao funciona|defeito|quebrou|parou|nao recebeu|nao caiu|reclamacao|troca de aparelho|garantia)\b/;
+const PADRAO_INTERESSE_DUVIDA = /\b(interesse|duvida|duvidas|pergunta|curiosidade|vontade|conhecer|saber|informacao|informacoes|plano|planos|taxa|taxas|preco|valor|condicao|condicoes)\b/;
+const PADRAO_NEGACAO_POSSE = /\b(nao|nunca|ainda nao|nem|sem|jamais)\s+(?:sou|tenho|uso|estou|tive|utilizo)\b/;
+const PADRAO_DUVIDA_PRE_VENDA = /\b(como funciona|tem garantia|qual (?:e )?a garantia|prazo de garantia|e se der problema|se der problema|caso de problema|se quebrar|caso quebre|como e o suporte|tem suporte|qual o suporte|como funciona o suporte|como e o atendimento|sem problema|sem problemas|nao tem problema|nao tenho problema|antes de comprar)\b/;
+const PADRAO_PROBLEMA = /\b(nao funciona|nao esta funcionando|parou de funcionar|quebrou|deu defeito|esta com defeito|com defeito|nao recebeu|nao caiu|dinheiro nao caiu|venda nao caiu|reclamacao|abrir chamado|troca de aparelho|preciso de suporte|suporte tecnico|atendimento tecnico|estou com problema)\b/;
 const PADRAO_CONCORRENTE = /\b(mercado pago|mercadopago|pagseguro|cielo|getnet|rede|sumup|outra maquininha|outra maquina|concorrente)\b/;
 const PADRAO_TROCA = /\b(trocar|troca)\b/;
 const PADRAO_OUTRA_MAQUINA = /\b(quero outra|outra maquina|mais uma|quero mais uma|outra maquininha)\b/;
+
+function possuiMarca(texto: string, marca: 'ton' | 'stone'): boolean {
+  const regex = new RegExp(
+    `\\b(ja\\s+(?:sou|tenho|uso|utilizo)|sou\\s+cliente|minha\\s+maquininha\\s+e|meu\\s+aparelho\\s+e|minha\\s+maquina\\s+e|uso\\s+(?:a\\s+|o\\s+)?|utilizo\\s+(?:a\\s+|o\\s+)?|estou\\s+com\\s+(?:a\\s+|o\\s+)?|tenho\\s+(?:uma?\\s+)?(?:maquininha|maquina|conta|aparelho)?\\s*(?:da\\s+|do\\s+)?)([^.?!,;]{0,24})\\b(cliente\\s+)?${marca}\\b`,
+    'gi',
+  );
+  for (const match of texto.matchAll(regex)) {
+    const inicio = match.index ?? 0;
+    const antes = texto.slice(Math.max(0, inicio - 18), inicio + 24);
+    const meio = match[2] ?? '';
+    if (PADRAO_NEGACAO_POSSE.test(antes) || /\b(nao|nunca|nem|sem)\s+$/.test(texto.slice(Math.max(0, inicio - 12), inicio))) {
+      continue;
+    }
+    if (PADRAO_INTERESSE_DUVIDA.test(meio) || PADRAO_INTERESSE_DUVIDA.test(match[0])) {
+      continue;
+    }
+    if (/\b(voce|voces|posso|da para|consigo|como)\b/.test(antes)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
 
 /**
  * A extração estruturada é deliberadamente conservadora. Esta inferência cobre
@@ -233,8 +257,8 @@ export function inferirComercialDaMensagem(
   const contexto = `${anteriores} ${texto}`.trim();
   const resultado: InferenciaComercial = {};
 
-  const clienteStone = PADRAO_CLIENTE_STONE.test(texto) || atual.tipoCliente === 'cliente_stone';
-  const clienteTon = PADRAO_CLIENTE_TON.test(texto) || atual.tipoCliente === 'cliente_ton';
+  const clienteStone = possuiMarca(texto, 'stone') || atual.tipoCliente === 'cliente_stone' || atual.tipoCliente === 'cliente_ambos';
+  const clienteTon = possuiMarca(texto, 'ton') || atual.tipoCliente === 'cliente_ton' || atual.tipoCliente === 'cliente_ambos';
   if (clienteStone || clienteTon) {
     resultado.tipoCliente = clienteStone && clienteTon ? 'cliente_ambos' : clienteStone ? 'cliente_stone' : 'cliente_ton';
   }
@@ -262,12 +286,15 @@ export function inferirComercialDaMensagem(
     resultado.intencao = 'cancelamento';
     return resultado;
   }
-  if (PADRAO_PROBLEMA.test(texto) && !compra && !trocaComercial && !outraMaquina) {
+  const duvidaPreVenda = PADRAO_DUVIDA_PRE_VENDA.test(texto);
+  const problemaReal = PADRAO_PROBLEMA.test(texto)
+    || ((clienteStone || clienteTon) && /\b(suporte|problema|defeito|garantia)\b/.test(texto) && !duvidaPreVenda);
+  if (problemaReal && !duvidaPreVenda && !compra && !trocaComercial && !outraMaquina) {
     resultado.intencao = /\b(reclamacao|relacionamento)\b/.test(texto) ? 'relacionamento' : 'suporte';
     return resultado;
   }
-  const acompanhamentoComercial = PADRAO_PRECO.test(texto)
-    && (PADRAO_MAQUININHA.test(contexto) || /\b(maquininha|maquina|ton|stone|contratar|comprar)\b/.test(anteriores));
+  const acompanhamentoComercial = (PADRAO_PRECO.test(texto) || duvidaPreVenda)
+    && (PADRAO_MAQUININHA.test(contexto) || /\b(maquininha|maquina|ton|stone|contratar|comprar|garantia|taxa|t3|t2|t1)\b/.test(contexto));
   const primeira = /\b(a primeira|primeira opcao|a que voce indicou|essa mesma)\b/.test(texto)
     && /\b(maquininha|maquina|ton|stone|opcao)\b/.test(anteriores);
 

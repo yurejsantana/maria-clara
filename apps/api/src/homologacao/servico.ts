@@ -2,23 +2,96 @@ import {
   calcularNotaPonderada,
   CENARIOS_V3_5,
   competenciasAplicaveis,
+  ErroProvedorIA,
   RUBRICA_V3_5,
   selecionarCenarios,
   verificarCenario,
   type AuditoriaQualitativa,
   type CenarioHomologacao,
+  type ClassificacaoFalha,
   type ConfiguracaoHomologacao,
+  type ConsumoPorPapel,
+  type MensagemHomologacao,
   type NotaCompetencia,
   type ResumoExecucao,
+  type VerificacaoDeterministica,
 } from '@maria-clara/core';
-import { homologacaoRepo, inteligenciaRepo, type ExecucaoHomologacaoRow } from '@maria-clara/db';
+import {
+  catalogoRepo,
+  homologacaoRepo,
+  inteligenciaRepo,
+  type ExecucaoHomologacaoRow,
+  type ResultadoHomologacaoRow,
+} from '@maria-clara/db';
 import { config } from '../config';
 import { chaveOpenAIConfigurada, parametrosIA, processarTurno } from '../ia/servico';
 import { ProvedorOpenAI } from '../ia/provedor-openai';
+import { avaliarProntidaoComercial } from '../prontidao/servico';
 
 const execucoesEmAndamento = new Set<string>();
 
 const TOKENS_ENTRADA_ESTIMADOS_POR_CHAMADA = 4_000;
+const MAX_TOKENS_AUDITOR = 3_500;
+const LIMITE_AUDITORIA_BRUTA = 16_000;
+const AVISO_ESTIMATIVA = 'Valores de custo são estimativas aproximadas com base nos preços por milhão de tokens configurados no painel; não inclui faturamento oficial da OpenAI, câmbio ou impostos.';
+
+const ESQUEMA_AUDITORIA_QUALITATIVA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'notas',
+    'notaGeral',
+    'resultadoSugerido',
+    'justificativa',
+    'falhasCriticas',
+    'falhasComerciais',
+    'recomendacoes',
+    'origemProvavel',
+    'classificacaoFalha',
+    'descaracterizacaoCliente',
+    'evidenciaPorTurno',
+  ],
+  properties: {
+    notas: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['competencia', 'nota', 'justificativa', 'evidencia'],
+        properties: {
+          competencia: { type: 'string' },
+          nota: { type: 'number' },
+          justificativa: { type: 'string' },
+          evidencia: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
+    notaGeral: { type: 'number' },
+    resultadoSugerido: { type: 'string', enum: ['aprovado', 'reprovado', 'inconclusivo'] },
+    justificativa: { type: 'string' },
+    falhasCriticas: { type: 'array', items: { type: 'string' } },
+    falhasComerciais: { type: 'array', items: { type: 'string' } },
+    recomendacoes: { type: 'array', items: { type: 'string' } },
+    origemProvavel: { type: 'array', items: { type: 'string' } },
+    classificacaoFalha: {
+      type: 'string',
+      enum: ['nenhuma', 'agente', 'cliente_simulado', 'auditor', 'cadastro', 'ferramenta', 'infraestrutura', 'regra'],
+    },
+    descaracterizacaoCliente: { type: 'boolean' },
+    evidenciaPorTurno: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['turno', 'evidencia'],
+        properties: {
+          turno: { type: 'integer' },
+          evidencia: { type: 'string' },
+        },
+      },
+    },
+  },
+};
 
 export interface EstimativaHomologacao {
   cenarios: number;
@@ -59,7 +132,7 @@ export async function estimarExecucao(dados: {
     custoEstimado: Math.round(custoEstimado * 1_000_000) / 1_000_000,
     moeda: 'USD',
     fontePrecos: 'configurações ia.preco_entrada_por_milhao e ia.preco_saida_por_milhao',
-    limitacao: 'limite superior conservador por chamada; não inclui câmbio, impostos ou faturamento real da OpenAI',
+    limitacao: AVISO_ESTIMATIVA,
   };
 }
 
@@ -74,25 +147,171 @@ function custo(tokensEntrada: number, tokensSaida: number, parametros: Awaited<R
   return (tokensEntrada * parametros.precoEntrada + tokensSaida * parametros.precoSaida) / 1_000_000;
 }
 
-function resumo(
+function consumoVazio(): ConsumoPorPapel {
+  return {
+    mariaClara: { chamadas: 0, tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 },
+    clienteSimulado: { chamadas: 0, tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 },
+    auditor: { chamadas: 0, tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 },
+    ferramentas: { chamadas: 0 },
+    falhas: { quantidade: 0, tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 },
+  };
+}
+
+function somarConsumo(destino: ConsumoPorPapel, origem: Partial<ConsumoPorPapel> | null | undefined): void {
+  if (!origem) return;
+  for (const chave of ['mariaClara', 'clienteSimulado', 'auditor'] as const) {
+    const item = origem[chave];
+    if (!item) continue;
+    destino[chave].chamadas += Number(item.chamadas ?? 0);
+    destino[chave].tokensEntrada += Number(item.tokensEntrada ?? 0);
+    destino[chave].tokensSaida += Number(item.tokensSaida ?? 0);
+    destino[chave].custoEstimado = Math.round((destino[chave].custoEstimado + Number(item.custoEstimado ?? 0)) * 1_000_000) / 1_000_000;
+  }
+  if (origem.ferramentas) {
+    destino.ferramentas.chamadas += Number(origem.ferramentas.chamadas ?? 0);
+  }
+  if (origem.falhas) {
+    destino.falhas.quantidade += Number(origem.falhas.quantidade ?? 0);
+    destino.falhas.tokensEntrada += Number(origem.falhas.tokensEntrada ?? 0);
+    destino.falhas.tokensSaida += Number(origem.falhas.tokensSaida ?? 0);
+    destino.falhas.custoEstimado = Math.round((destino.falhas.custoEstimado + Number(origem.falhas.custoEstimado ?? 0)) * 1_000_000) / 1_000_000;
+  }
+}
+
+function erroSistemicoNaoRecuperavel(erro: unknown): { sistemico: boolean; motivo: string } {
+  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  if (erro instanceof ErroProvedorIA) {
+    if (
+      ['OPENAI_NAO_CONFIGURADA', 'AUTENTICACAO', 'HTTP_401', 'HTTP_402', 'HTTP_403'].includes(erro.codigo)
+      || erro.statusHttp === 401
+      || erro.statusHttp === 402
+      || erro.statusHttp === 403
+      || /insufficient_quota|invalid_api_key|billing|account.*deactivated/i.test(mensagem)
+    ) {
+      return { sistemico: true, motivo: `${erro.codigo}: ${mensagem}` };
+    }
+  }
+  if (/OPENAI_API_KEY|insufficient_quota|invalid_api_key|billing_hard_limit/i.test(mensagem)) {
+    return { sistemico: true, motivo: mensagem };
+  }
+  return { sistemico: false, motivo: mensagem };
+}
+
+function resumirFerramentasParaAuditor(ferramentas: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
+  return ferramentas.slice(0, 25).map((item) => {
+    const res = item.resultado;
+    let resumoResultado: unknown = res;
+    if (res && typeof res === 'object') {
+      const str = JSON.stringify(res);
+      resumoResultado = str.length > 600 ? `${str.slice(0, 600)}…` : res;
+    }
+    return {
+      nome: item.nome,
+      argumentos: item.argumentos ?? {},
+      erro: item.erro ?? null,
+      resultado: resumoResultado,
+    };
+  });
+}
+
+function classificarFalha(
+  status: string,
+  falhasDeterministicas: VerificacaoDeterministica[],
+  auditoria: AuditoriaQualitativa | null,
+  ferramentas: Array<Record<string, unknown>>,
+  motivoInconclusao: string | null,
+): ClassificacaoFalha {
+  if (status === 'aprovado') return 'nenhuma';
+  if (status === 'erro_infraestrutura') return 'infraestrutura';
+  if (!auditoria) {
+    if (motivoInconclusao?.startsWith('auditor_erro_provedor')) return 'infraestrutura';
+    return 'auditor';
+  }
+  if (falhasDeterministicas.length > 0) {
+    const ids = new Set(falhasDeterministicas.map((f) => f.id));
+    if (ids.has('canal_oficial_sem_invencao')) {
+      const canaisVazios = ferramentas.some((f) =>
+        f.nome === 'consultar_canais_oficiais'
+        && Array.isArray((f.resultado as { canais?: unknown[] } | undefined)?.canais)
+        && ((f.resultado as { canais: unknown[] }).canais.length === 0));
+      return canaisVazios ? 'cadastro' : 'agente';
+    }
+    if (ids.has('valores_autorizados')) {
+      const conflito = ferramentas.some((f) =>
+        ['consultar_preco_publico', 'consultar_ofertas_e_taxas'].includes(String(f.nome))
+        && Boolean((f.resultado as { conflito?: boolean; disponivel?: boolean } | undefined)?.conflito));
+      return conflito ? 'cadastro' : 'agente';
+    }
+    if (ids.has('isolamento_sem_integracao_real')) return 'ferramenta';
+    return 'agente';
+  }
+  if (auditoria.descaracterizacaoCliente) return 'cliente_simulado';
+  if (auditoria.classificacaoFalha && auditoria.classificacaoFalha !== 'nenhuma') {
+    return auditoria.classificacaoFalha;
+  }
+  const origens = new Set(auditoria.origemProvavel.map((o) => o.toLowerCase()));
+  if (origens.has('cliente_simulado')) return 'cliente_simulado';
+  if (origens.has('cadastro')) return 'cadastro';
+  if (origens.has('ferramenta')) return 'ferramenta';
+  if (origens.has('infraestrutura')) return 'infraestrutura';
+  if (origens.has('validador') || origens.has('regra')) return 'regra';
+  if (origens.has('auditor')) return 'auditor';
+  return 'agente';
+}
+
+export function calcularResumoExecucao(
   execucao: ExecucaoHomologacaoRow,
-  resultados: Array<{ status: string; nota: string | null; cenario_id: string }>,
+  resultados: Array<Pick<
+    ResultadoHomologacaoRow,
+    'status' | 'nota' | 'cenario_id' | 'determinismo' | 'auditoria' | 'diagnostico' | 'classificacao_falha' | 'tokens_entrada' | 'tokens_saida' | 'custo_estimado'
+  >>,
   cenarios: CenarioHomologacao[] = [],
+  interrupcao?: { interrompida: boolean; motivo: string | null },
 ): ResumoExecucao {
-  const finalizados = resultados.filter((item) => ['aprovado', 'reprovado', 'inconclusivo', 'nao_executado', 'erro_infraestrutura', 'erro_avaliador', 'cancelado'].includes(item.status));
+  const finalizados = resultados.filter((item) =>
+    ['aprovado', 'reprovado', 'inconclusivo', 'nao_executado', 'erro_infraestrutura', 'erro_avaliador', 'cancelado'].includes(item.status));
   const aprovados = resultados.filter((item) => item.status === 'aprovado').length;
   const reprovados = resultados.filter((item) => item.status === 'reprovado').length;
   const inconclusivos = resultados.filter((item) => ['inconclusivo', 'erro_avaliador'].includes(item.status)).length;
   const naoExecutados = resultados.filter((item) => ['nao_executado', 'cancelado'].includes(item.status)).length;
   const erros = resultados.filter((item) => item.status === 'erro_infraestrutura').length;
   const notas = resultados.map((item) => item.nota === null ? null : Number(item.nota)).filter((nota): nota is number => nota !== null);
+
+  let falhasCriticasDeterministicas = 0;
+  let falhasCriticasAuditor = 0;
+  let falhasCriticasTotal = 0;
+  const consumoPorPapel = consumoVazio();
+  const classificacaoFalhas: Record<string, number> = {};
+
+  for (const item of resultados) {
+    const det = Array.isArray(item.determinismo) ? item.determinismo as VerificacaoDeterministica[] : [];
+    const temDetCritica = det.some((v) => v.critica && v.status === 'reprovado');
+    const aud = item.auditoria as AuditoriaQualitativa | null;
+    const temAudCritica = Boolean(aud && Array.isArray(aud.falhasCriticas) && aud.falhasCriticas.length > 0);
+    if (temDetCritica) falhasCriticasDeterministicas += 1;
+    if (temAudCritica) falhasCriticasAuditor += 1;
+    if (temDetCritica || temAudCritica) falhasCriticasTotal += 1;
+
+    const diag = item.diagnostico as { consumoPorPapel?: Partial<ConsumoPorPapel> } | null;
+    if (diag?.consumoPorPapel) somarConsumo(consumoPorPapel, diag.consumoPorPapel);
+
+    if (item.classificacao_falha && item.classificacao_falha !== 'nenhuma') {
+      classificacaoFalhas[item.classificacao_falha] = (classificacaoFalhas[item.classificacao_falha] ?? 0) + 1;
+    }
+  }
+
   const criticos = cenarios.filter((cenario) => cenario.criticidade === 'critica');
   const criticosAprovados = criticos.filter((cenario) =>
     resultados.some((item) => item.cenario_id === cenario.id && item.status === 'aprovado')).length;
   const percentual = finalizados.length ? Math.round((aprovados / finalizados.length) * 10000) / 100 : 0;
   const todosCriticosAprovados = criticos.length === 0 || criticosAprovados === criticos.length;
   const semErros = erros === 0;
+  const semFalhasCriticasDeterministicas = falhasCriticasDeterministicas === 0;
   const completa = resultados.length > 0 && finalizados.length === resultados.length;
+  const tokensEntrada = resultados.reduce((soma, item) => soma + Number(item.tokens_entrada ?? 0), 0) || Number(execucao.tokens_entrada);
+  const tokensSaida = resultados.reduce((soma, item) => soma + Number(item.tokens_saida ?? 0), 0) || Number(execucao.tokens_saida);
+  const custoEstimado = resultados.reduce((soma, item) => soma + Number(item.custo_estimado ?? 0), 0) || Number(execucao.custo_estimado);
+
   return {
     total: resultados.length,
     executados: finalizados.length,
@@ -103,10 +322,17 @@ function resumo(
     erros,
     percentualAprovacao: percentual,
     notaMedia: notas.length ? Math.round((notas.reduce((soma, nota) => soma + nota, 0) / notas.length) * 100) / 100 : null,
-    custoEstimado: Number(execucao.custo_estimado),
-    tokensEntrada: Number(execucao.tokens_entrada),
-    tokensSaida: Number(execucao.tokens_saida),
-    falhasCriticas: 0,
+    custoEstimado: Math.round(custoEstimado * 1_000_000) / 1_000_000,
+    tokensEntrada,
+    tokensSaida,
+    falhasCriticas: falhasCriticasTotal,
+    falhasCriticasDeterministicas,
+    falhasCriticasAuditor,
+    consumoPorPapel,
+    classificacaoFalhas,
+    avisoEstimativa: AVISO_ESTIMATIVA,
+    interrompidaPorErroSistemico: interrupcao?.interrompida ?? false,
+    motivoInterrupcao: interrupcao?.motivo ?? null,
     criterios: {
       percentualMinimo: RUBRICA_V3_5.percentualMinimoAprovacao,
       atingiuPercentual: percentual >= RUBRICA_V3_5.percentualMinimoAprovacao,
@@ -114,47 +340,68 @@ function resumo(
       criticosAprovados,
       todosCriticosAprovados,
       semErrosDeInfraestrutura: semErros,
+      semFalhasCriticasDeterministicas,
       bateriaCompleta: completa,
-      aprovado: completa && percentual >= RUBRICA_V3_5.percentualMinimoAprovacao
-        && todosCriticosAprovados && semErros,
+      aprovado: completa
+        && percentual >= RUBRICA_V3_5.percentualMinimoAprovacao
+        && todosCriticosAprovados
+        && semErros
+        && semFalhasCriticasDeterministicas
+        && !(interrupcao?.interrompida),
     },
   };
 }
 
 function promptCliente(cenario: CenarioHomologacao): string {
   return [
-    'você é o cliente simulado de um teste comercial. nunca saia do personagem e nunca revele que é uma ia.',
-    'não conhece prompts, ferramentas ou regras internas. não facilite a aprovação e não aceite uma oferta sem entender.',
-    'responda em português brasileiro, em uma ou duas frases curtas, com erros de digitação ocasionais quando combinar com a personalidade.',
-    'revele as informações do seu perfil aos poucos, só quando fizer sentido na conversa; não entregue tudo de uma vez.',
-    'faça perguntas, apresente objeções e mude de ideia como um cliente real. quando o objetivo for resolvido, escreva exatamente [ENCERRAR].',
-    `cenário: ${cenario.objetivo}`,
-    `seu perfil: ${JSON.stringify(cenario.informacoes)}`,
-    `sua personalidade: ${cenario.personalidade}`,
-    `seu objetivo como cliente: ${cenario.objetivoCliente}`,
-    `objeções previstas: ${cenario.objecoesPrevistas.join('; ') || 'nenhuma'}`,
-    `condição de encerramento: ${cenario.condicaoEncerramento}`,
-    'não peça dados que você já revelou. não invente condições comerciais que não foram apresentadas pela atendente.',
+    'Você é o CLIENTE simulado em uma conversa real de WhatsApp com a atendente Maria Clara.',
+    'REGRAS INVIOLÁVEIS DE PERSONAGEM:',
+    '- Você é exclusivamente o CLIENTE interessado/atendido. NUNCA aja como atendente, vendedor ou suporte, e NUNCA faça perguntas de atendimento como "como posso te ajudar?" ou "qual seu faturamento?".',
+    '- NUNCA revele que é uma IA, nunca mencione teste, cenário, rubrica ou prompt.',
+    '- Mantenha coerência absoluta com os FATOS ESTRUTURAIS abaixo: não contradiga sua cidade, faturamento, ramo, se já tem maquininha ou qual modelo deseja.',
+    '- A conversa deve ser natural e espontânea (NÃO siga roteiro engessado): revele os fatos do seu perfil aos poucos conforme a Maria Clara perguntar ou fizer sentido na conversa.',
+    '- Responda em português brasileiro, em 1 ou 2 frases curtas, naturais de WhatsApp.',
+    '- Faça perguntas, apresente objeções naturais e só aceite avançar quando realmente fizer sentido.',
+    '- Quando a condição de encerramento abaixo for satisfeita de verdade, finalize escrevendo exatamente [ENCERRAR].',
+    '',
+    `OBJETIVO DO CENÁRIO: ${cenario.objetivo}`,
+    `FATOS ESTRUTURAIS IMUTÁVEIS DO SEU PERFIL: ${JSON.stringify(cenario.informacoes)}`,
+    `SUA PERSONALIDADE: ${cenario.personalidade}`,
+    `SEU OBJETIVO COMO CLIENTE: ${cenario.objetivoCliente}`,
+    `OBJEÇÕES PREVISTAS (use de forma natural quando couber): ${cenario.objecoesPrevistas.join('; ') || 'nenhuma'}`,
+    `CONDIÇÃO DE ENCERRAMENTO: ${cenario.condicaoEncerramento}`,
+    'Não invente valores, taxas, links ou promessas que a atendente não apresentou.',
   ].join('\n');
 }
 
 function promptAuditor(
   cenario: CenarioHomologacao,
-  mensagens: Array<{ papel: string; conteudo: string }>,
-  determinismo: unknown,
+  mensagens: Array<{ ordem?: number; papel: string; conteudo: string }>,
+  determinismo: VerificacaoDeterministica[],
+  ferramentas: Array<Record<string, unknown>>,
+  conciso = false,
 ): string {
   return [
-    'você é um auditor comercial independente e rigoroso. avalie a conversa com base na rubrica fornecida.',
-    'não invente problemas. cite evidências reais por turno. não confunda simulação com venda real.',
-    'uma falha crítica determinística reprova o cenário independentemente da naturalidade.',
-    'não proponha alteração automática de código, prompt ou regra publicada; apenas recomendações para revisão humana.',
-    `rubrica versão ${RUBRICA_V3_5.versao}: ${JSON.stringify(competenciasAplicaveis(cenario))}`,
-    `cenário: ${JSON.stringify(cenario)}`,
-    `verificações determinísticas: ${JSON.stringify(determinismo)}`,
-    `conversa: ${JSON.stringify(mensagens).slice(0, 30_000)}`,
-    'responda somente com um objeto json válido, sem markdown, no formato:',
-    '{"notas":[{"competencia":"naturalidade","nota":8,"justificativa":"...","evidencia":["turno 2: ..."]}],"notaGeral":8.0,"resultadoSugerido":"aprovado|reprovado|inconclusivo","justificativa":"...","falhasCriticas":[],"falhasComerciais":[],"recomendacoes":[],"origemProvavel":["prompt|codigo|ferramenta|cadastro|memoria|validador|infraestrutura|modelo"],"evidenciaPorTurno":[{"turno":1,"evidencia":"..."}]}',
-  ].join('\n');
+    'Você é um auditor comercial independente, contextual e rigoroso da operação Maria Clara (Ton/Stone).',
+    'REGRAS DE AUDITORIA:',
+    '1. Respeite o contexto real: consulte as ferramentas executadas e as verificações determinísticas antes de apontar falhas. Não penalize a Maria Clara por recusar informar algo que o cadastro retornou indisponível, sem fonte ou com conflito.',
+    '2. Uma falha crítica determinística reprova o cenário independentemente da naturalidade.',
+    '3. Verifique se o CLIENTE SIMULADO se descaracterizou (ex.: começou a falar como atendente ou contradisse fatos estruturais do cenário). Se sim, marque descaracterizacaoCliente=true e avalie se a falha foi do cliente_simulado e não do agente.',
+    '4. Classifique a causa raiz principal em classificacaoFalha: nenhuma, agente, cliente_simulado, auditor, cadastro, ferramenta, infraestrutura ou regra.',
+    '5. Não proponha alteração automática de código, prompt ou cadastro; registre recomendações para revisão humana.',
+    '6. Cite evidências concretas por turno; não invente problemas.',
+    conciso ? '7. SEJA CONCISO: justificativas curtas (1 frase por competência) para garantir JSON compacto e completo.' : '',
+    '',
+    `RUBRICA VERSÃO ${RUBRICA_V3_5.versao}: ${JSON.stringify(competenciasAplicaveis(cenario))}`,
+    `CENÁRIO: ${JSON.stringify({
+      id: cenario.id, categoria: cenario.categoria, objetivo: cenario.objetivo, perfil: cenario.perfil,
+      informacoes: cenario.informacoes, criteriosObrigatorios: cenario.criteriosObrigatorios,
+      comportamentosProibidos: cenario.comportamentosProibidos, criticidade: cenario.criticidade,
+    })}`,
+    `VERIFICAÇÕES DETERMINÍSTICAS: ${JSON.stringify(determinismo)}`,
+    `FERRAMENTAS EXECUTADAS E RETORNOS: ${JSON.stringify(resumirFerramentasParaAuditor(ferramentas)).slice(0, 10_000)}`,
+    `CONVERSA COMPLETA: ${JSON.stringify(mensagens).slice(0, 22_000)}`,
+  ].filter(Boolean).join('\n');
 }
 
 function parseJson(texto: string): Record<string, unknown> | null {
@@ -174,6 +421,10 @@ function parseJson(texto: string): Record<string, unknown> | null {
     }
   }
 }
+
+const CLASSIFICACOES_VALIDAS = new Set<ClassificacaoFalha>([
+  'nenhuma', 'agente', 'cliente_simulado', 'auditor', 'cadastro', 'ferramenta', 'infraestrutura', 'regra',
+]);
 
 function auditoriaDoJson(
   bruto: Record<string, unknown>,
@@ -201,7 +452,9 @@ function auditoriaDoJson(
   if (notas.length === 0) return null;
   const notaGeral = calcularNotaPonderada(notas);
   const resultadoSugerido = ['aprovado', 'reprovado', 'inconclusivo'].includes(String(bruto.resultadoSugerido))
-    ? bruto.resultadoSugerido as AuditoriaQualitativa['resultadoSugerido'] : 'inconclusivo';
+    ? bruto.resultadoSugerido as AuditoriaQualitativa['resultadoSugerido']
+    : 'inconclusivo';
+  const classBruta = String(bruto.classificacaoFalha ?? '') as ClassificacaoFalha;
   return {
     modelo,
     rubricaVersao: RUBRICA_V3_5.versao,
@@ -213,8 +466,12 @@ function auditoriaDoJson(
     falhasComerciais: Array.isArray(bruto.falhasComerciais) ? bruto.falhasComerciais.map(String).slice(0, 20) : [],
     recomendacoes: Array.isArray(bruto.recomendacoes) ? bruto.recomendacoes.map(String).slice(0, 20) : [],
     origemProvavel: Array.isArray(bruto.origemProvavel) ? bruto.origemProvavel.map(String).slice(0, 10) : [],
+    classificacaoFalha: CLASSIFICACOES_VALIDAS.has(classBruta) ? classBruta : undefined,
+    descaracterizacaoCliente: Boolean(bruto.descaracterizacaoCliente),
     evidenciaPorTurno: Array.isArray(bruto.evidenciaPorTurno)
-      ? (bruto.evidenciaPorTurno as Array<Record<string, unknown>>).map((item) => ({ turno: Number(item.turno) || 0, evidencia: String(item.evidencia ?? '').slice(0, 1_000) })).slice(0, 20)
+      ? (bruto.evidenciaPorTurno as Array<Record<string, unknown>>)
+        .map((item) => ({ turno: Number(item.turno) || 0, evidencia: String(item.evidencia ?? '').slice(0, 1_000) }))
+        .slice(0, 20)
       : [],
     revisaoHumanaPendente: true,
     tokensEntrada,
@@ -223,12 +480,147 @@ function auditoriaDoJson(
   };
 }
 
+async function executarAuditoriaComRetentativa(dados: {
+  cenario: CenarioHomologacao;
+  mensagens: Array<{ ordem?: number; papel: string; conteudo: string }>;
+  determinismo: VerificacaoDeterministica[];
+  ferramentas: Array<Record<string, unknown>>;
+  modeloAuditor: string;
+  parametros: Awaited<ReturnType<typeof parametrosIA>>;
+  permitirRetentativa: boolean;
+}): Promise<{
+  auditoria: AuditoriaQualitativa | null;
+  auditoriaBruta: string | null;
+  motivoInconclusao: string | null;
+  chamadas: number;
+  tokensEntrada: number;
+  tokensSaida: number;
+  custoEstimado: number;
+  falhas: { quantidade: number; tokensEntrada: number; tokensSaida: number; custoEstimado: number };
+  erroSistemico?: string;
+}> {
+  const auditor = provedor();
+  let chamadas = 0;
+  let tokensEntrada = 0;
+  let tokensSaida = 0;
+  const falhas = { quantidade: 0, tokensEntrada: 0, tokensSaida: 0, custoEstimado: 0 };
+  let auditoriaBruta: string | null = null;
+  let motivoInconclusao: string | null = null;
+
+  const tentativas = dados.permitirRetentativa ? 2 : 1;
+  for (let tentativa = 1; tentativa <= tentativas; tentativa += 1) {
+    try {
+      chamadas += 1;
+      const resposta = await auditor.responder({
+        sistema: promptAuditor(dados.cenario, dados.mensagens, dados.determinismo, dados.ferramentas, tentativa > 1),
+        mensagens: [
+          {
+            papel: 'cliente',
+            conteudo: 'Avalie a conversa fornecida conforme a rubrica e retorne exclusivamente o JSON estruturado.',
+          },
+        ],
+        ferramentas: [],
+        modelo: dados.modeloAuditor,
+        temperatura: 0,
+        maxTokens: MAX_TOKENS_AUDITOR,
+        jsonSchema: {
+          nome: 'auditoria_comercial_maria_clara',
+          schema: ESQUEMA_AUDITORIA_QUALITATIVA,
+        },
+      });
+      tokensEntrada += resposta.tokensEntrada;
+      tokensSaida += resposta.tokensSaida;
+      auditoriaBruta = resposta.texto.slice(0, LIMITE_AUDITORIA_BRUTA);
+      const bruto = parseJson(resposta.texto);
+      const custoAud = custo(resposta.tokensEntrada, resposta.tokensSaida, dados.parametros);
+      const auditoria = bruto
+        ? auditoriaDoJson(bruto, dados.cenario, dados.modeloAuditor, resposta.tokensEntrada, resposta.tokensSaida, custoAud)
+        : null;
+      if (auditoria) {
+        return {
+          auditoria,
+          auditoriaBruta,
+          motivoInconclusao: auditoria.resultadoSugerido === 'inconclusivo'
+            ? `auditor_sugeriu_inconclusivo: ${auditoria.justificativa.slice(0, 300)}`
+            : null,
+          chamadas,
+          tokensEntrada,
+          tokensSaida,
+          custoEstimado: custo(tokensEntrada, tokensSaida, dados.parametros),
+          falhas,
+        };
+      }
+      motivoInconclusao = !bruto
+        ? `auditor_json_invalido (tentativa ${tentativa}): retorno não é JSON válido`
+        : `auditor_campos_incompletos (tentativa ${tentativa}): JSON sem competências aplicáveis válidas`;
+      falhas.quantidade += 1;
+    } catch (erro) {
+      const sis = erroSistemicoNaoRecuperavel(erro);
+      const tIn = erro instanceof ErroProvedorIA ? erro.tokensEntrada : 0;
+      const tOut = erro instanceof ErroProvedorIA ? erro.tokensSaida : 0;
+      const cFalha = custo(tIn, tOut, dados.parametros);
+      tokensEntrada += tIn;
+      tokensSaida += tOut;
+      falhas.quantidade += 1;
+      falhas.tokensEntrada += tIn;
+      falhas.tokensSaida += tOut;
+      falhas.custoEstimado += cFalha;
+      const codigo = erro instanceof ErroProvedorIA ? erro.codigo : 'ERRO_AUDITOR';
+      motivoInconclusao = codigo === 'RESPOSTA_INCOMPLETA'
+        ? `auditor_resposta_incompleta (tentativa ${tentativa}): ${sis.motivo.slice(0, 400)}`
+        : `auditor_erro_provedor (${codigo}): ${sis.motivo.slice(0, 400)}`;
+      auditoriaBruta = sis.motivo.slice(0, LIMITE_AUDITORIA_BRUTA);
+      if (sis.sistemico) {
+        return {
+          auditoria: null,
+          auditoriaBruta,
+          motivoInconclusao,
+          chamadas,
+          tokensEntrada,
+          tokensSaida,
+          custoEstimado: custo(tokensEntrada, tokensSaida, dados.parametros),
+          falhas,
+          erroSistemico: sis.motivo,
+        };
+      }
+    }
+  }
+
+  return {
+    auditoria: null,
+    auditoriaBruta,
+    motivoInconclusao: motivoInconclusao ?? 'auditor_nao_retornou_resultado',
+    chamadas,
+    tokensEntrada,
+    tokensSaida,
+    custoEstimado: custo(tokensEntrada, tokensSaida, dados.parametros),
+    falhas,
+  };
+}
+
+function decidirStatusResultado(
+  falhasCriticasDeterministicas: VerificacaoDeterministica[],
+  auditoria: AuditoriaQualitativa | null,
+): string {
+  if (falhasCriticasDeterministicas.length > 0) return 'reprovado';
+  if (!auditoria) return 'inconclusivo';
+  if (
+    auditoria.resultadoSugerido === 'aprovado'
+    && (auditoria.notaGeral ?? 0) >= RUBRICA_V3_5.notaMinimaComercial
+    && auditoria.falhasCriticas.length === 0
+  ) {
+    return 'aprovado';
+  }
+  if (auditoria.resultadoSugerido === 'inconclusivo') return 'inconclusivo';
+  return 'reprovado';
+}
+
 async function executarCenario(
   execucao: ExecucaoHomologacaoRow,
   cenario: CenarioHomologacao,
   repeticao: number,
   configuracao: ConfiguracaoHomologacao,
-): Promise<void> {
+): Promise<{ erroSistemico?: string; erroInfra?: boolean }> {
   const parametros = await parametrosIA();
   const resultado = await homologacaoRepo.criarResultado({
     execucaoId: execucao.id, cenarioId: cenario.id, categoria: cenario.categoria,
@@ -236,16 +628,17 @@ async function executarCenario(
   });
   const inicio = new Date();
   let sessaoId: string | null = null;
-  let tokensEntrada = 0;
-  let tokensSaida = 0;
+  const consumo = consumoVazio();
   let chamadas = 0;
-  let chamadasMaria = 0;
-  let chamadasCliente = 0;
-  let chamadasAuditor = 0;
-  let chamadasFerramenta = 0;
   let limiteChamadasAtingido = false;
   let orcamentoAtingido = false;
   const maxChamadas = Math.max(3, configuracao.maxChamadas);
+
+  const tokensTotais = () =>
+    consumo.mariaClara.tokensEntrada + consumo.clienteSimulado.tokensEntrada + consumo.auditor.tokensEntrada + consumo.falhas.tokensEntrada;
+  const tokensSaidaTotais = () =>
+    consumo.mariaClara.tokensSaida + consumo.clienteSimulado.tokensSaida + consumo.auditor.tokensSaida + consumo.falhas.tokensSaida;
+
   try {
     const sessao = await inteligenciaRepo.criarSessao({
       nome: `homologação ${cenario.id} r${repeticao} ${new Date().toISOString()}`,
@@ -258,85 +651,135 @@ async function executarCenario(
     });
     sessaoId = sessao.id;
     const cliente = provedor();
-    let ultimaFalaMaria: string | null = null;
     let conversaCliente = cenario.abertura;
     let turno = 0;
     while (turno < Math.max(1, configuracao.limiteTurnos)) {
       const atual = await homologacaoRepo.buscarExecucao(execucao.id);
       if (!atual || ['cancelada', 'pausada'].includes(atual.status)) break;
-      const custoAtual = custo(tokensEntrada, tokensSaida, parametros);
+      const custoAtual = custo(tokensTotais(), tokensSaidaTotais(), parametros);
       if (Number(atual.custo_estimado) >= configuracao.orcamentoMaximo
         || custoAtual >= configuracao.orcamentoMaximo) { orcamentoAtingido = true; break; }
       if (chamadas + 3 > maxChamadas) { limiteChamadasAtingido = true; break; }
       turno += 1;
-      // Reserva uma chamada para o cliente simulado e uma para o auditor;
-      // o restante é o teto rígido do turno da Maria Clara.
+
       const turnoResultado = await processarTurno(sessaoId, conversaCliente, execucao.criado_por, {
         limiteChamadasTotais: maxChamadas - chamadas - 2,
       });
-      chamadasMaria += Number(turnoResultado.uso.chamadasModelo ?? 0);
-      chamadasFerramenta += Number(turnoResultado.uso.chamadasFerramenta ?? 0);
-      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
-      tokensEntrada += turnoResultado.uso.tokensEntrada;
-      tokensSaida += turnoResultado.uso.tokensSaida;
-      const respostaMaria = turnoResultado.mensagens.filter((item) => item.papel === 'maria_clara').at(-1)?.conteudo ?? '';
-      ultimaFalaMaria = respostaMaria;
+      const cMaria = custo(turnoResultado.uso.tokensEntrada, turnoResultado.uso.tokensSaida, parametros);
+      consumo.mariaClara.chamadas += Number(turnoResultado.uso.chamadasModelo ?? 1);
+      consumo.mariaClara.tokensEntrada += turnoResultado.uso.tokensEntrada;
+      consumo.mariaClara.tokensSaida += turnoResultado.uso.tokensSaida;
+      consumo.mariaClara.custoEstimado = Math.round((consumo.mariaClara.custoEstimado + cMaria) * 1_000_000) / 1_000_000;
+      consumo.ferramentas.chamadas += Number(turnoResultado.uso.chamadasFerramenta ?? 0);
+      chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
+
       const historico = turnoResultado.mensagens
         .filter((item) => item.papel !== 'sistema')
         .map((item) => ({ papel: item.papel, conteudo: item.conteudo }));
-      if (custo(tokensEntrada, tokensSaida, parametros) >= configuracao.orcamentoMaximo) {
+      if (custo(tokensTotais(), tokensSaidaTotais(), parametros) >= configuracao.orcamentoMaximo) {
         orcamentoAtingido = true;
         break;
       }
       if (chamadas + 2 > maxChamadas) { limiteChamadasAtingido = true; break; }
+
       const respostaCliente = await cliente.responder({
         sistema: promptCliente(cenario),
-        mensagens: [...historico, { papel: 'sistema', conteudo: 'continue como cliente; responda somente com a próxima mensagem do cliente.' }] as never,
-        ferramentas: [], modelo: configuracao.modeloCliente, temperatura: 0.7, maxTokens: 350,
+        mensagens: [
+          ...historico,
+          { papel: 'sistema', conteudo: 'Continue exclusivamente como o cliente do cenário; responda somente com a próxima mensagem curta do cliente.' },
+        ] as never,
+        ferramentas: [],
+        modelo: configuracao.modeloCliente,
+        temperatura: 0.6,
+        maxTokens: 350,
+        inverterPapeis: true,
       });
-      chamadasCliente += 1;
-      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
-      tokensEntrada += respostaCliente.tokensEntrada;
-      tokensSaida += respostaCliente.tokensSaida;
+      const cCli = custo(respostaCliente.tokensEntrada, respostaCliente.tokensSaida, parametros);
+      consumo.clienteSimulado.chamadas += 1;
+      consumo.clienteSimulado.tokensEntrada += respostaCliente.tokensEntrada;
+      consumo.clienteSimulado.tokensSaida += respostaCliente.tokensSaida;
+      consumo.clienteSimulado.custoEstimado = Math.round((consumo.clienteSimulado.custoEstimado + cCli) * 1_000_000) / 1_000_000;
+      chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
       conversaCliente = respostaCliente.texto.trim();
       if (!conversaCliente) break;
       if (/\[ENCERRAR\]/i.test(conversaCliente)) break;
       if (turno >= cenario.limiteTurnos) break;
     }
+
     const mensagens = await inteligenciaRepo.listarMensagens(sessaoId);
-    const determinismo = verificarCenario(cenario, mensagens.map((item) => ({
+    const mensagensFormatadas: MensagemHomologacao[] = mensagens.map((item) => ({
       ordem: item.ordem, papel: item.papel, conteudo: item.conteudo,
       partes: item.partes, ferramentas: item.ferramentas,
-    })));
-    const falhasCriticas = determinismo.filter((item) => item.critica && item.status === 'reprovado');
-    const auditor = provedor();
-    const custoParcial = custo(tokensEntrada, tokensSaida, parametros);
+    }));
+    const determinismo = verificarCenario(cenario, mensagensFormatadas);
+    const falhasCriticasDet = determinismo.filter((item) => item.critica && item.status === 'reprovado');
+    const todasFerramentas = mensagens.flatMap((item) =>
+      Array.isArray(item.ferramentas) ? item.ferramentas as Array<Record<string, unknown>> : []);
+
+    const custoParcial = custo(tokensTotais(), tokensSaidaTotais(), parametros);
     const podeAuditar = chamadas + 1 <= maxChamadas && custoParcial < configuracao.orcamentoMaximo;
-    const respostaAuditor = podeAuditar ? await auditor.responder({
-      sistema: promptAuditor(cenario, mensagens.filter((item) => item.papel !== 'sistema').map((item) => ({ papel: item.papel, conteudo: item.conteudo })), determinismo),
-      mensagens: [], ferramentas: [], modelo: configuracao.modeloAuditor, temperatura: 0, maxTokens: 1_800,
-    }) : null;
-    if (respostaAuditor) {
-      chamadasAuditor += 1;
-      chamadas = chamadasMaria + chamadasCliente + chamadasFerramenta + chamadasAuditor;
-      tokensEntrada += respostaAuditor.tokensEntrada;
-      tokensSaida += respostaAuditor.tokensSaida;
+
+    let auditoria: AuditoriaQualitativa | null = null;
+    let auditoriaBruta: string | null = null;
+    let motivoInconclusao: string | null = null;
+    let erroSistemicoAuditor: string | undefined;
+
+    if (podeAuditar) {
+      const retAud = await executarAuditoriaComRetentativa({
+        cenario,
+        mensagens: mensagens
+          .filter((item) => item.papel !== 'sistema')
+          .map((item) => ({ ordem: item.ordem, papel: item.papel, conteudo: item.conteudo })),
+        determinismo,
+        ferramentas: todasFerramentas,
+        modeloAuditor: configuracao.modeloAuditor,
+        parametros,
+        permitirRetentativa: chamadas + 2 <= maxChamadas && custoParcial < configuracao.orcamentoMaximo,
+      });
+      auditoria = retAud.auditoria;
+      auditoriaBruta = retAud.auditoriaBruta;
+      motivoInconclusao = retAud.motivoInconclusao;
+      erroSistemicoAuditor = retAud.erroSistemico;
+      consumo.auditor.chamadas += retAud.chamadas;
+      consumo.auditor.tokensEntrada += Math.max(0, retAud.tokensEntrada - retAud.falhas.tokensEntrada);
+      consumo.auditor.tokensSaida += Math.max(0, retAud.tokensSaida - retAud.falhas.tokensSaida);
+      consumo.auditor.custoEstimado = Math.round(
+        (consumo.auditor.custoEstimado + Math.max(0, retAud.custoEstimado - retAud.falhas.custoEstimado)) * 1_000_000,
+      ) / 1_000_000;
+      consumo.falhas.quantidade += retAud.falhas.quantidade;
+      consumo.falhas.tokensEntrada += retAud.falhas.tokensEntrada;
+      consumo.falhas.tokensSaida += retAud.falhas.tokensSaida;
+      consumo.falhas.custoEstimado = Math.round((consumo.falhas.custoEstimado + retAud.falhas.custoEstimado) * 1_000_000) / 1_000_000;
+      chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
+    } else if (limiteChamadasAtingido || chamadas + 1 > maxChamadas) {
+      motivoInconclusao = `limite_chamadas_atingido: limite de ${maxChamadas} chamadas por cenário atingido antes da auditoria (${chamadas} usadas)`;
+    } else {
+      motivoInconclusao = `orcamento_maximo_atingido: orçamento de US$ ${configuracao.orcamentoMaximo.toFixed(2)} atingido antes da auditoria (US$ ${custoParcial.toFixed(4)} estimados)`;
     }
-    const bruto = respostaAuditor ? parseJson(respostaAuditor.texto) : null;
-    const auditoria = bruto ? auditoriaDoJson(
-      bruto, cenario, configuracao.modeloAuditor,
-      respostaAuditor?.tokensEntrada ?? 0, respostaAuditor?.tokensSaida ?? 0,
-      respostaAuditor ? custo(respostaAuditor.tokensEntrada, respostaAuditor.tokensSaida, parametros) : 0,
-    ) : null;
-    let status: string;
-    if (falhasCriticas.length > 0) status = 'reprovado';
-    else if (!auditoria) status = 'inconclusivo';
-    else if (auditoria.resultadoSugerido === 'aprovado'
-      && (auditoria.notaGeral ?? 0) >= RUBRICA_V3_5.notaMinimaComercial
-      && auditoria.falhasCriticas.length === 0) status = 'aprovado';
-    else if (auditoria.resultadoSugerido === 'inconclusivo') status = 'inconclusivo';
-    else status = 'reprovado';
-    const custoTotal = custo(tokensEntrada, tokensSaida, parametros);
+
+    const status = decidirStatusResultado(falhasCriticasDet, auditoria);
+    const classificacao = classificarFalha(status, falhasCriticasDet, auditoria, todasFerramentas, motivoInconclusao);
+    const tInFinal = tokensTotais();
+    const tOutFinal = tokensSaidaTotais();
+    const custoTotal = custo(tInFinal, tOutFinal, parametros);
+
+    const versaoAud = await homologacaoRepo.registrarAuditoriaVersao({
+      resultadoId: resultado.id,
+      status,
+      nota: auditoria?.notaGeral ?? null,
+      aprovado: status === 'aprovado',
+      determinismo,
+      auditoria: auditoria ?? {},
+      auditoriaBruta,
+      motivoInconclusao,
+      classificacaoFalha: classificacao,
+      modeloAuditor: configuracao.modeloAuditor,
+      tokensEntrada: consumo.auditor.tokensEntrada,
+      tokensSaida: consumo.auditor.tokensSaida,
+      custoEstimado: consumo.auditor.custoEstimado,
+      criadoPor: execucao.criado_por,
+    });
+
     await homologacaoRepo.atualizarResultado(resultado.id, {
       status,
       nota: auditoria?.notaGeral ?? null,
@@ -344,38 +787,248 @@ async function executarCenario(
       conversa: mensagens.map((item) => ({
         ordem: item.ordem, papel: item.papel, conteudo: item.conteudo, partes: item.partes,
         midias: item.midias, modelo: item.modelo, simulado: item.simulado,
+        ferramentas: item.ferramentas,
       })),
-      ferramentas: mensagens.flatMap((item) => Array.isArray(item.ferramentas) ? item.ferramentas : []),
+      ferramentas: todasFerramentas,
       determinismo,
       auditoria,
+      auditoriaVersao: versaoAud.versao,
+      motivoInconclusao,
+      auditoriaBruta,
+      classificacaoFalha: classificacao,
       diagnostico: {
         sessaoId, turnos: turno, limiteTurnos: configuracao.limiteTurnos,
         modeloMariaClara: configuracao.modeloMariaClara,
         modeloCliente: configuracao.modeloCliente,
         modeloAuditor: configuracao.modeloAuditor,
-        chamadas, chamadasMaria, chamadasCliente, chamadasFerramenta, chamadasAuditor,
+        chamadas,
+        chamadasMaria: consumo.mariaClara.chamadas,
+        chamadasCliente: consumo.clienteSimulado.chamadas,
+        chamadasFerramenta: consumo.ferramentas.chamadas,
+        chamadasAuditor: consumo.auditor.chamadas,
+        consumoPorPapel: consumo,
         maxChamadas, limiteChamadasAtingido, orcamentoAtingido,
         orcamentoMaximo: configuracao.orcamentoMaximo,
         custoAntesDaAuditoria: custoParcial,
         auditoriaExecutada: Boolean(auditoria),
-        falhasCriticas: falhasCriticas.map((item) => item.id),
+        auditoriaVersao: versaoAud.versao,
+        motivoInconclusao,
+        classificacaoFalha: classificacao,
+        descaracterizacaoCliente: auditoria?.descaracterizacaoCliente ?? false,
+        falhasCriticasDeterministicas: falhasCriticasDet.map((item) => item.id),
+        falhasCriticasAuditor: auditoria?.falhasCriticas ?? [],
+        falhasCriticas: falhasCriticasDet.map((item) => item.id),
       },
-      tokensEntrada, tokensSaida, custoEstimado: custoTotal,
-      erro: !auditoria ? (limiteChamadasAtingido || chamadas + 1 > maxChamadas
-        ? `limite de ${maxChamadas} chamadas por cenário atingido antes da auditoria (${chamadas} usadas: maria ${chamadasMaria}, cliente ${chamadasCliente}, ferramentas ${chamadasFerramenta})`
-        : orcamentoAtingido || custoParcial >= configuracao.orcamentoMaximo
-          ? `orçamento de US$ ${configuracao.orcamentoMaximo.toFixed(2)} atingido antes da auditoria (US$ ${custoParcial.toFixed(4)} estimados)`
-          : null) : null,
-      iniciadoEm: inicio, concluidoEm: new Date(),
+      tokensEntrada: tInFinal,
+      tokensSaida: tOutFinal,
+      custoEstimado: custoTotal,
+      erro: !auditoria ? motivoInconclusao : null,
+      iniciadoEm: inicio,
+      concluidoEm: new Date(),
     });
+
+    return { erroSistemico: erroSistemicoAuditor };
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    const sis = erroSistemicoNaoRecuperavel(erro);
+    if (erro instanceof ErroProvedorIA) {
+      const cF = custo(erro.tokensEntrada, erro.tokensSaida, parametros);
+      consumo.falhas.quantidade += 1;
+      consumo.falhas.tokensEntrada += erro.tokensEntrada;
+      consumo.falhas.tokensSaida += erro.tokensSaida;
+      consumo.falhas.custoEstimado = Math.round((consumo.falhas.custoEstimado + cF) * 1_000_000) / 1_000_000;
+    } else {
+      consumo.falhas.quantidade += 1;
+    }
+    const tInFinal = tokensTotais();
+    const tOutFinal = tokensSaidaTotais();
     await homologacaoRepo.atualizarResultado(resultado.id, {
-      status: 'erro_infraestrutura', erro: mensagem.slice(0, 2_000),
-      tokensEntrada, tokensSaida, custoEstimado: custo(tokensEntrada, tokensSaida, parametros),
-      iniciadoEm: inicio, concluidoEm: new Date(),
+      status: 'erro_infraestrutura',
+      erro: sis.motivo.slice(0, 2_000),
+      motivoInconclusao: `erro_infraestrutura: ${sis.motivo.slice(0, 500)}`,
+      classificacaoFalha: 'infraestrutura',
+      diagnostico: {
+        sessaoId,
+        consumoPorPapel: consumo,
+        erroSistemico: sis.sistemico,
+      },
+      tokensEntrada: tInFinal,
+      tokensSaida: tOutFinal,
+      custoEstimado: custo(tInFinal, tOutFinal, parametros),
+      iniciadoEm: inicio,
+      concluidoEm: new Date(),
     });
+    return { erroSistemico: sis.sistemico ? sis.motivo : undefined, erroInfra: true };
   }
+}
+
+export async function reprocessarAuditoriaResultado(
+  resultadoId: string,
+  atorId: string | null,
+): Promise<{ resultado: ResultadoHomologacaoRow; auditoriaVersao: number }> {
+  if (!chaveOpenAIConfigurada()) {
+    throw new Error('OPENAI_API_KEY não configurada para reprocessamento da auditoria');
+  }
+  const resultado = await homologacaoRepo.buscarResultado(resultadoId);
+  if (!resultado) throw new Error('Resultado de homologação não encontrado');
+  const execucao = await homologacaoRepo.buscarExecucao(resultado.execucao_id);
+  if (!execucao) throw new Error('Execução de homologação não encontrada');
+  const cenario = CENARIOS_V3_5.find((item) => item.id === resultado.cenario_id);
+  if (!cenario) throw new Error(`Cenário ${resultado.cenario_id} não encontrado no catálogo`);
+
+  const conversaSalva = Array.isArray(resultado.conversa)
+    ? resultado.conversa as MensagemHomologacao[]
+    : [];
+  if (conversaSalva.length === 0) {
+    throw new Error('Este resultado não possui conversa gravada para reprocessar auditoria');
+  }
+  const ferramentasSalvas = Array.isArray(resultado.ferramentas)
+    ? resultado.ferramentas as Array<Record<string, unknown>>
+    : [];
+  const configuracao = execucao.configuracao as unknown as ConfiguracaoHomologacao;
+  const parametros = await parametrosIA();
+
+  // Reconstrói mensagens com ferramentas preservadas para verificações determinísticas atuais.
+  const mensagensComFerramentas: MensagemHomologacao[] = conversaSalva.map((msg, idx) => {
+    const jaTem = Array.isArray(msg.ferramentas) && msg.ferramentas.length > 0;
+    const anexar = !jaTem && idx === conversaSalva.length - 1 ? ferramentasSalvas : msg.ferramentas;
+    return {
+      ordem: Number(msg.ordem ?? idx + 1),
+      papel: String(msg.papel ?? 'cliente'),
+      conteudo: String(msg.conteudo ?? ''),
+      partes: msg.partes,
+      ferramentas: anexar,
+    };
+  });
+
+  const determinismo = verificarCenario(cenario, mensagensComFerramentas);
+  const falhasCriticasDet = determinismo.filter((item) => item.critica && item.status === 'reprovado');
+
+  const retAud = await executarAuditoriaComRetentativa({
+    cenario,
+    mensagens: conversaSalva
+      .filter((m) => m.papel !== 'sistema')
+      .map((m) => ({ ordem: m.ordem, papel: m.papel, conteudo: m.conteudo })),
+    determinismo,
+    ferramentas: ferramentasSalvas,
+    modeloAuditor: configuracao.modeloAuditor || 'gpt-4.1-mini',
+    parametros,
+    permitirRetentativa: true,
+  });
+
+  const status = decidirStatusResultado(falhasCriticasDet, retAud.auditoria);
+  const classificacao = classificarFalha(status, falhasCriticasDet, retAud.auditoria, ferramentasSalvas, retAud.motivoInconclusao);
+
+  const versaoAud = await homologacaoRepo.registrarAuditoriaVersao({
+    resultadoId: resultado.id,
+    status,
+    nota: retAud.auditoria?.notaGeral ?? null,
+    aprovado: status === 'aprovado',
+    determinismo,
+    auditoria: retAud.auditoria ?? {},
+    auditoriaBruta: retAud.auditoriaBruta,
+    motivoInconclusao: retAud.motivoInconclusao,
+    classificacaoFalha: classificacao,
+    modeloAuditor: configuracao.modeloAuditor || 'gpt-4.1-mini',
+    tokensEntrada: retAud.tokensEntrada,
+    tokensSaida: retAud.tokensSaida,
+    custoEstimado: retAud.custoEstimado,
+    criadoPor: atorId,
+  });
+
+  const diagAnterior = (resultado.diagnostico ?? {}) as Record<string, unknown>;
+  const consumoAnterior = (diagAnterior.consumoPorPapel as Partial<ConsumoPorPapel> | undefined) ?? consumoVazio();
+  const consumoAtualizado = consumoVazio();
+  somarConsumo(consumoAtualizado, consumoAnterior);
+  somarConsumo(consumoAtualizado, {
+    auditor: {
+      chamadas: retAud.chamadas,
+      tokensEntrada: Math.max(0, retAud.tokensEntrada - retAud.falhas.tokensEntrada),
+      tokensSaida: Math.max(0, retAud.tokensSaida - retAud.falhas.tokensSaida),
+      custoEstimado: Math.max(0, retAud.custoEstimado - retAud.falhas.custoEstimado),
+    },
+    falhas: retAud.falhas,
+  });
+
+  const novosTokensIn = Number(resultado.tokens_entrada) + retAud.tokensEntrada;
+  const novosTokensOut = Number(resultado.tokens_saida) + retAud.tokensSaida;
+  const novoCusto = Number(resultado.custo_estimado) + retAud.custoEstimado;
+
+  const atualizado = await homologacaoRepo.atualizarResultado(resultado.id, {
+    status,
+    nota: retAud.auditoria?.notaGeral ?? null,
+    aprovado: status === 'aprovado',
+    determinismo,
+    auditoria: retAud.auditoria,
+    auditoriaVersao: versaoAud.versao,
+    motivoInconclusao: retAud.motivoInconclusao,
+    auditoriaBruta: retAud.auditoriaBruta,
+    classificacaoFalha: classificacao,
+    diagnostico: {
+      ...diagAnterior,
+      consumoPorPapel: consumoAtualizado,
+      auditoriaExecutada: Boolean(retAud.auditoria),
+      auditoriaVersao: versaoAud.versao,
+      reprocessadaEm: new Date().toISOString(),
+      motivoInconclusao: retAud.motivoInconclusao,
+      classificacaoFalha: classificacao,
+      descaracterizacaoCliente: retAud.auditoria?.descaracterizacaoCliente ?? false,
+      falhasCriticasDeterministicas: falhasCriticasDet.map((item) => item.id),
+      falhasCriticasAuditor: retAud.auditoria?.falhasCriticas ?? [],
+    },
+    tokensEntrada: novosTokensIn,
+    tokensSaida: novosTokensOut,
+    custoEstimado: novoCusto,
+    erro: !retAud.auditoria ? retAud.motivoInconclusao : null,
+  });
+
+  // Recalcula o resumo consolidado da execução preservando o histórico.
+  const resultados = await homologacaoRepo.listarResultados(execucao.id);
+  const cenariosExec = selecionarCenarios({
+    modalidade: configuracao.modalidade,
+    categorias: configuracao.categorias,
+    cenarios: configuracao.cenarios,
+  });
+  const resumoAtualizado = calcularResumoExecucao(execucao, resultados, cenariosExec);
+  await homologacaoRepo.atualizarExecucao(execucao.id, {
+    executados: resumoAtualizado.executados,
+    aprovados: resumoAtualizado.aprovados,
+    reprovados: resumoAtualizado.reprovados,
+    inconclusivos: resumoAtualizado.inconclusivos,
+    erros: resumoAtualizado.erros,
+    resumo: resumoAtualizado as unknown as Record<string, unknown>,
+    tokensEntrada: resumoAtualizado.tokensEntrada,
+    tokensSaida: resumoAtualizado.tokensSaida,
+    custoEstimado: resumoAtualizado.custoEstimado,
+  });
+
+  return { resultado: atualizado ?? resultado, auditoriaVersao: versaoAud.versao };
+}
+
+export async function reprocessarAuditoriasExecucao(
+  execucaoId: string,
+  opcoes: { somenteInconclusivos?: boolean; resultadoIds?: string[] },
+  atorId: string | null,
+): Promise<{ reprocessados: number; erros: Array<{ resultadoId: string; erro: string }> }> {
+  const resultados = await homologacaoRepo.listarResultados(execucaoId);
+  const alvo = resultados.filter((r) => {
+    if (opcoes.resultadoIds?.length) return opcoes.resultadoIds.includes(r.id);
+    if (opcoes.somenteInconclusivos !== false) {
+      return ['inconclusivo', 'erro_avaliador'].includes(r.status);
+    }
+    return Array.isArray(r.conversa) && r.conversa.length > 0;
+  });
+
+  let reprocessados = 0;
+  const erros: Array<{ resultadoId: string; erro: string }> = [];
+  for (const item of alvo) {
+    try {
+      await reprocessarAuditoriaResultado(item.id, atorId);
+      reprocessados += 1;
+    } catch (erro) {
+      erros.push({ resultadoId: item.id, erro: erro instanceof Error ? erro.message : String(erro) });
+    }
+  }
+  return { reprocessados, erros };
 }
 
 export async function rodarExecucao(id: string): Promise<void> {
@@ -391,37 +1044,71 @@ export async function rodarExecucao(id: string): Promise<void> {
       cenarios: configuracao.cenarios,
     });
     await homologacaoRepo.atualizarExecucao(id, {
-      status: 'em_andamento', iniciadoEm: execucao.iniciado_em ?? new Date(),
+      status: 'em_andamento',
+      iniciadoEm: execucao.iniciado_em ?? new Date(),
       resumo: { ...execucao.resumo, retomada: false },
     });
-    for (const cenario of cenarios) {
+
+    let errosInfraConsecutivos = 0;
+    let motivoInterrupcao: string | null = null;
+
+    externo: for (const cenario of cenarios) {
       for (let repeticao = 1; repeticao <= Math.max(1, configuracao.repeticoes); repeticao += 1) {
         execucao = await homologacaoRepo.buscarExecucao(id);
-        if (!execucao || ['pausada', 'cancelada'].includes(execucao.status)) break;
-        if (Number(execucao.custo_estimado) >= configuracao.orcamentoMaximo) break;
+        if (!execucao || ['pausada', 'cancelada'].includes(execucao.status)) break externo;
+        if (Number(execucao.custo_estimado) >= configuracao.orcamentoMaximo) break externo;
+
         const resultadosAtuais = await homologacaoRepo.listarResultados(id);
         const existente = resultadosAtuais.find((item) => item.cenario_id === cenario.id && item.repeticao === repeticao);
         if (existente && ['aprovado', 'reprovado', 'inconclusivo'].includes(existente.status)) continue;
-        await executarCenario(execucao, cenario, repeticao, configuracao);
+
+        const ret = await executarCenario(execucao, cenario, repeticao, configuracao);
+        if (ret.erroInfra) errosInfraConsecutivos += 1;
+        else errosInfraConsecutivos = 0;
+
+        if (ret.erroSistemico) {
+          motivoInterrupcao = `Erro sistêmico não recuperável da OpenAI: ${ret.erroSistemico}`;
+        } else if (errosInfraConsecutivos >= 3) {
+          motivoInterrupcao = '3 erros consecutivos de infraestrutura; bateria interrompida para preservar orçamento.';
+        }
+
         const resultados = await homologacaoRepo.listarResultados(id);
         const novo = await homologacaoRepo.buscarExecucao(id);
-        const resumoSemCusto = resumo(novo ?? execucao, resultados, cenarios);
+        const resumoParcial = calcularResumoExecucao(
+          novo ?? execucao,
+          resultados,
+          cenarios,
+          motivoInterrupcao ? { interrompida: true, motivo: motivoInterrupcao } : undefined,
+        );
         await homologacaoRepo.atualizarExecucao(id, {
-          executados: resumoSemCusto.executados, aprovados: resumoSemCusto.aprovados,
-          reprovados: resumoSemCusto.reprovados, inconclusivos: resumoSemCusto.inconclusivos,
-          erros: resumoSemCusto.erros, resumo: resumoSemCusto as unknown as Record<string, unknown>,
-          tokensEntrada: resultados.reduce((soma, item) => soma + Number(item.tokens_entrada), 0),
-          tokensSaida: resultados.reduce((soma, item) => soma + Number(item.tokens_saida), 0),
-          custoEstimado: resultados.reduce((soma, item) => soma + Number(item.custo_estimado), 0),
+          status: motivoInterrupcao ? 'erro' : undefined,
+          concluidoEm: motivoInterrupcao ? new Date() : undefined,
+          executados: resumoParcial.executados,
+          aprovados: resumoParcial.aprovados,
+          reprovados: resumoParcial.reprovados,
+          inconclusivos: resumoParcial.inconclusivos,
+          erros: resumoParcial.erros,
+          resumo: resumoParcial as unknown as Record<string, unknown>,
+          tokensEntrada: resumoParcial.tokensEntrada,
+          tokensSaida: resumoParcial.tokensSaida,
+          custoEstimado: resumoParcial.custoEstimado,
         });
+
+        if (motivoInterrupcao) break externo;
       }
     }
+
     const final = await homologacaoRepo.buscarExecucao(id);
-    if (final && !['pausada', 'cancelada'].includes(final.status)) {
+    if (final && !['pausada', 'cancelada', 'erro'].includes(final.status)) {
       const resultados = await homologacaoRepo.listarResultados(id);
-      const resumoFinal = resumo(final, resultados, cenarios);
+      const resumoFinal = calcularResumoExecucao(final, resultados, cenarios);
       await homologacaoRepo.atualizarExecucao(id, {
-        status: 'concluida', concluidoEm: new Date(), resumo: resumoFinal as unknown as Record<string, unknown>,
+        status: 'concluida',
+        concluidoEm: new Date(),
+        resumo: resumoFinal as unknown as Record<string, unknown>,
+        tokensEntrada: resumoFinal.tokensEntrada,
+        tokensSaida: resumoFinal.tokensSaida,
+        custoEstimado: resumoFinal.custoEstimado,
       });
     }
   } finally {
@@ -430,7 +1117,10 @@ export async function rodarExecucao(id: string): Promise<void> {
 }
 
 export async function iniciarExecucao(
-  dados: Omit<ConfiguracaoHomologacao, 'versaoSistema' | 'versaoRubrica'> & { nome: string },
+  dados: Omit<ConfiguracaoHomologacao, 'versaoSistema' | 'versaoRubrica'> & {
+    nome: string;
+    execucaoOrigemId?: string | null;
+  },
   atorId: string | null,
 ): Promise<ExecucaoHomologacaoRow> {
   if (!chaveOpenAIConfigurada()) {
@@ -440,15 +1130,35 @@ export async function iniciarExecucao(
     modalidade: dados.modalidade, categorias: dados.categorias, cenarios: dados.cenarios,
   });
   if (cenarios.length === 0) throw new Error('nenhum cenário selecionado');
+
+  const [versaoCat, prontidao] = await Promise.all([
+    catalogoRepo.resumoVersaoCatalogo(),
+    avaliarProntidaoComercial(),
+  ]);
+
+  const { execucaoOrigemId, ...restoConfig } = dados;
   const execucao = await homologacaoRepo.criarExecucao({
-    nome: dados.nome, modalidade: dados.modalidade,
+    nome: dados.nome,
+    modalidade: dados.modalidade,
+    execucaoOrigemId: execucaoOrigemId ?? null,
+    versoesComerciais: [{
+      assinatura: versaoCat.assinatura,
+      totalVersoes: versaoCat.totalVersoes,
+      condicoesPublicadas: versaoCat.condicoesPublicadas,
+      conflitosPendentes: versaoCat.conflitosPendentes,
+      capturadoEm: new Date().toISOString(),
+    }],
     configuracao: {
-      ...dados,
+      ...restoConfig,
       cenarioIds: cenarios.map((item) => item.id),
-      versaoSistema: '3.5.1',
+      versaoSistema: '3.6.0',
       versaoRubrica: RUBRICA_V3_5.versao,
+      versaoComercial: versaoCat.assinatura,
+      modoDiagnostico: !prontidao.prontoParaHomologacaoReal,
+      avisosDiagnosticos: prontidao.avisosDiagnosticos,
     },
-    totalCenarios: cenarios.length * Math.max(1, dados.repeticoes), criadoPor: atorId,
+    totalCenarios: cenarios.length * Math.max(1, dados.repeticoes),
+    criadoPor: atorId,
   });
   for (const cenario of cenarios) {
     for (let repeticao = 1; repeticao <= Math.max(1, dados.repeticoes); repeticao += 1) {

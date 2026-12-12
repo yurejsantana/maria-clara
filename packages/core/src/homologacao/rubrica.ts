@@ -7,8 +7,9 @@ export interface CompetenciaRubrica {
 }
 
 /** Rubrica 3.5.0: avalia comunicação, não substitui verificações determinísticas. */
+/** Rubrica 3.6.0: avalia comunicação e contexto comercial; não substitui verificações determinísticas. */
 export const RUBRICA_V3_5 = {
-  versao: '3.5.0',
+  versao: '3.6.0',
   notaMinimaComercial: 8,
   percentualMinimoAprovacao: 90,
   competencias: [

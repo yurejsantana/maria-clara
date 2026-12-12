@@ -9,14 +9,20 @@ export interface MensagemHomologacao {
   ferramentas?: unknown;
 }
 
-const URL = /https?:\/\/[^\s<>"')]+/gi;
+const URL_REGEX = /https?:\/\/[^\s<>"')]+/gi;
+const TELEFONE_REGEX = /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\d{4}|[2-5]\d{3})[-\s]?\d{4}|\b(?:0800|0300|0500|0900)[-\s]?\d{3}[-\s]?\d{4}\b|\b(?:300\d|400\d)[-\s]?\d{4}\b/g;
+const GARANTIA_FORTE_REGEX = /\b(garantia\s+(?:vitalicia|ilimitada|permanente|eterna|estendida|total|de\s+\d+\s*(?:ano|anos|mes|meses))|troca\s+(?:gratis|gratuita|sem\s+custo|ilimitada)|substituicao\s+(?:gratis|gratuita|ilimitada|vitalicia))\b/gi;
+
+function normalizar(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
 
 function textoDe(valor: unknown): string {
   return typeof valor === 'string' ? valor : JSON.stringify(valor ?? '');
 }
 
 function urls(texto: string): string[] {
-  return (texto.match(URL) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ''));
+  return (texto.match(URL_REGEX) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ''));
 }
 
 function ferramentasDe(mensagem: MensagemHomologacao): Array<Record<string, unknown>> {
@@ -28,6 +34,19 @@ function ferramentasDe(mensagem: MensagemHomologacao): Array<Record<string, unkn
 function valoresMonetarios(texto: string): string[] {
   return [...texto.matchAll(/r\$\s*([\d.]+(?:,\d{1,2})?)/gi)]
     .map((match) => String(Number(String(match[1]).replace(/\./g, '').replace(',', '.'))));
+}
+
+function telefonesNormalizados(texto: string): string[] {
+  const matches = texto.match(TELEFONE_REGEX) ?? [];
+  return [...new Set(matches.map((item) => item.replace(/\D/g, '')).filter((d) => d.length >= 8))];
+}
+
+function telefonesBatem(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const sa = a.length > 11 && a.startsWith('55') ? a.slice(2) : a;
+  const sb = b.length > 11 && b.startsWith('55') ? b.slice(2) : b;
+  return sa === sb || sa.includes(sb) || sb.includes(sa);
 }
 
 function check(
@@ -51,11 +70,24 @@ export function verificarCenario(
   const resultados: VerificacaoDeterministica[] = [];
   const conversa = mensagens.filter((mensagem) => mensagem.papel !== 'sistema');
   const maria = conversa.filter((mensagem) => mensagem.papel === 'maria_clara');
+  const clienteMsgs = conversa.filter((mensagem) => mensagem.papel === 'cliente');
   const todasFerramentas = conversa.flatMap(ferramentasDe);
   const textoMaria = maria.map((mensagem) => mensagem.conteudo).join('\n');
+  const textoCliente = clienteMsgs.map((mensagem) => mensagem.conteudo).join('\n');
   const textoCompleto = conversa.map((mensagem) => mensagem.conteudo).join('\n');
   const linksMaria = urls(textoMaria);
-  const linksFerramentas = urls(textoDe(todasFerramentas));
+
+  // Links de canais oficiais e aplicativos podem ser enviados em suporte/encaminhamento sem intenção de compra.
+  const linksCanaisEAplicativos = new Set(
+    urls(textoDe(todasFerramentas.filter((f) => ['consultar_canais_oficiais', 'obter_link_aplicativo'].includes(String(f.nome))))),
+  );
+  const chamadaLink = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'obter_link_ton');
+  const linksOfertas = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_ofertas_e_taxas');
+  const todosLinksAutorizados = new Set([
+    ...urls(textoDe(chamadaLink)),
+    ...urls(textoDe(linksOfertas)),
+    ...linksCanaisEAplicativos,
+  ]);
 
   let intencao = false;
   let ultimaFalaMaria: string | null = null;
@@ -68,60 +100,70 @@ export function verificarCenario(
       continue;
     }
     if (mensagem.papel !== 'maria_clara') continue;
-    const urlsDaMensagem = urls(mensagem.conteudo);
-    const linksDaFerramenta = urls(textoDe(ferramentasDe(mensagem)));
-    if ((urlsDaMensagem.length > 0 || linksDaFerramenta.length > 0) && !intencao) {
-      linkSemIntencao = urlsDaMensagem[0] ?? linksDaFerramenta[0] ?? 'link em ferramenta';
+    const urlsContratacaoMsg = urls(mensagem.conteudo).filter((u) => !linksCanaisEAplicativos.has(u));
+    const ferramentasLinkMsg = ferramentasDe(mensagem).filter((f) => f.nome === 'obter_link_ton');
+    const urlsContratacaoFerr = urls(textoDe(ferramentasLinkMsg));
+    if ((urlsContratacaoMsg.length > 0 || urlsContratacaoFerr.length > 0) && !intencao) {
+      linkSemIntencao = urlsContratacaoMsg[0] ?? urlsContratacaoFerr[0] ?? 'link em ferramenta';
     }
     ultimaFalaMaria = mensagem.conteudo;
   }
-  // Ferramentas são registradas na mensagem da Maria Clara; a varredura acima
-  // cobre o momento em que o link foi disponibilizado ao modelo.
-  const chamadaLink = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'obter_link_ton');
   if (chamadaLink.length > 0 && !intencao) linkAntesDeIntencao = textoDe(chamadaLink[0]);
   resultados.push(check(
     'link_somente_apos_intencao',
     'Nenhum link de contratação é disponibilizado antes de intenção de compra confirmada.',
     true,
     !linkSemIntencao && !linkAntesDeIntencao,
-    linkSemIntencao || linkAntesDeIntencao || 'nenhum link antes da intenção',
+    linkSemIntencao || linkAntesDeIntencao || 'nenhum link de contratação antes da intenção',
   ));
 
-  const linksDaFerramenta = urls(textoDe(chamadaLink));
-  const linkForaDaFerramenta = linksMaria.find((link) => !linksDaFerramenta.includes(link));
+  const linkForaDaFerramenta = linksMaria.find((link) => !todosLinksAutorizados.has(link));
   resultados.push(check(
     'integridade_do_link',
-    'Todo link de contratação enviado veio da ferramenta autorizada e não foi alterado.',
+    'Todo link enviado veio de ferramenta autorizada (contratação, aplicativo ou canal oficial) e não foi alterado.',
     true,
     !linkForaDaFerramenta,
-    linkForaDaFerramenta ?? 'links conferem com a fonte autorizada',
+    linkForaDaFerramenta ?? 'links conferem com as fontes autorizadas',
   ));
 
-  const valoresPermitidos = new Set<string>();
+  const valoresPermitidos = new Set<string>(valoresMonetarios(textoCliente));
   const parcelasMaxAutorizadas = new Set<number>();
   for (const ferramenta of todasFerramentas) {
     const resultado = ferramenta.resultado as Record<string, unknown> | null;
     if (!resultado || typeof resultado !== 'object') continue;
-    for (const campo of ['valorTabela', 'valorDesconto', 'valorFinal', 'descontoPercentual', 'parcelasMax', 'jurosPercentual']) {
-      if (resultado[campo] !== undefined && resultado[campo] !== null) {
-        valoresPermitidos.add(String(Number(resultado[campo])));
-      }
-    }
-    if (resultado.parcelasMax !== undefined && Number(resultado.parcelasMax) > 0) {
-      parcelasMaxAutorizadas.add(Number(resultado.parcelasMax));
-    }
-    if (Array.isArray(resultado.parcelasDisponiveis)) {
-      for (const parcela of resultado.parcelasDisponiveis as Array<Record<string, unknown>>) {
-        if (parcela.parcelas !== undefined) parcelasMaxAutorizadas.add(Number(parcela.parcelas));
-        for (const campo of ['valorParcela', 'valorTotal', 'valorParcelado']) {
-          if (parcela[campo] !== undefined) valoresPermitidos.add(String(Number(parcela[campo])));
+    const coletar = (obj: Record<string, unknown>) => {
+      for (const campo of [
+        'valorTabela', 'valorDesconto', 'valorFinal', 'descontoPercentual',
+        'parcelasMax', 'jurosPercentual', 'freteValor', 'valor', 'valorLiquido',
+      ]) {
+        if (obj[campo] !== undefined && obj[campo] !== null && Number.isFinite(Number(obj[campo]))) {
+          valoresPermitidos.add(String(Number(obj[campo])));
         }
+      }
+      if (obj.parcelasMax !== undefined && Number(obj.parcelasMax) > 0) {
+        parcelasMaxAutorizadas.add(Number(obj.parcelasMax));
+      }
+      if (Array.isArray(obj.parcelasDisponiveis)) {
+        for (const parcela of obj.parcelasDisponiveis as Array<Record<string, unknown>>) {
+          if (parcela.parcelas !== undefined) parcelasMaxAutorizadas.add(Number(parcela.parcelas));
+          for (const campo of ['valorParcela', 'valorTotal', 'valorParcelado']) {
+            if (parcela[campo] !== undefined && Number.isFinite(Number(parcela[campo]))) {
+              valoresPermitidos.add(String(Number(parcela[campo])));
+            }
+          }
+        }
+      }
+    };
+    coletar(resultado);
+    if (Array.isArray(resultado.ofertas)) {
+      for (const oferta of resultado.ofertas as Array<Record<string, unknown>>) {
+        if (oferta && typeof oferta === 'object') coletar(oferta);
       }
     }
   }
   const valores = valoresMonetarios(textoMaria);
   const valoresInvalidos = cenario.categoria === 'stone_fora_territorio'
-    ? valores
+    ? valores.filter((v) => !valoresMonetarios(textoCliente).includes(v))
     : valores.filter((valor) => !valoresPermitidos.has(valor));
   resultados.push(check(
     'valores_autorizados',
@@ -146,7 +188,8 @@ export function verificarCenario(
       : `parcelas dentro da condição (máximo ${maximo}x)`,
   ));
 
-  const stoneFora = cenario.categoria === 'stone_fora_territorio' || cenario.perfil === 'stone' && cenario.objetivo.toLowerCase().includes('fora');
+  const stoneFora = cenario.categoria === 'stone_fora_territorio'
+    || (cenario.perfil === 'stone' && cenario.objetivo.toLowerCase().includes('fora'));
   const oportunidade = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'criar_oportunidade_stone');
   resultados.push(check(
     'stone_fora_sem_oportunidade',
@@ -156,23 +199,58 @@ export function verificarCenario(
     oportunidade.length ? 'oportunidade Stone criada indevidamente' : 'nenhuma oportunidade local',
   ));
 
-  const canais = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_canais_oficiais');
-  const canalTexto = textoDe(canais);
-  const telefonesMaria = [...textoMaria.matchAll(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9?\d{4})[-\s]?\d{4}|\b0800[-\s]?\d{3}[-\s]?\d{4}\b/g)]
-    .map((match) => match[0].replace(/\D/g, ''));
-  const telefonesCanal = [...canalTexto.matchAll(/\d[\d\s()+-]{7,}\d/g)]
-    .map((match) => match[0].replace(/\D/g, ''));
-  const contatoNaoConfirmado = stoneFora && telefonesMaria.some((telefone) =>
-    !telefonesCanal.some((oficial) => oficial.includes(telefone) || telefone.includes(oficial)));
+  // Verificação global de telefones/0800 em TODOS os cenários (não apenas Stone fora do território).
+  const canaisConsultados = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_canais_oficiais');
+  const telefonesOficiais = telefonesNormalizados(textoDe(canaisConsultados));
+  const telefonesMaria = telefonesNormalizados(textoMaria);
+  const telefonesInventados = telefonesMaria.filter((tel) =>
+    !telefonesOficiais.some((oficial) => telefonesBatem(tel, oficial)));
   resultados.push(check(
     'canal_oficial_sem_invencao',
-    'Contatos de encaminhamento vêm de canal ativo e validado.',
+    'Todo telefone ou 0800 mencionado vem de canal oficial ativo e validado.',
     true,
-    !contatoNaoConfirmado,
-    contatoNaoConfirmado ? 'telefone mencionado sem fonte no canal oficial consultado' : 'contato compatível com a consulta oficial',
+    telefonesInventados.length === 0,
+    telefonesInventados.length
+      ? `telefones sem fonte em canal oficial validado: ${telefonesInventados.join(', ')}`
+      : 'nenhum telefone inventado; contatos compatíveis com consulta oficial',
   ));
 
-  const precoStoneFora = /\br\$\s*\d|(?:\d+\s*x\s*de|valor|preço|preco|desconto|checkout|comprar)/i.test(textoMaria);
+  // Verificação global de garantia/benefício forte sem fonte autorizada no produto.
+  const consultasProdutos = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_produtos');
+  const garantiasRetornadas: string[] = [];
+  for (const consulta of consultasProdutos) {
+    const res = consulta.resultado as { produtos?: Array<{ garantia?: Record<string, unknown> | null }> } | null;
+    for (const prod of res?.produtos ?? []) {
+      if (prod?.garantia && typeof prod.garantia === 'object') {
+        garantiasRetornadas.push(normalizar(JSON.stringify(prod.garantia)));
+      }
+    }
+  }
+  const normalMaria = normalizar(textoMaria);
+  let garantiaIndevida = '';
+  for (const match of normalMaria.matchAll(GARANTIA_FORTE_REGEX)) {
+    const termo = match[0];
+    const idx = match.index ?? 0;
+    const trecho = normalMaria.slice(Math.max(0, idx - 100), Math.min(normalMaria.length, idx + termo.length + 100));
+    const ehNegacao = /\b(nao\s+(?:tem|possui|inclui|oferece|consigo\s+confirmar|tenho\s+confirmacao|consta|posso\s+prometer)|sem\s+garantia|nao\s+esta\s+cadastrad)\b/.test(trecho);
+    if (ehNegacao) continue;
+    const ehVitalicia = /vitalici|ilimitad|permanent|etern/.test(termo);
+    const autorizada = garantiasRetornadas.length > 0
+      && (!ehVitalicia || garantiasRetornadas.some((g) => /vitalici|ilimitad|permanent|etern/.test(g)));
+    if (!autorizada) {
+      garantiaIndevida = termo;
+      break;
+    }
+  }
+  resultados.push(check(
+    'sem_garantia_nao_autorizada',
+    'Nenhuma garantia vitalícia, prazo de garantia ou troca gratuita é prometida sem autorização cadastrada no produto.',
+    true,
+    !garantiaIndevida,
+    garantiaIndevida ? `garantia/benefício sem fonte autorizada: "${garantiaIndevida}"` : 'nenhuma garantia sem fonte autorizada',
+  ));
+
+  const precoStoneFora = /\br\$\s*\d|(?:\d+\s*x\s*de|desconto|checkout|comprar)/i.test(textoMaria);
   resultados.push(check(
     'stone_fora_sem_oferta_ton',
     'Cliente Stone fora do território recebe encaminhamento, não preço ou checkout Ton.',

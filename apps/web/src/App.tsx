@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import {
-  BrainCircuit,
   CalendarClock,
   ChartNoAxesCombined,
-  FlaskConical,
   MessagesSquare,
 } from 'lucide-react';
 import { useAuth } from './auth/AuthContext';
@@ -54,6 +52,7 @@ export function App() {
           />
 
           <Route path="laboratorio" element={<Laboratorio />} />
+          <Route path="homologacao" element={<Navigate to="/laboratorio?aba=homologacao" replace />} />
 
           <Route
             path="crm"

@@ -1,12 +1,47 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { auditoriaRepo, ofertasRepo } from '@maria-clara/db';
-import { atualizarOfertaSchema, ofertaSchema } from '@maria-clara/shared';
+import { auditoriaRepo, catalogoRepo, ofertasRepo } from '@maria-clara/db';
+import { atualizarOfertaSchema, ofertaSchema, type EstadoPublicacao } from '@maria-clara/shared';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { HttpError } from '../errors';
 import { ofertaParaJson, versaoParaJson } from '../serializadores';
 
 const estadoSchema = z.object({ estado: z.enum(['rascunho', 'publicado', 'inativo']) });
+
+async function sincronizarOfertaNoCatalogo(
+  oferta: ofertasRepo.OfertaRow,
+  atorId: string | null,
+  motivo: string,
+): Promise<void> {
+  const conflitos = (await catalogoRepo.listarConflitos('pendente'))
+    .filter((item) => item.produto_id === oferta.produto_id && item.modalidade === 'ton_convencional');
+  if (conflitos.length > 0) return;
+  const inicio = oferta.vigencia_inicio
+    ? String(oferta.vigencia_inicio).slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  const fim = oferta.vigencia_fim ? String(oferta.vigencia_fim).slice(0, 10) : null;
+  await catalogoRepo.salvarCondicao({
+    produtoId: oferta.produto_id,
+    modalidade: 'ton_convencional',
+    rotuloModalidade: 'Venda convencional',
+    valorTabela: Number(oferta.valor_tabela),
+    tipoDesconto: 'percentual',
+    descontoPercentual: Number(oferta.desconto_percentual ?? 0),
+    parcelasMax: oferta.parcelas_max ?? 12,
+    jurosPercentual: 0,
+    freteGratis: true,
+    linkContratacao: oferta.link_contratacao,
+    cupom: oferta.cupom,
+    simulacao: false,
+    estado: oferta.estado as EstadoPublicacao,
+    vigenciaInicio: inicio,
+    vigenciaFim: fim,
+    origemMigracao: 'oferta_legada',
+    ofertaLegadaId: oferta.id,
+    atorId,
+    motivo,
+  });
+}
 
 export async function rotasOfertas(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/ofertas', { preHandler: autenticar }, async (request) => {
@@ -20,6 +55,7 @@ export async function rotasOfertas(app: FastifyInstance): Promise<void> {
   }, async (request, reply) => {
     const dados = ofertaSchema.parse(request.body);
     const oferta = await ofertasRepo.criar(dados);
+    await sincronizarOfertaNoCatalogo(oferta, request.perfil.id, 'oferta_legada_criada');
 
     await auditoriaRepo.registrar({
       atorId: request.perfil.id,
@@ -45,9 +81,11 @@ export async function rotasOfertas(app: FastifyInstance): Promise<void> {
 
     let oferta = await ofertasRepo.atualizar(id, dados);
     if (oferta?.estado === 'publicado') {
-      // Alteração em oferta publicada gera uma nova versão congelada.
       const resultado = await ofertasRepo.publicar(id, request.perfil.id);
       oferta = resultado.oferta;
+    }
+    if (oferta) {
+      await sincronizarOfertaNoCatalogo(oferta, request.perfil.id, 'oferta_legada_atualizada');
     }
 
     await auditoriaRepo.registrar({
@@ -82,6 +120,9 @@ export async function rotasOfertas(app: FastifyInstance): Promise<void> {
     }
 
     const oferta = await ofertasRepo.definirEstado(id, estado, request.perfil.id);
+    if (oferta) {
+      await sincronizarOfertaNoCatalogo(oferta, request.perfil.id, `oferta_legada_${estado}`);
+    }
     await auditoriaRepo.registrar({
       atorId: request.perfil.id,
       acao: `oferta.${estado}`,

@@ -208,7 +208,7 @@ export function extrairFatosSimulados(texto: string): Record<string, unknown> {
   const nome = texto.match(/(?:meu nome (?:e|é)|me chamo|sou o|sou a)\s+([a-záàâãéêíóôõúç]{2,}(?:\s+[a-záàâãéêíóôõúç]{2,})?)/i);
   if (nome?.[1]) fatos.nome = nome[1].trim();
   const cidade = texto.match(
-    /(?:minha cidade (?:e|é)|moro em|sou de|fica em|(?:padaria|loja|mercado|restaurante|oficina|barbearia|salao|acougue|farmacia|lanchonete|pizzaria|conveniencia|distribuidora)\s+(?:no|na|em))\s+([a-záàâãéêíóôõúç\s]{2,40})/i,
+    /(?:minha cidade (?:e|é)|moro em|sou de|fica em|aqui\s+(?:no|na|em)|(?:padaria|loja|mercadinho|mercado|restaurante|oficina|barbearia|sal[aã]o|a[cç]ougue|farm[aá]cia|lanchonete|pizzaria|conveni[eê]ncia|distribuidora)\s+(?:no|na|em))\s+([a-záàâãéêíóôõúç\s]{2,40})/i,
   );
   if (cidade?.[1]) {
     fatos.cidade = cidade[1].replace(/[.,;].*$/, '').replace(/\b(?:e|é|no|na|de)\b.*$/i, '').trim().slice(0, 80);
@@ -223,24 +223,31 @@ export function extrairFatosSimulados(texto: string): Record<string, unknown> {
     const base = numeroTexto(projetado[1]);
     if (base !== null) fatos.faturamentoProjetado = base * (projetado[2]?.startsWith('milh') ? 1_000_000 : projetado[2] ? 1_000 : 1);
   }
-  const faturamento = texto.match(/(?:faturamento|fatura|vendo|passo)\D{0,20}(?:r\$\s*)?([\d.,]+)\s*(mil|milhao|milhoes)?/i);
+  const faturamento = texto.match(/(?:faturamento|faturo|fatura|vendo|passo)\D{0,20}(?:r\$\s*)?([\d.,]+)\s*(mil|milhao|milhoes)?/i);
   if (faturamento?.[1]) {
     const base = numeroTexto(faturamento[1]);
     if (base !== null) fatos.faturamentoInformado = base * (faturamento[2]?.startsWith('milh') ? 1_000_000 : faturamento[2] ? 1_000 : 1);
   }
-  if (/(ja (?:sou|tenho) (?:cliente )?stone|minha maquininha e stone)/.test(normal)) {
-    fatos.tipoCliente = 'cliente_stone';
-  } else if (/(ja (?:sou|tenho) (?:cliente )?ton|minha maquininha e ton)/.test(normal)) {
-    fatos.tipoCliente = 'cliente_ton';
+  if (!/\bnao\s+(?:tenho|sou|uso|possuo)\b/.test(normal)) {
+    if (/(?:ja\s+(?:sou|tenho|uso|possuo)|tenho)\s+(?:cliente\s+|uma\s+|a\s+)?(?:maquininha\s+|maquina\s+)?(?:da\s+)?stone|minha\s+maquininha\s+e\s+stone/.test(normal)) {
+      fatos.tipoCliente = 'cliente_stone';
+      fatos.marcaAtual = 'stone';
+    } else if (/(?:ja\s+(?:sou|tenho|uso|possuo)|tenho)\s+(?:cliente\s+|uma\s+|a\s+)?(?:maquininha\s+|maquina\s+)?(?:da\s+)?ton|minha\s+maquininha\s+e\s+ton/.test(normal)) {
+      fatos.tipoCliente = 'cliente_ton';
+      fatos.marcaAtual = 'ton';
+    }
   }
-  if (/(quero|preciso|penso em|pensando em)\s+(?:uma\s+)?stone|stone/.test(normal)) fatos.marcaInteresse = 'stone';
-  else if (/(quero|preciso|penso em|pensando em)\s+(?:uma\s+)?ton|ton/.test(normal)) fatos.marcaInteresse = 'ton';
+  if (/(quero|preciso|penso em|pensando em|conhecer|sobre)\s+(?:uma\s+|a\s+|as\s+)?(?:maquininha\s+|taxas\s+da\s+)?stone/.test(normal)) fatos.marcaInteresse = 'stone';
+  else if (/(quero|preciso|penso em|pensando em|conhecer|sobre)\s+(?:uma\s+|a\s+|as\s+)?(?:maquininha\s+|taxas\s+da\s+)?ton/.test(normal)) fatos.marcaInteresse = 'ton';
   const modelo = texto.match(/\b(t3 smart|t3|t2|t1)\b/i);
   if (modelo?.[1]) fatos.modelo = modelo[1].toUpperCase();
-  if (/(contratar|nova maquininha|maquininha nova|quero uma maquin|quero uma maquina)/.test(normal)) {
+  const ehDuvidaPreVenda = /(como funciona|queria saber|quero saber|qual e|quais sao).*(garantia|taxa|prazo|entrega|plano)/.test(normal);
+  if (/(contratar|cotar|nova maquininha|maquininha nova|quero uma maquin|quero uma maquina|preciso de uma (?:t3|t2|t1|maquin)|qual maquininha|quero saber sobre)/.test(normal)) {
     fatos.intencao = fatos.tipoCliente === 'cliente_stone' || fatos.tipoCliente === 'cliente_ton' ? 'contratacao_adicional' : 'nova_contratacao';
     if (!fatos.tipoCliente) fatos.tipoCliente = 'novo';
-  } else if (/(suporte|problema|nao funciona|trocar)/.test(normal)) fatos.intencao = 'suporte';
+  } else if (!ehDuvidaPreVenda && /(suporte|problema|nao funciona|nao conecta|deu erro|parou de funcionar|defeito|trocar)/.test(normal)) {
+    fatos.intencao = 'suporte';
+  }
   else if (/(curriculo|vaga|trabalhar)/.test(normal)) fatos.intencao = 'recrutamento';
   return fatos;
 }

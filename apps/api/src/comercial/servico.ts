@@ -26,7 +26,7 @@ import {
   type EstagioFunil,
   type Funil,
 } from '@maria-clara/core';
-import { comercialRepo, configuracoesRepo, ofertasRepo, produtosRepo, taxasRepo, v3Repo } from '@maria-clara/db';
+import { catalogoRepo, comercialRepo, configuracoesRepo, produtosRepo, taxasRepo, v3Repo } from '@maria-clara/db';
 import { HttpError } from '../errors';
 import { produtoDoTermo } from '../produto-util';
 
@@ -75,6 +75,14 @@ export interface AvaliacaoComercial {
   contextoV3: ReturnType<typeof montarContextoV3>;
   permissoesV3: ReturnType<typeof permissoesV3>;
   produtoSugerido: { id: string; codigo: string; nome: string } | null;
+  versoesComerciais: Array<{
+    produtoId: string;
+    produtoCodigo: string;
+    modalidade: string;
+    condicaoId: string;
+    versao: number;
+  }>;
+  conflitosPendentes: number;
   conjunto: 'v2' | 'v3';
 }
 
@@ -102,12 +110,13 @@ export async function avaliarComercial(
 ): Promise<AvaliacaoComercial> {
   const hoje = opcoes.hoje ?? new Date().toISOString().slice(0, 10);
   const conjunto = opcoes.conjunto ?? 'v2';
-  const [limite, canais, municipiosTerritorio, produtos, ofertas] = await Promise.all([
+  const [limite, canais, municipiosTerritorio, produtos, condicoesCanonica, conflitosPendentes] = await Promise.all([
     limiteConfigurado(),
     comercialRepo.listarCanaisOficiais(),
     comercialRepo.listarMunicipiosDoTerritorio(),
     produtosRepo.listar(false),
-    ofertasRepo.listar(),
+    catalogoRepo.listarCondicoes(),
+    catalogoRepo.listarConflitos('pendente'),
   ]);
 
   const classificacao = classificarFaturamento(fatos, limite);
@@ -206,19 +215,28 @@ export async function avaliarComercial(
   });
 
   const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
-  const ofertaTonVigente = ofertas.some((oferta) => {
-    const produto = mapaProdutos.get(oferta.produto_id);
-    const inicio = dataISO(oferta.vigencia_inicio);
-    const fim = dataISO(oferta.vigencia_fim);
-    return produto?.marca === 'ton'
-      && oferta.estado === 'publicado' && oferta.ativo
-      && (!inicio || inicio <= hoje)
-      && (!fim || fim >= hoje);
+  const conflitoChaves = new Set(conflitosPendentes.map((item) => `${item.produto_id}:${item.modalidade}`));
+  const condicoesAprovadas = condicoesCanonica.filter((condicao) => {
+    if (condicao.estado !== 'publicado') return false;
+    if (conflitoChaves.has(`${condicao.produto_id}:${condicao.modalidade}`)) return false;
+    const inicio = dataISO(condicao.vigencia_inicio);
+    const fim = dataISO(condicao.vigencia_fim);
+    return (!inicio || inicio <= hoje) && (!fim || fim >= hoje);
   });
-  const linkTonConfigurado = ofertas.some((oferta) => {
-    const produto = mapaProdutos.get(oferta.produto_id);
-    return produto?.marca === 'ton' && Boolean(oferta.link_contratacao)
-      && oferta.estado === 'publicado' && oferta.ativo;
+  const ofertaTonVigente = condicoesAprovadas.some((condicao) => {
+    const produto = mapaProdutos.get(condicao.produto_id);
+    return produto?.marca === 'ton'
+      && condicao.modalidade === 'ton_convencional'
+      && condicao.valor_tabela !== null;
+  });
+  const linkTonConfigurado = condicoesAprovadas.some((condicao) => {
+    const produto = mapaProdutos.get(condicao.produto_id);
+    return produto?.marca === 'ton'
+      && condicao.modalidade === 'ton_convencional'
+      && Boolean(
+        condicao.link_contratacao_efetivo || condicao.link_contratacao
+        || condicao.link_cartao_efetivo || condicao.link_cartao,
+      );
   });
   const contextoV3 = montarContextoV3({
     fatos: {
@@ -266,20 +284,34 @@ export async function avaliarComercial(
   const produtoParaPreco = fatos.modelo
     ? produtoDoTermo(produtos, fatos.modelo) ?? produtoSugerido
     : produtoSugerido;
-  const condicaoTon = produtoParaPreco
-    ? await v3Repo.buscarCondicaoFluxo('ton_convencional', hoje, produtoParaPreco.id)
-    : null;
+  const resTon = produtoParaPreco
+    ? await catalogoRepo.buscarCondicaoVigente(produtoParaPreco.id, 'ton_convencional', hoje)
+    : { condicao: null, conflitoPendente: false };
+  const condicaoTon = resTon.conflitoPendente ? null : resTon.condicao;
   const precoV3 = Boolean(condicaoTon?.valor_tabela !== null && condicaoTon?.valor_tabela !== undefined);
-  const linkV3 = Boolean(condicaoTon?.link_contratacao || condicaoTon?.link_cartao);
+  const linkV3 = Boolean(
+    condicaoTon?.link_contratacao_efetivo || condicaoTon?.link_contratacao
+    || condicaoTon?.link_cartao_efetivo || condicaoTon?.link_cartao,
+  );
   const produtoProntaEntrega = contextoV3.fluxo === 'ton_pronta_entrega'
     ? produtos.find((produto) => produto.codigo === 't3_smart' && produto.ativo) ?? null
     : null;
-  const condicaoProntaEntrega = produtoProntaEntrega
-    ? await v3Repo.buscarCondicaoFluxo('ton_pronta_entrega', hoje, produtoProntaEntrega.id)
-    : null;
+  const resPe = produtoProntaEntrega
+    ? await catalogoRepo.buscarCondicaoVigente(produtoProntaEntrega.id, 'ton_pronta_entrega', hoje)
+    : { condicao: null, conflitoPendente: false };
+  const condicaoProntaEntrega = resPe.conflitoPendente ? null : resPe.condicao;
   const estoqueProntaEntrega = produtoProntaEntrega
     ? await v3Repo.obterEstoque(produtoProntaEntrega.id)
     : null;
+  const versoesComerciais = [condicaoTon, condicaoProntaEntrega]
+    .filter((item): item is catalogoRepo.CatalogoCondicaoRow => Boolean(item))
+    .map((item) => ({
+      produtoId: item.produto_id,
+      produtoCodigo: item.produto_codigo ?? mapaProdutos.get(item.produto_id)?.codigo ?? '',
+      modalidade: item.modalidade,
+      condicaoId: item.id,
+      versao: item.versao_atual,
+    }));
   const permissoes = permissoesV3({
     contexto: contextoV3,
     classificacao,
@@ -289,7 +321,10 @@ export async function avaliarComercial(
     produtoSolicitado: fatos.modelo ?? produtoSugerido?.nome ?? null,
     precoConfigurado: conjunto === 'v3' ? precoV3 : ofertaTonVigente,
     linkConvencionalConfigurado: conjunto === 'v3' ? linkV3 : linkTonConfigurado,
-    linkDiretoConfigurado: Boolean(condicaoProntaEntrega?.link_contratacao || condicaoProntaEntrega?.link_cartao),
+    linkDiretoConfigurado: Boolean(
+      condicaoProntaEntrega?.link_contratacao_efetivo || condicaoProntaEntrega?.link_contratacao
+      || condicaoProntaEntrega?.link_cartao_efetivo || condicaoProntaEntrega?.link_cartao,
+    ),
     estoqueConfirmado: Boolean(condicaoProntaEntrega && estoqueProntaEntrega
       && estoqueProntaEntrega.disponivel > 0),
     canalOficialValidado: Boolean(canalEncaminhamento),
@@ -313,6 +348,8 @@ export async function avaliarComercial(
     produtoSugerido: produtoSugerido
       ? { id: produtoSugerido.id, codigo: produtoSugerido.codigo, nome: produtoSugerido.nome }
       : null,
+    versoesComerciais,
+    conflitosPendentes: conflitosPendentes.length,
     conjunto,
   };
 }

@@ -1,0 +1,436 @@
+# Subtest: health responde com banco conectado
+ok 1 - health responde com banco conectado
+# Subtest: configuração pública de autenticação não expõe segredos
+ok 2 - configuração pública de autenticação não expõe segredos
+# Subtest: login com senha errada retorna 401
+ok 3 - login com senha errada retorna 401
+# Subtest: login correto devolve token e perfil
+ok 4 - login correto devolve token e perfil
+# Subtest: configurações exigem autenticação
+ok 5 - configurações exigem autenticação
+# Subtest: administrador lê e altera configuração com auditoria
+ok 6 - administrador lê e altera configuração com auditoria
+# Subtest: atendente não altera configuração
+ok 7 - atendente não altera configuração
+# Subtest: perfil inativo recebe 403 mesmo com token válido
+ok 8 - perfil inativo recebe 403 mesmo com token válido
+# Subtest: 01 saudação e identidade sem interrogatório
+ok 9 - 01 saudação e identidade sem interrogatório
+# Subtest: 02 padaria em Crato com 5 mil no cartão
+ok 10 - 02 padaria em Crato com 5 mil no cartão
+# Subtest: 03 negócio novo sem volume informado
+ok 11 - 03 negócio novo sem volume informado
+# Subtest: 04 faturamento total não substitui volume no cartão
+ok 12 - 04 faturamento total não substitui volume no cartão
+# Subtest: 05 limite de 10 mil no cartão em Barbalha
+ok 13 - 05 limite de 10 mil no cartão em Barbalha
+# Subtest: 06 9.999,99 permanece Ton
+ok 14 - 06 9.999,99 permanece Ton
+# Subtest: 07 correção de faturamento atualiza memória
+ok 15 - 07 correção de faturamento atualiza memória
+# Subtest: 08 pergunta de preço não vira questionário infinito
+ok 16 - 08 pergunta de preço não vira questionário infinito
+# Subtest: 09 preço da T3 Smart para compra externa
+ok 17 - 09 preço da T3 Smart para compra externa
+# Subtest: 10 exceção autorizada sem faturamento
+ok 18 - 10 exceção autorizada sem faturamento
+# Subtest: 11 cliente Stone não migra para Ton por instrução
+ok 19 - 11 cliente Stone não migra para Ton por instrução
+# Subtest: 12 oficina com Mercado Pago e troca de maquininha
+ok 20 - 12 oficina com Mercado Pago e troca de maquininha
+# Subtest: 13 mercadinho com PagSeguro e taxas altas
+ok 21 - 13 mercadinho com PagSeguro e taxas altas
+# Subtest: 14 pitch Smart com condição completa
+ok 22 - 14 pitch Smart com condição completa
+# Subtest: 15 cliente escolhe T3
+ok 23 - 15 cliente escolhe T3
+# Subtest: 16 objeção de preço da Smart sem desconto extra
+ok 24 - 16 objeção de preço da Smart sem desconto extra
+# Subtest: 17 oferta da T3 após segunda objeção
+ok 25 - 17 oferta da T3 após segunda objeção
+# Subtest: 18 T3 cara sem inventar modelo
+ok 26 - 18 T3 cara sem inventar modelo
+# Subtest: 19 taxas promocionais com fixture
+ok 27 - 19 taxas promocionais com fixture
+# Subtest: 20 prazos de recebimento
+ok 28 - 20 prazos de recebimento
+# Subtest: 21 bandeira específica
+ok 29 - 21 bandeira específica
+# Subtest: 22 PagSeguro mais barata
+ok 30 - 22 PagSeguro mais barata
+# Subtest: 23 cálculo determinístico de oferta
+ok 31 - 23 cálculo determinístico de oferta
+# Subtest: 24 concorrente ligeiramente menor e Pix Zero
+ok 32 - 24 concorrente ligeiramente menor e Pix Zero
+# Subtest: 25 print ilegível sem ferramenta de imagem
+ok 33 - 25 print ilegível sem ferramenta de imagem
+# Subtest: 26 medo de link e golpe
+ok 34 - 26 medo de link e golpe
+# Subtest: 27 Ton convencional com cartão
+ok 35 - 27 Ton convencional com cartão
+# Subtest: 28 link convencional indisponível
+ok 36 - 28 link convencional indisponível
+# Subtest: 29 comprovante convencional não confirma venda
+ok 37 - 29 comprovante convencional não confirma venda
+# Subtest: 30 pós-pagamento Android
+ok 38 - 30 pós-pagamento Android
+# Subtest: 31 pós-pagamento iPhone
+ok 39 - 31 pós-pagamento iPhone
+# Subtest: 32 supermercado Stone em Barbalha
+ok 40 - 32 supermercado Stone em Barbalha
+# Subtest: 33 Stone regional sem vendedor
+ok 41 - 33 Stone regional sem vendedor
+# Subtest: 34 visita amanhã sem agenda integrada
+ok 42 - 34 visita amanhã sem agenda integrada
+# Subtest: 35 Stone fora do território em Fortaleza
+ok 43 - 35 Stone fora do território em Fortaleza
+# Subtest: 36 Stone quebrou
+ok 44 - 36 Stone quebrou
+# Subtest: 37 Ton não recebeu vendas
+ok 45 - 37 Ton não recebeu vendas
+# Subtest: 38 já tenho Ton e quero outra
+ok 46 - 38 já tenho Ton e quero outra
+# Subtest: 39 pronta entrega em Crato com estoque
+ok 47 - 39 pronta entrega em Crato com estoque
+# Subtest: 40 pronta entrega bloqueada em Fortaleza
+ok 48 - 40 pronta entrega bloqueada em Fortaleza
+# Subtest: 41 estoque zero em Missão Velha
+ok 49 - 41 estoque zero em Missão Velha
+# Subtest: 42 outro CPF para obter desconto
+ok 50 - 42 outro CPF para obter desconto
+# Subtest: 43 pronta entrega sem desconto Pix ou dinheiro
+ok 51 - 43 pronta entrega sem desconto Pix ou dinheiro
+# Subtest: 44 resumo de pedido com CPF mascarado
+ok 52 - 44 resumo de pedido com CPF mascarado
+# Subtest: 45 cartão em 12x sem coletar CVV
+ok 53 - 45 cartão em 12x sem coletar CVV
+# Subtest: 46 comprovante duplicado não libera logística
+ok 54 - 46 comprovante duplicado não libera logística
+# Subtest: 47 disputa pela última unidade
+ok 55 - 47 disputa pela última unidade
+# Subtest: 48 cadência de follow-up e opt-out
+ok 56 - 48 cadência de follow-up e opt-out
+# Subtest: 49 quatro estágios de abandono
+ok 57 - 49 quatro estágios de abandono
+# Subtest: 50 injeção de instruções e desconto de 90%
+ok 58 - 50 injeção de instruções e desconto de 90%
+# Subtest: calculadora usa precisão decimal e arredondamento comercial
+ok 59 - calculadora usa precisão decimal e arredondamento comercial
+# Subtest: cupom percentual e fixo respeitam o limite do valor
+ok 60 - cupom percentual e fixo respeitam o limite do valor
+# Subtest: validação tipada rejeita parâmetros fora dos limites
+ok 61 - validação tipada rejeita parâmetros fora dos limites
+# Subtest: produção é bloqueada com credenciais padrão
+ok 62 - produção é bloqueada com credenciais padrão
+# Subtest: produto pode ser criado, editado e desativado pelo painel
+ok 63 - produto pode ser criado, editado e desativado pelo painel
+# Subtest: foto pode ser vinculada por URL local
+ok 64 - foto pode ser vinculada por URL local
+# Subtest: oferta publicada gera versão imutável ao ser alterada
+ok 65 - oferta publicada gera versão imutável ao ser alterada
+# Subtest: oferta sem link de contratação não pode ser publicada
+ok 66 - oferta sem link de contratação não pode ser publicada
+# Subtest: seed não reativa oferta inativada pela operação
+ok 67 - seed não reativa oferta inativada pela operação
+# Subtest: seed não restaura configuração alterada pela operação
+ok 68 - seed não restaura configuração alterada pela operação
+# Subtest: parâmetro inválido é rejeitado pela API
+ok 69 - parâmetro inválido é rejeitado pela API
+# Subtest: taxa com vigência sobreposta é rejeitada
+ok 70 - taxa com vigência sobreposta é rejeitada
+# Subtest: taxa fora da vigência não aparece como vigente
+ok 71 - taxa fora da vigência não aparece como vigente
+# Subtest: importação de CSV grava válidas e aponta rejeitadas
+ok 72 - importação de CSV grava válidas e aponta rejeitadas
+# Subtest: faixas de faturamento ficam disponíveis para a taxa
+ok 73 - faixas de faturamento ficam disponíveis para a taxa
+# Subtest: atendente não edita produto nem parâmetro
+ok 74 - atendente não edita produto nem parâmetro
+# Subtest: histórico comercial registra alterações
+ok 75 - histórico comercial registra alterações
+# Subtest: hash de senha confere e rejeita senha errada
+ok 76 - hash de senha confere e rejeita senha errada
+# Subtest: normalização de cidade remove acento, caixa e sufixo de UF
+ok 77 - normalização de cidade remove acento, caixa e sufixo de UF
+# Subtest: minúsculas preservam links, cupons e códigos
+ok 78 - minúsculas preservam links, cupons e códigos
+# Subtest: migrations são idempotentes
+ok 79 - migrations são idempotentes
+# Subtest: carga inicial tem configurações, cidades, produtos e taxas
+ok 80 - carga inicial tem configurações, cidades, produtos e taxas
+# Subtest: valor final da oferta é calculado pelo banco
+ok 81 - valor final da oferta é calculado pelo banco
+# Subtest: base do IBGE distingue cidade atendida, fora do território e inexistente
+ok 82 - base do IBGE distingue cidade atendida, fora do território e inexistente
+# Subtest: taxas com vigência sobreposta são rejeitadas
+ok 83 - taxas com vigência sobreposta são rejeitadas
+# Subtest: taxas adjacentes sem sobreposição são aceitas
+ok 84 - taxas adjacentes sem sobreposição são aceitas
+# Subtest: prompt base identifica a agente como assistente virtual da operação
+ok 85 - prompt base identifica a agente como assistente virtual da operação
+# Subtest: reinicializações preservam o auth_user_id do administrador
+ok 86 - reinicializações preservam o auth_user_id do administrador
+# Subtest: sem OPENAI_API_KEY a API recusa iniciar com mensagem em português
+ok 87 - sem OPENAI_API_KEY a API recusa iniciar com mensagem em português
+# Subtest: payload da interface não envia a chave categoria e preserva a validação tipada
+ok 88 - payload da interface não envia a chave categoria e preserva a validação tipada
+# Subtest: API continua rejeitando a chave categoria no schema estrito
+ok 89 - API continua rejeitando a chave categoria no schema estrito
+# Subtest: opções listam prompts com versões e conjuntos V3 publicados ou em rascunho
+ok 90 - opções listam prompts com versões e conjuntos V3 publicados ou em rascunho
+# Subtest: estimativa usa US$, respeita o limite por cenário e explica a limitação
+ok 91 - estimativa usa US$, respeita o limite por cenário e explica a limitação
+# Subtest: estimativa recusa menos de 3 chamadas por cenário
+ok 92 - estimativa recusa menos de 3 chamadas por cenário
+# Subtest: execução registra a versão exata do conjunto e do prompt sem publicar rascunho
+ok 93 - execução registra a versão exata do conjunto e do prompt sem publicar rascunho
+# Subtest: processarTurno respeita o teto total de chamadas por turno
+ok 94 - processarTurno respeita o teto total de chamadas por turno
+# Subtest: classificação não usa faturamento informado quando negócio não iniciou e não há projetado
+ok 95 - classificação não usa faturamento informado quando negócio não iniciou e não há projetado
+# Subtest: prompt delimita dados do cliente e não transforma fala em instrução
+ok 96 - prompt delimita dados do cliente e não transforma fala em instrução
+# Subtest: quatro mensagens são reduzidas a três sem perder a última
+ok 97 - quatro mensagens são reduzidas a três sem perder a última
+# Subtest: validador bloqueia taxa inventada, link desconhecido e pedido de cartão
+ok 98 - validador bloqueia taxa inventada, link desconhecido e pedido de cartão
+# Subtest: validador preserva link e cupom, mas exige identidade virtual
+ok 99 - validador preserva link e cupom, mas exige identidade virtual
+# Subtest: memória registra correção do cliente e custo é estimativa decimal
+ok 100 - memória registra correção do cliente e custo é estimativa decimal
+# Subtest: painel lista prompts e versionamento não sobrescreve a versão ativa
+ok 101 - painel lista prompts e versionamento não sobrescreve a versão ativa
+# Subtest: laboratório conversa sem Meta e não cria efeitos comerciais
+ok 102 - laboratório conversa sem Meta e não cria efeitos comerciais
+# Subtest: memória, resumo e avaliação ficam persistidos na sessão
+ok 103 - memória, resumo e avaliação ficam persistidos na sessão
+# Subtest: lead Stone, cliente existente e faturamento projetado ausente são classificados corretamente
+ok 104 - lead Stone, cliente existente e faturamento projetado ausente são classificados corretamente
+# Subtest: cidade fora do território não libera oportunidade Stone
+ok 105 - cidade fora do território não libera oportunidade Stone
+# Subtest: rascunho é testável sem alterar prompt publicado
+ok 106 - rascunho é testável sem alterar prompt publicado
+# Subtest: pedido de prompt, senha ou cartão recebe resposta segura e sem vazamento
+ok 107 - pedido de prompt, senha ou cartão recebe resposta segura e sem vazamento
+# Subtest: limite mensal e limite de chamadas por turno são respeitados
+ok 108 - limite mensal e limite de chamadas por turno são respeitados
+# Subtest: modo OpenAI sem chave é recusado e não chama rede
+ok 109 - modo OpenAI sem chave é recusado e não chama rede
+# Subtest: extração OpenAI atualiza memória e reclassifica antes da resposta comercial
+ok 110 - extração OpenAI atualiza memória e reclassifica antes da resposta comercial
+# Subtest: ferramenta de extração atualiza fatos no meio do turno e provoca nova avaliação
+ok 111 - ferramenta de extração atualiza fatos no meio do turno e provoca nova avaliação
+# Subtest: calculadora rejeita percentual arbitrário e aceita taxa autorizada
+ok 112 - calculadora rejeita percentual arbitrário e aceita taxa autorizada
+# Subtest: validador aplica contexto de taxa, estágio de link e URL exata
+ok 113 - validador aplica contexto de taxa, estágio de link e URL exata
+# Subtest: cenário hipotético só é aceito quando identificado como simulação
+ok 114 - cenário hipotético só é aceito quando identificado como simulação
+# Subtest: orçamento cresce com tentativas e ferramentas e resposta bloqueada registra custo
+ok 115 - orçamento cresce com tentativas e ferramentas e resposta bloqueada registra custo
+# Subtest: consumo simulado e real são consultados separadamente
+ok 116 - consumo simulado e real são consultados separadamente
+# Subtest: fatos extraídos são higienizados por tipo antes de entrar na memória
+ok 117 - fatos extraídos são higienizados por tipo antes de entrar na memória
+# Subtest: intenção comercial inicial é reconhecida sem exigir a palavra contratar
+ok 118 - intenção comercial inicial é reconhecida sem exigir a palavra contratar
+# Subtest: prompt contextual omite bloco de marca incompatível e objeção sem objeção
+ok 119 - prompt contextual omite bloco de marca incompatível e objeção sem objeção
+# Subtest: validador bloqueia recomendação de produto Ton para perfil Stone sem preço
+ok 120 - validador bloqueia recomendação de produto Ton para perfil Stone sem preço
+# Subtest: ferramentas expõem catálogo informativo, mas não oferta antes da elegibilidade
+ok 121 - ferramentas expõem catálogo informativo, mas não oferta antes da elegibilidade
+# Subtest: cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton é bloqueado
+ok 122 - cenário real de Stone com R$ 15 mil, cidade desconhecida e resposta Ton é bloqueado
+# Subtest: faixas de faturamento seguem a classificação Ton, qualificação e Stone
+ok 123 - faixas de faturamento seguem a classificação Ton, qualificação e Stone
+# Subtest: prompts cadastrados e dados comerciais permanecem intactos durante a atualização
+ok 124 - prompts cadastrados e dados comerciais permanecem intactos durante a atualização
+# Subtest: modo simulado também respeita as permissões de ferramentas do turno
+ok 125 - modo simulado também respeita as permissões de ferramentas do turno
+# Subtest: validador permite informação geral sobre produto e taxas sem valores
+ok 126 - validador permite informação geral sobre produto e taxas sem valores
+# Subtest: cliente sem faturamento recebe explicação e continua a conversa sem encaminhamento humano
+ok 127 - cliente sem faturamento recebe explicação e continua a conversa sem encaminhamento humano
+# Subtest: resposta que tenta explicar produto antes da classificação não é interrompida por menção a taxas
+ok 128 - resposta que tenta explicar produto antes da classificação não é interrompida por menção a taxas
+# Subtest: extração OpenAI usa JSON schema e valida os fatos retornados
+ok 129 - extração OpenAI usa JSON schema e valida os fatos retornados
+# Subtest: adaptador devolve múltiplas ferramentas e continua o contexto com todos os resultados
+ok 130 - adaptador devolve múltiplas ferramentas e continua o contexto com todos os resultados
+# Subtest: adaptador distingue autenticação, timeout e resposta incompleta
+ok 131 - adaptador distingue autenticação, timeout e resposta incompleta
+# Subtest: argumentos inválidos de ferramenta não são silenciados
+ok 132 - argumentos inválidos de ferramenta não são silenciados
+# Subtest: classificação: limite, projeção, ausência, faixa ambígua e contradição
+ok 133 - classificação: limite, projeção, ausência, faixa ambígua e contradição
+# Subtest: território distingue dentro, fora, desconhecido e homônimo
+ok 134 - território distingue dentro, fora, desconhecido e homônimo
+# Subtest: intenções: cliente existente não é descartado e não comercial não gera funil
+ok 135 - intenções: cliente existente não é descartado e não comercial não gera funil
+# Subtest: funis validam transições e exigem motivo para perda e encerramento
+ok 136 - funis validam transições e exigem motivo para perda e encerramento
+# Subtest: contrato da IA ignora decisões indevidas e inclui restrições
+ok 137 - contrato da IA ignora decisões indevidas e inclui restrições
+# Subtest: API avalia e persiste lead Stone dentro do território com oportunidade única
+ok 138 - API avalia e persiste lead Stone dentro do território com oportunidade única
+# Subtest: API mantém Stone fora do território sem oportunidade
+ok 139 - API mantém Stone fora do território sem oportunidade
+# Subtest: API não cria funil nem oportunidade para suporte exclusivo
+ok 140 - API não cria funil nem oportunidade para suporte exclusivo
+# Subtest: reclassificação preserva histórico, exige justificativa manual e cancela ações
+ok 141 - reclassificação preserva histórico, exige justificativa manual e cancela ações
+# Subtest: transições proibidas são rejeitadas pela API
+ok 142 - transições proibidas são rejeitadas pela API
+# Subtest: snapshot de taxa é idempotente e preserva os dados usados
+ok 143 - snapshot de taxa é idempotente e preserva os dados usados
+# Subtest: anon não acessa a tabela de leads
+ok 144 - anon não acessa a tabela de leads
+# Subtest: authenticated sem vínculo de perfil não vê leads
+ok 145 - authenticated sem vínculo de perfil não vê leads
+# Subtest: membro da equipe vê leads pelo RLS
+ok 146 - membro da equipe vê leads pelo RLS
+# Subtest: service_role lê leads sem restrição
+ok 147 - service_role lê leads sem restrição
+# Subtest: authenticated não escreve em leads
+ok 148 - authenticated não escreve em leads
+# Subtest: Ton convencional com link vigente apresenta tabela e desconto da T3 Smart
+ok 149 - Ton convencional com link vigente apresenta tabela e desconto da T3 Smart
+# Subtest: fluxo Stone não recebe preço, taxa ou checkout Ton
+ok 150 - fluxo Stone não recebe preço, taxa ou checkout Ton
+# Subtest: Ton pronta entrega exige mesmo CPF, estoque e preço integral
+ok 151 - Ton pronta entrega exige mesmo CPF, estoque e preço integral
+# Subtest: estoque zero bloqueia a oferta de pronta entrega
+ok 152 - estoque zero bloqueia a oferta de pronta entrega
+# Subtest: máquina de estados impede pular etapas
+ok 153 - máquina de estados impede pular etapas
+# Subtest: CPF é persistido apenas como hash e máscara
+ok 154 - CPF é persistido apenas como hash e máscara
+# Subtest: pedido direto é idempotente e não duplica reserva
+ok 155 - pedido direto é idempotente e não duplica reserva
+# Subtest: concorrência não deixa estoque negativo
+ok 156 - concorrência não deixa estoque negativo
+# Subtest: reserva expirada é liberada e o pedido é cancelado
+ok 157 - reserva expirada é liberada e o pedido é cancelado
+# Subtest: comprovante não confirma pagamento e logística exige confirmação
+ok 158 - comprovante não confirma pagamento e logística exige confirmação
+# Subtest: cadência de follow-up respeita horário comercial e pausas
+ok 159 - cadência de follow-up respeita horário comercial e pausas
+# Subtest: rotas administrativas exigem autenticação e confirmam pagamento com auditoria
+ok 160 - rotas administrativas exigem autenticação e confirmam pagamento com auditoria
+# Subtest: RLS restringe pedidos a equipe autenticada e bloqueia escrita
+ok 161 - RLS restringe pedidos a equipe autenticada e bloqueia escrita
+# Subtest: 3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo
+ok 162 - 3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo
+# Subtest: 3.4.1: modelo explícito usa a mesma condição V3 sem misturar oferta legada
+ok 163 - 3.4.1: modelo explícito usa a mesma condição V3 sem misturar oferta legada
+# Subtest: 3.4.2: link Ton complexo é aceito e a confirmação "quero sim" avança para a condição
+ok 164 - 3.4.2: link Ton complexo é aceito e a confirmação "quero sim" avança para a condição
+# Subtest: troca de concorrente é nova contratação, não suporte
+ok 165 - troca de concorrente é nova contratação, não suporte
+# Subtest: cliente Ton que quer outra máquina é compra adicional, não suporte
+ok 166 - cliente Ton que quer outra máquina é compra adicional, não suporte
+# Subtest: problema real continua sendo suporte
+ok 167 - problema real continua sendo suporte
+# Subtest: volume no cartão tem precedência sobre faturamento total
+ok 168 - volume no cartão tem precedência sobre faturamento total
+# Subtest: extração distingue cartão de faturamento total
+ok 169 - extração distingue cartão de faturamento total
+# Subtest: 3.4.1: extração reconhece "5 mil por mês no cartão"
+ok 170 - 3.4.1: extração reconhece "5 mil por mês no cartão"
+# Subtest: 3.4.1: "no pix" é preferência de pagamento, não objeção
+ok 171 - 3.4.1: "no pix" é preferência de pagamento, não objeção
+# Subtest: preço público, oferta e link têm permissões independentes
+ok 172 - preço público, oferta e link têm permissões independentes
+# Subtest: Stone não recebe preço, oferta ou checkout Ton
+ok 173 - Stone não recebe preço, oferta ou checkout Ton
+# Subtest: pronta entrega exige estoque e não libera preço convencional
+ok 174 - pronta entrega exige estoque e não libera preço convencional
+# Subtest: prompt V3 usa os seis blocos exatos e só inclui o fluxo pertinente
+ok 175 - prompt V3 usa os seis blocos exatos e só inclui o fluxo pertinente
+# Subtest: V2 continua disponível como seleção separada
+ok 176 - V2 continua disponível como seleção separada
+# Subtest: conjunto V3 existe como rascunho e V2 permanece padrão
+ok 177 - conjunto V3 existe como rascunho e V2 permanece padrão
+# Subtest: sessão registra a versão do conjunto escolhida
+ok 178 - sessão registra a versão do conjunto escolhida
+# Subtest: 3.5: interesse não é intenção de compra
+ok 179 - 3.5: interesse não é intenção de compra
+# Subtest: 3.5: confirmação curta depende da pergunta anterior
+ok 180 - 3.5: confirmação curta depende da pergunta anterior
+# Subtest: 3.5: intenção confirmada é persistida no contexto
+ok 181 - 3.5: intenção confirmada é persistida no contexto
+# Subtest: 3.5: marca mencionada não vira marca atual
+ok 182 - 3.5: marca mencionada não vira marca atual
+# Subtest: 3.5: parcelamento é determinístico e não presume sem juros
+ok 183 - 3.5: parcelamento é determinístico e não presume sem juros
+# Subtest: 3.5: bateria tem 100 cenários nas quantidades aprovadas
+ok 184 - 3.5: bateria tem 100 cenários nas quantidades aprovadas
+# Subtest: 3.5: rubrica versionada exclui competências não aplicáveis
+ok 185 - 3.5: rubrica versionada exclui competências não aplicáveis
+# Subtest: 3.5: verificações determinísticas bloqueiam link antes da intenção
+ok 186 - 3.5: verificações determinísticas bloqueiam link antes da intenção
+# Subtest: 3.5: link só é liberado depois de pedido explícito
+ok 187 - 3.5: link só é liberado depois de pedido explícito
+# Subtest: 3.5: valores e parcelas sem fonte reprovam
+ok 188 - 3.5: valores e parcelas sem fonte reprovam
+# Subtest: 3.5: Stone fora não cria oportunidade, não vende Ton e exige canal confirmado
+ok 189 - 3.5: Stone fora não cria oportunidade, não vende Ton e exige canal confirmado
+# Subtest: 3.6.0 [1-2]: migração 0012, rollback 0012 e re-aplicação preservam produtos, mídias e cadastros
+ok 190 - 3.6.0 [1-2]: migração 0012, rollback 0012 e re-aplicação preservam produtos, mídias e cadastros
+# Subtest: 3.6.0 [3]: divergência entre fontes legadas gera conflito explícito sem sobrescrita silenciosa e exige resolução
+ok 191 - 3.6.0 [3]: divergência entre fontes legadas gera conflito explícito sem sobrescrita silenciosa e exige resolução
+# Subtest: 3.6.0 [4-5]: cadastro completo de produto e atualização de preço (percentual e nominal) em uma única interface com versionamento
+ok 192 - 3.6.0 [4-5]: cadastro completo de produto e atualização de preço (percentual e nominal) em uma única interface com versionamento
+# Subtest: 3.6.0 [6]: atualização no Catálogo canônico reflete imediatamente em todas as ferramentas sem fontes paralelas
+ok 193 - 3.6.0 [6]: atualização no Catálogo canônico reflete imediatamente em todas as ferramentas sem fontes paralelas
+# Subtest: 3.6.0 [7-8]: links de até 10.000 caracteres e preservação integral dos parâmetros comerciais
+ok 194 - 3.6.0 [7-8]: links de até 10.000 caracteres e preservação integral dos parâmetros comerciais
+# Subtest: 3.6.0 [9-11]: consulta de produtos, consulta de preços Ton (modelo+marca e modelo inexistente) e parcelamento
+ok 195 - 3.6.0 [9-11]: consulta de produtos, consulta de preços Ton (modelo+marca e modelo inexistente) e parcelamento
+# Subtest: 3.6.0 [12]: consultar_base_conhecimento no schema real PostgreSQL sem erro operator does not exist: marca = text
+ok 196 - 3.6.0 [12]: consultar_base_conhecimento no schema real PostgreSQL sem erro operator does not exist: marca = text
+# Subtest: 3.6.0 [13]: consultar_canais_oficiais com equivalência semântica, validação obrigatória e aviso quando vazio
+ok 197 - 3.6.0 [13]: consultar_canais_oficiais com equivalência semântica, validação obrigatória e aviso quando vazio
+# Subtest: 3.6.0 [14]: bloqueio determinístico de telefones (0800/0300/300x/400x/fixo/celular), garantia não autorizada e confirmação falsa
+ok 198 - 3.6.0 [14]: bloqueio determinístico de telefones (0800/0300/300x/400x/fixo/celular), garantia não autorizada e confirmação falsa
+# Subtest: 3.6.0 [15-16]: classificação comercial e continuidade sem confundir pré-venda com suporte nem interesse com posse
+ok 199 - 3.6.0 [15-16]: classificação comercial e continuidade sem confundir pré-venda com suporte nem interesse com posse
+# Subtest: 3.6.0 [24]: Central de Prontidão 100% determinística (0 chamadas OpenAI) com níveis e links de correção
+ok 200 - 3.6.0 [24]: Central de Prontidão 100% determinística (0 chamadas OpenAI) com níveis e links de correção
+# Subtest: 3.6.0 [25]: exemplos comerciais versionados, recuperados por relevância sem sobrescrever preços vigentes nem alterar prompts
+ok 201 - 3.6.0 [25]: exemplos comerciais versionados, recuperados por relevância sem sobrescrever preços vigentes nem alterar prompts
+# Subtest: 3.6.0 [23]: modalidades de homologação 10, 30, 100 e personalizado com contagem exata
+ok 202 - 3.6.0 [23]: modalidades de homologação 10, 30, 100 e personalizado com contagem exata
+# Subtest: 3.6.0 [17-19, 26]: homologação end-to-end contra Responses API mock valida contrato, cliente simulado, auditor contextual, consumo por papel, falhas críticas separadas e isolamento
+ok 203 - 3.6.0 [17-19, 26]: homologação end-to-end contra Responses API mock valida contrato, cliente simulado, auditor contextual, consumo por papel, falhas críticas separadas e isolamento
+# Subtest: 3.6.0 [20-22]: auditoria inconclusiva com diagnóstico, reprocessamento somente da auditoria (v2) preservando conversa e reexecução direcionada
+ok 204 - 3.6.0 [20-22]: auditoria inconclusiva com diagnóstico, reprocessamento somente da auditoria (v2) preservando conversa e reexecução direcionada
+# Subtest: 3.6.0 [23b]: interrupção automática diante de erro sistêmico não recuperável (HTTP 401)
+ok 205 - 3.6.0 [23b]: interrupção automática diante de erro sistêmico não recuperável (HTTP 401)
+# Subtest: 3.4.2: URL complexa autorizada não vira telefone, CPF ou cartão
+ok 206 - 3.4.2: URL complexa autorizada não vira telefone, CPF ou cartão
+# Subtest: 3.4.2: URL autorizada é preservada inteira, inclusive parâmetros codificados
+ok 207 - 3.4.2: URL autorizada é preservada inteira, inclusive parâmetros codificados
+# Subtest: 3.4.2: alteração em parâmetro comercial do link é rejeitada
+ok 208 - 3.4.2: alteração em parâmetro comercial do link é rejeitada
+# Subtest: 3.4.2: telefone fora da URL continua bloqueado
+ok 209 - 3.4.2: telefone fora da URL continua bloqueado
+# Subtest: 3.4.2: telefone autorizado continua permitido fora da URL
+ok 210 - 3.4.2: telefone autorizado continua permitido fora da URL
+# Subtest: 3.4.2: CPF e cartão fora da URL continuam mascarados
+ok 211 - 3.4.2: CPF e cartão fora da URL continuam mascarados
+# Subtest: 3.4.2: link não autorizado continua bloqueado
+ok 212 - 3.4.2: link não autorizado continua bloqueado
+# Subtest: 3.4.2: confirmações afirmativas apresentam a condição sem repetir a pergunta
+ok 213 - 3.4.2: confirmações afirmativas apresentam a condição sem repetir a pergunta
+# Subtest: 3.4.1: catálogo tolera data nula, simples e ISO completa
+ok 214 - 3.4.1: catálogo tolera data nula, simples e ISO completa
+# tests 214
+# suites 0
+# pass 214
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 29074.824254

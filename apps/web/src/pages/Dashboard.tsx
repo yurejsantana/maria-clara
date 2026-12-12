@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, CircleCheck, CircleDashed, Database, MessagesSquare, ShoppingBag, Users } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  BrainCircuit,
+  CircleCheck,
+  CircleDashed,
+  Database,
+  FlaskConical,
+  Percent,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ProntidaoComercial } from '../components/ProntidaoComercial';
 import { api } from '../lib/api';
 
 interface Saude {
@@ -10,10 +20,31 @@ interface Saude {
   horario: string;
 }
 
-const INDICADORES = [
-  { rotulo: 'Leads recebidos', valor: '—', icone: Users, etapa: 'etapa 5' },
-  { rotulo: 'Conversas ativas', valor: '—', icone: MessagesSquare, etapa: 'etapa 5' },
-  { rotulo: 'Vendas confirmadas', valor: '—', icone: ShoppingBag, etapa: 'etapa 4' },
+const ATALHOS = [
+  {
+    titulo: 'Catálogo unificado',
+    descricao: 'Produtos, fotos, garantia, condições por modalidade, estoque e resolução de conflitos.',
+    caminho: '/catalogo',
+    icone: BookOpen,
+  },
+  {
+    titulo: 'Taxas comerciais',
+    descricao: 'Taxas oficiais vigentes por plano, bandeira, modalidade e parcelamento.',
+    caminho: '/taxas',
+    icone: Percent,
+  },
+  {
+    titulo: 'Maria Clara & Treinamento',
+    descricao: 'Prompts, técnicas, exemplos aprovados de treinamento, base de conhecimento e canais.',
+    caminho: '/inteligencia',
+    icone: BrainCircuit,
+  },
+  {
+    titulo: 'Laboratório & Homologação',
+    descricao: 'Testar conversas em 1 clique, ensinar respostas e rodar baterias de homologação.',
+    caminho: '/laboratorio',
+    icone: FlaskConical,
+  },
 ];
 
 export function Dashboard() {
@@ -29,36 +60,47 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <p className="text-xs font-medium uppercase tracking-wider text-brand-600">catálogo comercial</p>
-        <h2 className="mt-2 text-xl font-semibold text-slate-900">produtos, ofertas e taxas sob controle</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-          o catálogo já permite editar produtos, fotos, preços, cupons e taxas com estados de
-          publicação. ofertas publicadas guardam versões congeladas das condições apresentadas.
+        <p className="text-xs font-medium uppercase tracking-wider text-brand-600">consolidação comercial</p>
+        <h2 className="mt-2 text-xl font-semibold text-slate-900">
+          catálogo unificado, treinamento e prontidão sob controle
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+          todos os produtos, fotos, condições comerciais por modalidade, estoque, canais oficiais e exemplos de
+          treinamento da Maria Clara ficam organizados em fonte única, prontos para validação no Laboratório e
+          homologação automatizada.
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-brand-50 px-3 py-1 font-medium text-brand-700">
-            etapa 3.1 de 9
+            versão 3.6.0
           </span>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">
-            próxima: fluxos comerciais
+            fonte comercial única · aprovação manual de prompts
           </span>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {INDICADORES.map((item) => (
-          <article key={item.rotulo} className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-sm text-slate-500">{item.rotulo}</p>
-                <p className="mt-2 text-3xl font-semibold text-slate-900">{item.valor}</p>
+      <ProntidaoComercial modo="dashboard" />
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {ATALHOS.map((item) => (
+          <Link
+            key={item.caminho}
+            to={item.caminho}
+            className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand-300 hover:shadow-sm"
+          >
+            <div>
+              <div className="inline-flex rounded-xl bg-brand-50 p-2.5 text-brand-700">
+                <item.icone size={19} />
               </div>
-              <div className="rounded-xl bg-slate-50 p-2.5 text-slate-500">
-                <item.icone size={20} />
-              </div>
+              <h3 className="mt-3 text-sm font-semibold text-slate-900 group-hover:text-brand-700">
+                {item.titulo}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-500">{item.descricao}</p>
             </div>
-            <p className="mt-4 text-xs text-slate-400">disponível na {item.etapa}</p>
-          </article>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-brand-700">
+              Abrir <ArrowUpRight size={14} />
+            </span>
+          </Link>
         ))}
       </section>
 
@@ -93,26 +135,26 @@ export function Dashboard() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="text-sm font-semibold text-slate-900">próximas entregas</h3>
-          <ol className="mt-4 space-y-3 text-sm text-slate-600">
+          <h3 className="text-sm font-semibold text-slate-900">fluxo recomendado antes da homologação real</h3>
+          <ol className="mt-4 space-y-2.5 text-sm text-slate-600">
             <li className="flex gap-3">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
-              catálogo, ofertas e taxas editáveis
+              Resolver eventuais conflitos cadastrais e publicar condições vigentes no Catálogo
             </li>
             <li className="flex gap-3">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
-              classificação, território e clientes existentes
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
+              Confirmar taxas vigentes e canais oficiais validados (Ton e Stone)
             </li>
             <li className="flex gap-3">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
-              inteligência e laboratório de conversas
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
+              Validar respostas no Laboratório, registrar ensinamentos e rodar a bateria de Homologação
             </li>
           </ol>
           <Link
-            to="/configuracoes"
-            className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800"
+            to="/laboratorio?aba=homologacao"
+            className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800"
           >
-            revisar parâmetros <ArrowUpRight size={15} />
+            ir para homologação <ArrowUpRight size={15} />
           </Link>
         </section>
       </div>

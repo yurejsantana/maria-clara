@@ -1,4 +1,5 @@
 import { query } from '../client';
+import { salvarCondicao } from './catalogo';
 
 export type CodigoFluxo = 'ton_convencional' | 'ton_pronta_entrega';
 
@@ -134,7 +135,38 @@ export async function salvarCondicaoFluxo(dados: {
       dados.vigenciaFim, dados.criadoPor,
     ],
   );
-  return rows[0]!;
+  const inserida = rows[0]!;
+  // Espelha na fonte canônica do catálogo para que todas as ferramentas consultem o mesmo valor vigente.
+  if (dados.produtoId) {
+    await salvarCondicao({
+      produtoId: dados.produtoId,
+      modalidade: dados.codigo,
+      valorTabela: dados.valorTabela,
+      tipoDesconto: 'percentual',
+      descontoPercentual: dados.descontoPercentual,
+      parcelasMax: dados.parcelasMax,
+      jurosPercentual: dados.jurosPercentual,
+      freteGratis: dados.freteGratis,
+      prazoMinDias: dados.prazoMinDias,
+      prazoMaxDias: dados.prazoMaxDias,
+      linkContratacao: dados.linkContratacao,
+      linkCartao: dados.linkCartao,
+      pixChaveMascarada: dados.pixChaveMascarada,
+      pixBeneficiario: dados.pixBeneficiario,
+      territorio: dados.territorio,
+      aplicativos: dados.aplicativos,
+      canais: dados.canais,
+      simulacao: dados.simulacao,
+      estado: dados.publicada ? 'publicado' : 'rascunho',
+      vigenciaInicio: dados.vigenciaInicio,
+      vigenciaFim: dados.vigenciaFim,
+      origemMigracao: 'manual',
+      condicaoV3Id: inserida.id,
+      atorId: dados.criadoPor,
+      motivo: 'atualização de condição comercial via repositório V3 (espelhada no catálogo canônico)',
+    });
+  }
+  return inserida;
 }
 
 export async function obterEstoque(produtoId: string): Promise<{ quantidade: number; reservado: number; disponivel: number }> {

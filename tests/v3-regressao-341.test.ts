@@ -113,17 +113,17 @@ test('3.4.1: perfil Ton recebe T3 Smart, desconto e link sem repetir o modelo', 
   assert.equal(Number(preco!.resultado.descontoPercentual), 25);
   assert.equal(Number(preco!.resultado.valorFinal), 143.91);
   assert.equal(Number(preco!.resultado.parcelasMax), 12);
-  assert.match(String(preco!.resultado.fonte), /^condicao_v3:/);
+  assert.match(String(preco!.resultado.fonte), /^(catalogo|condicao_v3):/);
   const ofertas = ferramentas.find((item) => item.nome === 'consultar_ofertas_e_taxas');
   assert.ok(ofertas, 'consultar_ofertas_e_taxas deveria ter sido chamada');
-  assert.equal(ofertas!.resultado.fonte, 'condicoes_fluxo_v3');
+  assert.ok(['catalogo_canonico', 'condicoes_fluxo_v3'].includes(String(ofertas!.resultado.fonte)));
   assert.ok(ofertas!.resultado.ofertas.every((item: any) => item.id === item.condicaoId));
 
   const link = ferramentas.find((item) => item.nome === 'obter_link_ton');
   assert.ok(link, 'obter_link_ton deveria ter sido chamada');
   assert.equal(link!.erro, null);
   assert.equal(link!.resultado.url, 'https://ton.com.br/checkout/t3-smart-341');
-  assert.match(String(link!.resultado.fonte), /^condicao_v3:/);
+  assert.match(String(link!.resultado.fonte), /^(catalogo|condicao_v3):/);
 
   assert.match(ultima.conteudo, /191,88/);
   assert.match(ultima.conteudo, /25%/);

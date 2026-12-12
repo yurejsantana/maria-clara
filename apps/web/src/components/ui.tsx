@@ -67,6 +67,9 @@ export const entrada =
 export function BadgeEstado({ estado }: { estado: string }) {
   const estilos: Record<string, string> = {
     publicado: 'bg-brand-50 text-brand-700 ring-brand-200',
+    aprovado: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    resolvido: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    pendente: 'bg-amber-50 text-amber-800 ring-amber-200',
     rascunho: 'bg-amber-50 text-amber-700 ring-amber-200',
     inativo: 'bg-slate-100 text-slate-500 ring-slate-200',
     ativo: 'bg-brand-50 text-brand-700 ring-brand-200',

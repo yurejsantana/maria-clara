@@ -1,5 +1,12 @@
 import { query } from '../client';
 
+export interface GarantiaProdutoRow {
+  autorizada?: boolean;
+  prazo?: string | null;
+  descricao?: string | null;
+  condicoes?: string | null;
+}
+
 export interface ProdutoRow {
   id: string;
   codigo: string;
@@ -8,6 +15,9 @@ export interface ProdutoRow {
   descricao: string | null;
   caracteristicas: string[];
   beneficios: string[];
+  diferenciais: string[];
+  garantia: GarantiaProdutoRow;
+  disponivel_pronta_entrega: boolean;
   prioridade: number;
   ativo: boolean;
   criado_em: Date;
@@ -27,7 +37,7 @@ export interface MidiaRow {
 }
 
 const COLUNAS = `id, codigo, marca, nome, descricao, caracteristicas, beneficios,
-  prioridade, ativo, criado_em, atualizado_em`;
+  diferenciais, garantia, disponivel_pronta_entrega, prioridade, ativo, criado_em, atualizado_em`;
 
 export async function listar(incluirInativos = true): Promise<ProdutoRow[]> {
   const resultado = await query<ProdutoRow>(
@@ -43,6 +53,11 @@ export async function buscar(id: string): Promise<ProdutoRow | null> {
   return resultado.rows[0] ?? null;
 }
 
+export async function buscarPorCodigo(codigo: string): Promise<ProdutoRow | null> {
+  const resultado = await query<ProdutoRow>(`select ${COLUNAS} from produtos where codigo = $1`, [codigo]);
+  return resultado.rows[0] ?? null;
+}
+
 export async function criar(dados: {
   codigo: string;
   marca: string;
@@ -50,12 +65,16 @@ export async function criar(dados: {
   descricao?: string | null;
   caracteristicas?: string[];
   beneficios?: string[];
+  diferenciais?: string[];
+  garantia?: GarantiaProdutoRow;
+  disponivelProntaEntrega?: boolean;
   prioridade?: number;
   ativo?: boolean;
 }): Promise<ProdutoRow> {
   const resultado = await query<ProdutoRow>(
-    `insert into produtos (codigo, marca, nome, descricao, caracteristicas, beneficios, prioridade, ativo)
-     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)
+    `insert into produtos (codigo, marca, nome, descricao, caracteristicas, beneficios,
+       diferenciais, garantia, disponivel_pronta_entrega, prioridade, ativo)
+     values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8::jsonb, $9, $10, $11)
      returning ${COLUNAS}`,
     [
       dados.codigo,
@@ -64,6 +83,9 @@ export async function criar(dados: {
       dados.descricao ?? null,
       JSON.stringify(dados.caracteristicas ?? []),
       JSON.stringify(dados.beneficios ?? []),
+      JSON.stringify(dados.diferenciais ?? []),
+      JSON.stringify(dados.garantia ?? {}),
+      dados.disponivelProntaEntrega ?? false,
       dados.prioridade ?? 100,
       dados.ativo ?? true,
     ],
@@ -80,6 +102,9 @@ export async function atualizar(
     descricao: string | null;
     caracteristicas: string[];
     beneficios: string[];
+    diferenciais: string[];
+    garantia: GarantiaProdutoRow;
+    disponivelProntaEntrega: boolean;
     prioridade: number;
     ativo: boolean;
   }>,
@@ -92,8 +117,11 @@ export async function atualizar(
        descricao = case when $5::boolean then $6 else descricao end,
        caracteristicas = coalesce($7::jsonb, caracteristicas),
        beneficios = coalesce($8::jsonb, beneficios),
-       prioridade = coalesce($9, prioridade),
-       ativo = coalesce($10, ativo)
+       diferenciais = coalesce($9::jsonb, diferenciais),
+       garantia = coalesce($10::jsonb, garantia),
+       disponivel_pronta_entrega = coalesce($11, disponivel_pronta_entrega),
+       prioridade = coalesce($12, prioridade),
+       ativo = coalesce($13, ativo)
      where id = $1
      returning ${COLUNAS}`,
     [
@@ -105,6 +133,9 @@ export async function atualizar(
       dados.descricao ?? null,
       dados.caracteristicas !== undefined ? JSON.stringify(dados.caracteristicas) : null,
       dados.beneficios !== undefined ? JSON.stringify(dados.beneficios) : null,
+      dados.diferenciais !== undefined ? JSON.stringify(dados.diferenciais) : null,
+      dados.garantia !== undefined ? JSON.stringify(dados.garantia) : null,
+      dados.disponivelProntaEntrega ?? null,
       dados.prioridade ?? null,
       dados.ativo ?? null,
     ],
@@ -120,7 +151,7 @@ export async function excluir(id: string): Promise<boolean> {
 export async function listarMidias(produtoId: string): Promise<MidiaRow[]> {
   const resultado = await query<MidiaRow>(
     `select id, produto_id, tipo, caminho, url, texto_alt, ordem, oficial, criado_em
-     from produto_midias where produto_id = $1 order by ordem, criado_em`,
+     from produto_midias where produto_id = $1 order by oficial desc, ordem, criado_em`,
     [produtoId],
   );
   return resultado.rows;
@@ -133,12 +164,16 @@ export async function criarMidia(dados: {
   url?: string | null;
   textoAlt?: string | null;
   ordem?: number;
+  oficial?: boolean;
 }): Promise<MidiaRow> {
   const resultado = await query<MidiaRow>(
     `insert into produto_midias (produto_id, tipo, caminho, url, texto_alt, ordem, oficial)
-     values ($1, $2, $3, $4, $5, $6, true)
+     values ($1, $2, $3, $4, $5, $6, $7)
      returning id, produto_id, tipo, caminho, url, texto_alt, ordem, oficial, criado_em`,
-    [dados.produtoId, dados.tipo, dados.caminho, dados.url ?? null, dados.textoAlt ?? null, dados.ordem ?? 1],
+    [
+      dados.produtoId, dados.tipo, dados.caminho, dados.url ?? null,
+      dados.textoAlt ?? null, dados.ordem ?? 1, dados.oficial ?? true,
+    ],
   );
   return resultado.rows[0]!;
 }
@@ -154,7 +189,7 @@ export async function excluirMidia(produtoId: string, midiaId: string): Promise<
 export async function listarTodasMidias(): Promise<MidiaRow[]> {
   const resultado = await query<MidiaRow>(
     `select id, produto_id, tipo, caminho, url, texto_alt, ordem, oficial, criado_em
-     from produto_midias order by produto_id, ordem, criado_em`,
+     from produto_midias order by produto_id, oficial desc, ordem, criado_em`,
   );
   return resultado.rows;
 }

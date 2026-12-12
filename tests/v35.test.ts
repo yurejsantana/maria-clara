@@ -108,7 +108,7 @@ test('3.5: bateria tem 100 cenários nas quantidades aprovadas', () => {
 });
 
 test('3.5: rubrica versionada exclui competências não aplicáveis', () => {
-  assert.equal(RUBRICA_V3_5.versao, '3.5.0');
+  assert.equal(RUBRICA_V3_5.versao, '3.6.0');
   assert.equal(RUBRICA_V3_5.competencias.length, 13);
   const suporte = competenciasAplicaveis({ categoria: 'suporte_clientes', objecoesPrevistas: [] }).map((item) => item.id);
   assert.ok(!suporte.includes('produto'));

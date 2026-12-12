@@ -161,7 +161,7 @@ test('execução registra a versão exata do conjunto e do prompt sem publicar r
   assert.equal(configuracao.promptNome, prompt!.nome);
   assert.equal(configuracao.promptVersaoNumero, versaoPrompt!.versao);
   assert.equal(configuracao.promptAtivo, true);
-  assert.equal(configuracao.versaoSistema, '3.5.1');
+  assert.equal(configuracao.versaoSistema, '3.6.0');
   assert.equal(configuracao.maxChamadas, 4);
   assert.equal(configuracao.orcamentoMaximo, 0.5);
   assert.equal(execucao.total_cenarios, 1);

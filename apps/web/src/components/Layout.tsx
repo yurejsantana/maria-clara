@@ -38,13 +38,13 @@ const GRUPOS: GrupoNavegacao[] = [
     titulo: 'Atendimento',
     itens: [
       { rotulo: 'Conversas', caminho: '/conversas', icone: MessagesSquare },
-      { rotulo: 'Laboratório', caminho: '/laboratorio', icone: FlaskConical },
+      { rotulo: 'CRM', caminho: '/crm', icone: ChartNoAxesCombined },
+      { rotulo: 'Follow-up', caminho: '/followup', icone: CalendarClock },
     ],
   },
   {
     titulo: 'Comercial',
     itens: [
-      { rotulo: 'CRM', caminho: '/crm', icone: ChartNoAxesCombined },
       { rotulo: 'Catálogo', caminho: '/catalogo', icone: BookOpen },
       { rotulo: 'Taxas', caminho: '/taxas', icone: Percent },
     ],
@@ -53,7 +53,7 @@ const GRUPOS: GrupoNavegacao[] = [
     titulo: 'Inteligência',
     itens: [
       { rotulo: 'Maria Clara', caminho: '/inteligencia', icone: BrainCircuit },
-      { rotulo: 'Follow-up', caminho: '/followup', icone: CalendarClock },
+      { rotulo: 'Laboratório', caminho: '/laboratorio', icone: FlaskConical },
     ],
   },
   {
@@ -68,12 +68,13 @@ const GRUPOS: GrupoNavegacao[] = [
 const TITULOS: Record<string, string> = {
   '/': 'Dashboard',
   '/conversas': 'Conversas',
-  '/laboratorio': 'Laboratório',
   '/crm': 'CRM comercial',
-  '/catalogo': 'Catálogo',
+  '/followup': 'Follow-up',
+  '/catalogo': 'Catálogo comercial',
   '/taxas': 'Taxas',
   '/inteligencia': 'Inteligência da Maria Clara',
-  '/followup': 'Follow-up',
+  '/laboratorio': 'Laboratório e Homologação',
+  '/homologacao': 'Homologação comercial',
   '/configuracoes': 'Configurações',
   '/usuarios': 'Usuários',
 };
@@ -164,7 +165,7 @@ export function Layout() {
         </nav>
 
         <div className="border-t border-slate-100 px-5 py-4 text-[11px] text-slate-400">
-          v3.5.1 · etapa 3.5.1 · homologação comercial automatizada
+          v3.6.0 · consolidação e prontidão comercial
         </div>
       </aside>
 

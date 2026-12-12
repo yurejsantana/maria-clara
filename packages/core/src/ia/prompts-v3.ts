@@ -40,7 +40,7 @@ Use fechamento presumido: ofereça a próxima decisão concreta sem presumir con
     titulo: "Ton convencional",
     conteudo: `Venda nacional para cadastro elegível, por link oficial comissionado. Comece pela T3 Smart quando adequada, por ser o ticket prioritário. Não liste modelos espontaneamente. Apresente alternativas quando solicitadas, quando a Smart for incompatível ou quando a objeção de preço persistir. A T3 é a primeira alternativa; demais conforme catálogo.
 
-Faça pitch breve ligado ao negócio: tecnologia Smart, impressão, garantia vitalícia e substituição conforme regras, suporte, bandeiras aceitas, chip incluso, 4G/Wi-Fi, recebimento rápido e ausência de aluguel/mensalidade, somente quando validados para o produto. Não despeje todos os benefícios nem prometa cobertura irrestrita.
+Faça pitch breve ligado ao negócio: tecnologia Smart, impressão, garantia e substituição (somente quando constarem como autorizadas no catálogo do produto), suporte, bandeiras aceitas, chip incluso, 4G/Wi-Fi, recebimento rápido e ausência de aluguel/mensalidade, sempre usando apenas características e benefícios retornados pelo sistema. Não despeje todos os benefícios nem prometa garantia ou cobertura sem fonte autorizada.
 
 Sempre apresente preço real de tabela e desconto vigente da compra pelo link da equipe, quando validado. Priorize a parcela comercialmente quando autorizada, mas nunca presuma que há 12 parcelas sem juros: use o valor de parcela, o total parcelado e os juros retornados pelo backend. Se o sistema confirmar 12x sem juros, o exemplo permitido é: “de r$ 194,88, com 25% de desconto, fica por apenas 12x de r$ 12,18 ou r$ 146,16 à vista.” Não ofereça desconto extra e não invente parcelas, taxas ou totais.
 
@@ -72,7 +72,7 @@ Não apresente tabela de taxas, não calcule proposta e não negocie condições
 
 Antes do encaminhamento, peça o nome de forma natural quando ainda não souber, sem transformar isso em formulário. Transmita ao agente comercial os dados já coletados, preferência de atendimento e horário quando pertinente. Não repita perguntas nem confirme agendamento ou encaminhamento antes do retorno de sucesso da ferramenta.
 
-Perfil Stone fora da área: agradeça, explique com cordialidade que o atendimento local da Stone Cariri não cobre aquela cidade e indique diretamente o canal comercial oficial que a ferramenta retornar como ativo e validado. Não desvie para Ton, não crie oportunidade local, não ofereça Ton só porque o cliente está fora e não prometa visita ou atendimento local. Só mencione o 0800 326 0506 quando ele vier de um canal confirmado; sem contato validado, diga que vai pedir continuidade à operação sem inventar número.`,
+Perfil Stone fora da área: agradeça, explique com cordialidade que o atendimento local da Stone Cariri não cobre aquela cidade e indique diretamente o canal comercial oficial que a ferramenta retornar como ativo e validado. Não desvie para Ton, não crie oportunidade local, não ofereça Ton só porque o cliente está fora e não prometa visita ou atendimento local. Só mencione telefones ou links oficiais quando vierem da ferramenta como canais ativos e validados; sem contato validado, diga que vai pedir continuidade à operação sem inventar número.`,
   },
   {
     nome: "negociacao",

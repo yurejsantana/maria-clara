@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { auditoriaRepo, cuponsRepo, ofertasRepo } from '@maria-clara/db';
+import { auditoriaRepo, catalogoRepo, cuponsRepo, ofertasRepo, produtosRepo } from '@maria-clara/db';
 import { cupomSchema } from '@maria-clara/shared';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { HttpError } from '../errors';
@@ -11,8 +11,10 @@ const estadoSchema = z.object({ estado: z.enum(['rascunho', 'publicado', 'inativ
 
 export async function rotasCupons(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/cupons', { preHandler: autenticar }, async (request) => {
-    const ofertaId = (request.query as { ofertaId?: string }).ofertaId;
-    const cupons = await cuponsRepo.listar(ofertaId);
+    const query = request.query as { ofertaId?: string; produtoId?: string };
+    const cupons = query.produtoId
+      ? await cuponsRepo.listar({ produtoId: query.produtoId })
+      : await cuponsRepo.listar(query.ofertaId);
     return { cupons: cupons.map(cupomParaJson) };
   });
 
@@ -20,18 +22,43 @@ export async function rotasCupons(app: FastifyInstance): Promise<void> {
     preHandler: [autenticar, exigirPapel('admin')],
   }, async (request, reply) => {
     const dados = cupomSchema.parse(request.body);
-    const oferta = await ofertasRepo.buscar(dados.ofertaId);
-    if (!oferta) {
-      throw new HttpError(404, 'Oferta não encontrada', dados.ofertaId, 'urn:maria-clara:nao-encontrado');
+    let produtoId = dados.produtoId ?? null;
+    let condicaoId = dados.condicaoId ?? null;
+    let ofertaId = dados.ofertaId ?? null;
+
+    if (ofertaId) {
+      const oferta = await ofertasRepo.buscar(ofertaId);
+      if (!oferta) {
+        throw new HttpError(404, 'Oferta não encontrada', ofertaId, 'urn:maria-clara:nao-encontrado');
+      }
+      produtoId = produtoId ?? oferta.produto_id;
+    }
+    if (condicaoId) {
+      const condicao = await catalogoRepo.buscarCondicao(condicaoId);
+      if (!condicao) {
+        throw new HttpError(404, 'Condição não encontrada', condicaoId, 'urn:maria-clara:nao-encontrado');
+      }
+      produtoId = produtoId ?? condicao.produto_id;
+    }
+    if (produtoId) {
+      const produto = await produtosRepo.buscar(produtoId);
+      if (!produto) {
+        throw new HttpError(404, 'Produto não encontrado', produtoId, 'urn:maria-clara:nao-encontrado');
+      }
     }
 
-    const cupom = await cuponsRepo.criar(dados);
+    const cupom = await cuponsRepo.criar({
+      ...dados,
+      ofertaId,
+      produtoId,
+      condicaoId,
+    });
     await auditoriaRepo.registrar({
       atorId: request.perfil.id,
       acao: 'cupom.criado',
       entidade: 'cupons',
       entidadeId: cupom.id,
-      dados: { ofertaId: dados.ofertaId, codigo: cupom.codigo, valor: cupom.valor },
+      dados: { ofertaId, produtoId, condicaoId, codigo: cupom.codigo, valor: cupom.valor },
       ip: request.ip,
     });
 

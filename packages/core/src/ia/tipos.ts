@@ -16,6 +16,14 @@ export interface BlocoPrompt {
   conteudo: string;
 }
 
+export interface ExemploTreinamentoPrompt {
+  id?: string;
+  categoria: string;
+  mensagemCliente: string;
+  respostaDesejada: string;
+  explicacao?: string | null;
+}
+
 export interface DadosClientePrompt {
   fatos: FatosExtraidosIA;
   contexto?: Partial<ContextoDecisaoIA> | null;
@@ -28,6 +36,7 @@ export interface DadosClientePrompt {
   conjunto?: 'v2' | 'v3';
   contextoV3?: ContextoComercialV3 | null;
   permissoesV3?: PermissoesComerciaisV3 | null;
+  exemplosTreinamento?: ExemploTreinamentoPrompt[] | null;
 }
 
 export interface NiveisPermissaoComercial {
@@ -90,6 +99,11 @@ export interface ChamadaProvedor {
   temperatura: number;
   maxTokens: number;
   correcao?: string | null;
+  inverterPapeis?: boolean;
+  jsonSchema?: {
+    nome: string;
+    schema: Record<string, unknown>;
+  } | null;
   continuacao?: {
     saidaAnterior: unknown;
     resultados: Array<{ chamadaId: string; nome: string; resultado: unknown }>;
@@ -155,6 +169,9 @@ export interface OpcoesValidacao {
   podeRecomendar?: boolean;
   produtosPermitidos?: Array<{ nome: string; marca?: 'ton' | 'stone' | null }>;
   perguntaIdentidade?: boolean;
+  garantiaAutorizada?: boolean;
+  garantiasAutorizadas?: string[];
+  acoesExecutadas?: string[];
 }
 
 export interface UsoIA {

@@ -382,11 +382,25 @@ export async function listarConhecimento(): Promise<Record<string, unknown>[]> {
 }
 
 export async function buscarConhecimento(termo: string, marca?: string | null): Promise<Record<string, unknown>[]> {
+  const limpo = termo.trim().slice(0, 100);
+  const marcaValida = marca === 'ton' || marca === 'stone' ? marca : null;
+  const padrao = `%${limpo}%`;
   const { rows } = await query(
     `select id, titulo, conteudo, marca, tags from base_conhecimento
-     where ativo and (titulo ilike $1 or conteudo ilike $1 or $1 = any(tags))
-       and ($2::text is null or marca = $2) limit 10`,
-    [`%${termo.slice(0, 100)}%`, marca ?? null],
+     where ativo
+       and (
+         $1 = ''
+         or titulo ilike $2
+         or conteudo ilike $2
+         or exists (select 1 from unnest(tags) as t where t ilike $2)
+         or busca @@ plainto_tsquery('portuguese', $1)
+       )
+       and ($3::marca is null or marca is null or marca = $3::marca)
+     order by
+       case when $3::marca is not null and marca = $3::marca then 0 else 1 end,
+       atualizado_em desc
+     limit 10`,
+    [limpo, padrao, marcaValida],
   );
   return rows;
 }

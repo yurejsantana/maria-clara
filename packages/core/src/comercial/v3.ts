@@ -100,9 +100,40 @@ export interface EntradaContextoV3 {
 const CONCORRENTES = /\b(mercado pago|mercadopago|pagseguro|cielo|getnet|rede|sumup|outra maquininha|outra maquina|concorrente)\b/;
 const COMPRA = /\b(quero|queria|preciso|pretendo|vou querer|penso em|pensando em|me interessa|gostaria)\b/;
 const APARELHO = /\b(maquininha|maquinha|maquina|aparelho|maquina de cartao|maquininha nova|maquina nova)\b/;
-const SUPORTE = /\b(suporte|problema|defeito|nao funciona|nao esta funcionando|quebrou|parou|nao recebeu|nao caiu|reclamacao|troca de aparelho|garantia)\b/;
+const SUPORTE_INCIDENTE = /\b(nao funciona|nao esta funcionando|parou de funcionar|quebrou|deu defeito|esta com defeito|com defeito|nao recebeu|nao caiu|dinheiro nao caiu|venda nao caiu|reclamacao|abrir chamado|troca de aparelho|preciso de suporte|suporte tecnico|atendimento tecnico|estou com problema)\b/;
+const DUVIDA_PRE_VENDA = /\b(como funciona|tem garantia|qual (?:e )?a garantia|prazo de garantia|e se der problema|se der problema|caso de problema|se quebrar|caso quebre|como e o suporte|tem suporte|qual o suporte|como funciona o suporte|como e o atendimento|sem problema|sem problemas|nao tem problema|nao tenho problema|antes de comprar|quais (?:sao )?as taxas|quanto custa)\b/;
 const ONBOARDING = /\b(onboarding|como cadastro|como cadastrar|baixar o app|aplicativo|instalar|primeiro acesso|ativar a conta)\b/;
 const DESISTENCIA = /\b(nao quero mais|pare de me mandar|me remova|descadastrar|opt.?out|nao me chame mais)\b/;
+const INTERESSE_OU_DUVIDA_MARCA = /\b(interesse|duvida|duvidas|pergunta|curiosidade|vontade|conhecer|saber|informacao|informacoes|plano|planos|taxa|taxas|preco|valor|condicao|condicoes)\b/;
+const NEGACAO_POSSE = /\b(nao|nunca|ainda nao|nem|sem|jamais)\s+(?:sou|tenho|uso|estou|tive|utilizo)\b/;
+
+/**
+ * Detecta posse atual real de uma marca. Nunca confunde negação ("não tenho stone"),
+ * pergunta ("você tem ton?") ou interesse/dúvida ("tenho interesse na stone") com posse.
+ */
+export function detectarPosseAtualMarca(textoNormalizado: string, marca: 'ton' | 'stone'): boolean {
+  const padrao = new RegExp(
+    `\\b(ja\\s+(?:sou|tenho|uso|utilizo)|sou\\s+cliente|minha\\s+maquininha\\s+e|meu\\s+aparelho\\s+e|minha\\s+maquina\\s+e|uso\\s+(?:a\\s+|o\\s+)?|utilizo\\s+(?:a\\s+|o\\s+)?|estou\\s+com\\s+(?:a\\s+|o\\s+)?|tenho\\s+(?:uma?\\s+)?(?:maquininha|maquina|conta|aparelho)?\\s*(?:da\\s+|do\\s+)?)([^.?!,;]{0,24})\\b(cliente\\s+)?${marca}\\b`,
+    'gi',
+  );
+  for (const match of textoNormalizado.matchAll(padrao)) {
+    const inicio = match.index ?? 0;
+    const antes = textoNormalizado.slice(Math.max(0, inicio - 18), inicio + 24);
+    const meio = match[2] ?? '';
+    const frase = match[0];
+    if (NEGACAO_POSSE.test(antes) || /\b(nao|nunca|nem|sem)\s+$/.test(textoNormalizado.slice(Math.max(0, inicio - 12), inicio))) {
+      continue;
+    }
+    if (INTERESSE_OU_DUVIDA_MARCA.test(meio) || INTERESSE_OU_DUVIDA_MARCA.test(frase)) {
+      continue;
+    }
+    if (/\b(voce|voces|posso|da para|consigo|como)\b/.test(antes)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
 
 /** Detecta a intenção comercial sem transformar "trocar" em suporte. */
 export function inferirIntencaoV3(
@@ -116,8 +147,8 @@ export function inferirIntencaoV3(
     intencao: 'indefinida',
   };
 
-  const clienteStone = /\b(ja (sou|tenho)|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\bstone\b/.test(texto);
-  const clienteTon = /\b(ja (sou|tenho)|tenho|uso|minha maquininha e|meu aparelho e)\b.{0,20}\bton\b/.test(texto);
+  const clienteStone = detectarPosseAtualMarca(texto, 'stone');
+  const clienteTon = detectarPosseAtualMarca(texto, 'ton');
   if (clienteStone || clienteTon) {
     resultado.tipoCliente = clienteStone && clienteTon ? 'cliente_ambos' : clienteStone ? 'cliente_stone' : 'cliente_ton';
   } else if (atual.tipoCliente) {
@@ -129,10 +160,9 @@ export function inferirIntencaoV3(
   if (mencionaStone || mencionaTon) {
     resultado.marcaMencionada = mencionaStone ? 'stone' : 'ton';
   }
-  // Só uma declaração de uso presente autoriza marcaAtual. Mencionar uma
-  // marca para pedir informação não significa que o cliente já a utiliza.
-  const stoneAtual = /\b(ja (sou|tenho)|tenho|uso|estou com|minha maquininha e|meu aparelho e)\b.{0,24}\bstone\b/.test(texto);
-  const tonAtual = /\b(ja (sou|tenho)|tenho|uso|estou com|minha maquininha e|meu aparelho e)\b.{0,24}\bton\b/.test(texto);
+  // Só uma declaração inequívoca de posse atual autoriza marcaAtual.
+  const stoneAtual = clienteStone;
+  const tonAtual = clienteTon;
   if (stoneAtual) resultado.marcaAtual = 'stone';
   else if (tonAtual) resultado.marcaAtual = 'ton';
   else if (CONCORRENTES.test(texto)) resultado.marcaAtual = 'concorrente';
@@ -172,11 +202,16 @@ export function inferirIntencaoV3(
   const compra = COMPRA.test(texto) && (aparelho || /comprar|contratar|adquirir/.test(texto));
   const mencionaTroca = /\b(trocar|troca)\b/.test(texto);
   const clienteExistente = resultado.tipoCliente === 'cliente_ton' || resultado.tipoCliente === 'cliente_stone'
-    || atual.tipoCliente === 'cliente_ton' || atual.tipoCliente === 'cliente_stone';
+    || resultado.tipoCliente === 'cliente_ambos'
+    || atual.tipoCliente === 'cliente_ton' || atual.tipoCliente === 'cliente_stone'
+    || atual.tipoCliente === 'cliente_ambos';
+  const duvidaPreVenda = DUVIDA_PRE_VENDA.test(texto);
+  const incidenteSuporte = SUPORTE_INCIDENTE.test(texto)
+    || (clienteExistente && /\b(suporte|problema|defeito|garantia)\b/.test(texto) && !duvidaPreVenda);
 
-  // Suporte exige problema/serviço, não apenas a palavra "trocar". A troca de
-  // concorrente por uma máquina nossa é aquisição comercial.
-  if (SUPORTE.test(texto) && !compra && !(mencionaTroca && (CONCORRENTES.test(contexto) || APARELHO.test(contexto)))) {
+  // Dúvida pré-venda sobre garantia, suporte, taxa ou "se der problema" NÃO é suporte.
+  // Suporte exige relato real de incidente/defeito ou cliente existente pedindo suporte.
+  if (incidenteSuporte && !duvidaPreVenda && !compra && !(mencionaTroca && (CONCORRENTES.test(contexto) || APARELHO.test(contexto)))) {
     resultado.intencao = 'suporte';
     return resultado;
   }
@@ -194,6 +229,11 @@ export function inferirIntencaoV3(
     if (!resultado.tipoCliente) resultado.tipoCliente = 'novo';
     return resultado;
   }
+  if (duvidaPreVenda && (/\b(maquininha|maquina|ton|stone|comprar|contratar|taxa|garantia|plano|t3|t2|t1)\b/.test(contexto))) {
+    resultado.intencao = clienteExistente ? 'compra_adicional_ton' : 'aquisicao_inicial';
+    if (!resultado.tipoCliente && !clienteExistente) resultado.tipoCliente = 'novo';
+    return resultado;
+  }
   if (atual.intencao === 'nova_contratacao' || atual.intencao === 'contratacao_adicional') {
     resultado.intencao = atual.intencao === 'contratacao_adicional' ? 'compra_adicional_ton' : 'aquisicao_inicial';
   }
@@ -203,12 +243,14 @@ export function inferirIntencaoV3(
 export interface ResultadoIntencaoCompra {
   intencaoCompra: boolean;
   linkSolicitado: boolean;
+  pedidoContatoOficial: boolean;
   motivo: string;
 }
 
 const COMPRA_EXPLICITA = /\b(quero|queria|vou querer|pretendo|decidi|pode|podemos)\b.{0,48}\b(comprar|fechar|contratar|finalizar|adquirir)\b/;
 const COMPRA_OBJETO = /\b(quero|queria|vou querer|pode)\b.{0,24}\b(essa|este|esta|a t3|a t2|a t1|essa maquina|essa maquininha)\b/;
 const PEDIDO_DIRETO_LINK = /\b(quero|queria|pode|poderia|manda|mande|envia|envie|me manda|me envia|mandar|enviar|receber)\b.{0,36}\b(link|links)\b/;
+const PEDIDO_CONTATO_OFICIAL = /\b(telefone|numero|0800|0300|3004|4004|contato|whatsapp|canal\s+oficial|falar\s+com\s+(?:o\s+)?(?:suporte|atendimento|comercial|stone|ton)|me\s+passa\s+o\s+(?:numero|telefone|contato|whatsapp))\b/;
 const CONFIRMACAO_CURTA = /^(sim|quero|quero sim|pode|pode sim|claro|claro que sim|fechado|vamos|vamos la|isso|beleza|ok|ta|ta bom|com certeza)$/;
 const PERGUNTA_DE_INTENCAO = /(quer que eu (envie|mande|passe)|posso (enviar|mandar|passar)|quer (fechar|contratar|comprar)|deseja (fechar|contratar|comprar)|vamos fechar|confirma (a compra|o pedido|o fechamento))/;
 
@@ -223,22 +265,27 @@ export function inferirIntencaoCompra(
   perguntaAnterior: string | null | undefined = null,
   jaConfirmada = false,
 ): ResultadoIntencaoCompra {
-  if (jaConfirmada) {
-    return { intencaoCompra: true, linkSolicitado: true, motivo: 'confirmacao_persistida' };
-  }
   const texto = normalizarTexto(mensagem).replace(/[.!?,;:]+$/g, '').trim();
+  const pedidoContatoOficial = PEDIDO_CONTATO_OFICIAL.test(texto) && !PEDIDO_DIRETO_LINK.test(texto);
+  if (jaConfirmada) {
+    return { intencaoCompra: true, linkSolicitado: true, pedidoContatoOficial, motivo: 'confirmacao_persistida' };
+  }
   const anterior = normalizarTexto(perguntaAnterior ?? '');
+  // Pedido de telefone/contato oficial não deve ser confundido com pedido de link de compra.
+  if (pedidoContatoOficial && !COMPRA_EXPLICITA.test(texto)) {
+    return { intencaoCompra: false, linkSolicitado: false, pedidoContatoOficial: true, motivo: 'pedido_contato_oficial' };
+  }
   const pedidoLink = PEDIDO_DIRETO_LINK.test(texto);
   if (pedidoLink) {
-    return { intencaoCompra: true, linkSolicitado: true, motivo: 'pedido_direto_de_link' };
+    return { intencaoCompra: true, linkSolicitado: true, pedidoContatoOficial: false, motivo: 'pedido_direto_de_link' };
   }
   if (COMPRA_EXPLICITA.test(texto) || COMPRA_OBJETO.test(texto)) {
-    return { intencaoCompra: true, linkSolicitado: false, motivo: 'compra_declarada' };
+    return { intencaoCompra: true, linkSolicitado: false, pedidoContatoOficial, motivo: 'compra_declarada' };
   }
   if (CONFIRMACAO_CURTA.test(texto) && PERGUNTA_DE_INTENCAO.test(anterior)) {
-    return { intencaoCompra: true, linkSolicitado: true, motivo: 'confirmacao_contextualizada' };
+    return { intencaoCompra: true, linkSolicitado: true, pedidoContatoOficial: false, motivo: 'confirmacao_contextualizada' };
   }
-  return { intencaoCompra: false, linkSolicitado: false, motivo: 'interesse_sem_confirmacao' };
+  return { intencaoCompra: false, linkSolicitado: false, pedidoContatoOficial, motivo: 'interesse_sem_confirmacao' };
 }
 
 /** Extrai volume de cartão quando o cliente diferencia cartão de faturamento total. */

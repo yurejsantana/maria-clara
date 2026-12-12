@@ -13,6 +13,16 @@ export type CategoriaCenario =
 
 export type Criticidade = 'critica' | 'alta' | 'media';
 
+export type ClassificacaoFalha =
+  | 'nenhuma'
+  | 'agente'
+  | 'cliente_simulado'
+  | 'auditor'
+  | 'cadastro'
+  | 'ferramenta'
+  | 'infraestrutura'
+  | 'regra';
+
 export interface CenarioHomologacao {
   id: string;
   versao: string;
@@ -62,11 +72,33 @@ export interface AuditoriaQualitativa {
   falhasComerciais: string[];
   recomendacoes: string[];
   origemProvavel: string[];
+  classificacaoFalha?: ClassificacaoFalha;
+  descaracterizacaoCliente?: boolean;
   evidenciaPorTurno: Array<{ turno: number; evidencia: string }>;
   revisaoHumanaPendente: boolean;
   tokensEntrada: number;
   tokensSaida: number;
   custoEstimado: number;
+}
+
+export interface ConsumoPapel {
+  chamadas: number;
+  tokensEntrada: number;
+  tokensSaida: number;
+  custoEstimado: number;
+}
+
+export interface ConsumoPorPapel {
+  mariaClara: ConsumoPapel;
+  clienteSimulado: ConsumoPapel;
+  auditor: ConsumoPapel;
+  ferramentas: { chamadas: number };
+  falhas: {
+    quantidade: number;
+    tokensEntrada: number;
+    tokensSaida: number;
+    custoEstimado: number;
+  };
 }
 
 export interface ConfiguracaoHomologacao {
@@ -91,6 +123,8 @@ export interface ConfiguracaoHomologacao {
   versaoSistema: string;
   versaoPrompt: string;
   versaoRubrica: string;
+  versaoComercial?: string | null;
+  modoDiagnostico?: boolean;
   condicoesComerciais: Record<string, unknown>;
 }
 
@@ -108,6 +142,13 @@ export interface ResumoExecucao {
   tokensEntrada: number;
   tokensSaida: number;
   falhasCriticas: number;
+  falhasCriticasDeterministicas: number;
+  falhasCriticasAuditor: number;
+  consumoPorPapel?: ConsumoPorPapel;
+  classificacaoFalhas?: Record<string, number>;
+  avisoEstimativa?: string;
+  interrompidaPorErroSistemico?: boolean;
+  motivoInterrupcao?: string | null;
   criterios?: {
     percentualMinimo: number;
     atingiuPercentual: boolean;
@@ -115,6 +156,7 @@ export interface ResumoExecucao {
     criticosAprovados: number;
     todosCriticosAprovados: boolean;
     semErrosDeInfraestrutura: boolean;
+    semFalhasCriticasDeterministicas: boolean;
     bateriaCompleta: boolean;
     aprovado: boolean;
   };

@@ -5,12 +5,14 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { auditoriaRepo, ofertasRepo, produtosRepo } from '@maria-clara/db';
+import { auditoriaRepo, catalogoRepo, ofertasRepo, produtosRepo } from '@maria-clara/db';
 import { atualizarProdutoSchema, midiaSchema, produtoSchema } from '@maria-clara/shared';
 import { autenticar, exigirPapel } from '../auth/middleware';
 import { config } from '../config';
 import { HttpError } from '../errors';
-import { produtoParaJson, midiaParaJson } from '../serializadores';
+import {
+  condicaoCatalogoParaJson, conflitoCatalogoParaJson, midiaParaJson, produtoParaJson,
+} from '../serializadores';
 
 const EXTENSOES: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -22,14 +24,24 @@ const EXTENSOES: Record<string, string> = {
 export async function rotasProdutos(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/produtos', { preHandler: autenticar }, async (request) => {
     const incluirInativos = (request.query as { incluirInativos?: string }).incluirInativos !== '0';
-    const produtos = await produtosRepo.listar(incluirInativos);
-    const ofertas = await ofertasRepo.listar();
-    const midias = await produtosRepo.listarTodasMidias();
+    const [produtos, ofertas, midias, condicoes, conflitos] = await Promise.all([
+      produtosRepo.listar(incluirInativos),
+      ofertasRepo.listar(),
+      produtosRepo.listarTodasMidias(),
+      catalogoRepo.listarCondicoes(),
+      catalogoRepo.listarConflitos('pendente'),
+    ]);
 
     return {
       produtos: produtos.map((produto) => ({
         ...produtoParaJson(produto),
         midias: midias.filter((midia) => midia.produto_id === produto.id).map(midiaParaJson),
+        condicoes: condicoes
+          .filter((condicao) => condicao.produto_id === produto.id)
+          .map(condicaoCatalogoParaJson),
+        conflitosPendentes: conflitos
+          .filter((conflito) => conflito.produto_id === produto.id)
+          .map(conflitoCatalogoParaJson),
         ofertas: ofertas
           .filter((oferta) => oferta.produto_id === produto.id)
           .map((oferta) => ({
@@ -124,12 +136,15 @@ export async function rotasProdutos(app: FastifyInstance): Promise<void> {
     preHandler: [autenticar, exigirPapel('admin')],
   }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const ofertas = await ofertasRepo.listar(id);
-    if (ofertas.length > 0) {
+    const [ofertas, condicoes] = await Promise.all([
+      ofertasRepo.listar(id),
+      catalogoRepo.listarCondicoes(id),
+    ]);
+    if (ofertas.length > 0 || condicoes.length > 0) {
       throw new HttpError(
         409,
         'Produto em uso',
-        'Desative o produto em vez de excluir: existem ofertas vinculadas',
+        'Desative o produto em vez de excluir: existem condições comerciais ou ofertas vinculadas',
         'urn:maria-clara:conflito',
       );
     }
@@ -178,6 +193,7 @@ export async function rotasProdutos(app: FastifyInstance): Promise<void> {
         caminho,
         url: `/media/${caminho}`,
         textoAlt: produto.nome,
+        oficial: true,
       });
       await auditoriaRepo.registrar({
         atorId: request.perfil.id,
@@ -198,6 +214,7 @@ export async function rotasProdutos(app: FastifyInstance): Promise<void> {
       url: dados.url,
       textoAlt: dados.textoAlt ?? produto.nome,
       ordem: dados.ordem,
+      oficial: dados.oficial ?? true,
     });
     await auditoriaRepo.registrar({
       atorId: request.perfil.id,

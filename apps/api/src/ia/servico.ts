@@ -30,6 +30,7 @@ import {
   type AutorizacaoComercial,
   type BlocoPrompt,
   type ContatoAutorizado,
+  type ExemploTreinamentoPrompt,
   type FerramentaChamada,
   type GradeHorario,
   type LinkAutorizado,
@@ -41,6 +42,7 @@ import {
   type UsoIA,
 } from '@maria-clara/core';
 import {
+  catalogoRepo,
   comercialRepo,
   configuracoesRepo,
   cuponsRepo,
@@ -50,6 +52,7 @@ import {
   pedidosRepo,
   produtosRepo,
   taxasRepo,
+  treinamentoRepo,
   v3Repo,
   type MensagemTesteRow,
   type SessaoTesteRow,
@@ -59,7 +62,7 @@ import { HttpError } from '../errors';
 import { avaliarComercial, type AvaliacaoComercial, type FatosComerciais } from '../comercial/servico';
 import { ProvedorOpenAI } from './provedor-openai';
 import { ProvedorSimulado } from './provedor-simulado';
-import { produtoDoTermo } from '../produto-util';
+import { produtoDoTermo, resolverProdutoComercial } from '../produto-util';
 
 const provedorSimulado = new ProvedorSimulado();
 
@@ -192,8 +195,40 @@ function dataValida(inicio: string | Date | null | undefined, fim: string | Date
   return true;
 }
 
-function ofertaVigente(oferta: { estado: string; ativo: boolean; vigencia_inicio: string | null; vigencia_fim: string | null }, hoje: string): boolean {
-  return oferta.estado === 'publicado' && oferta.ativo && dataValida(oferta.vigencia_inicio, oferta.vigencia_fim, hoje);
+function linkEfetivoCondicao(
+  condicao: catalogoRepo.CatalogoCondicaoRow | null | undefined,
+  meio: 'pix' | 'cartao' = 'pix',
+): string | null {
+  if (!condicao) return null;
+  const contratacao = condicao.link_contratacao_efetivo ?? condicao.link_contratacao ?? null;
+  const cartao = condicao.link_cartao_efetivo ?? condicao.link_cartao ?? null;
+  return meio === 'cartao' ? (cartao ?? contratacao) : (contratacao ?? cartao);
+}
+
+function registrarVersaoCondicao(
+  estado: EstadoTurno,
+  condicao: catalogoRepo.CatalogoCondicaoRow,
+  codigoProduto?: string,
+): void {
+  const chave = `${condicao.produto_id}:${condicao.modalidade}`;
+  estado.versoesUsadas.set(chave, {
+    produtoId: condicao.produto_id,
+    produtoCodigo: codigoProduto ?? condicao.produto_codigo ?? '',
+    modalidade: condicao.modalidade,
+    condicaoId: condicao.id,
+    versao: condicao.versao_atual,
+  });
+}
+
+function tiposCanalEquivalentes(tipoSolicitado: string): Set<string> {
+  const limpo = normalizar(tipoSolicitado).replace(/[\s-]+/g, '_');
+  if (['whatsapp', 'telefone', 'central', 'atendimento', 'sac', 'contato', 'suporte', 'relacionamento', 'ajuda', 'backoffice', 'comercial'].includes(limpo)) {
+    return new Set(['suporte', 'relacionamento', 'atendimento', 'backoffice', 'whatsapp', 'telefone', 'central', 'sac', limpo]);
+  }
+  if (['vagas', 'curriculo', 'curriculos', 'trabalhe_conosco', 'rh', 'emprego'].includes(limpo)) {
+    return new Set(['vagas', 'curriculos', 'curriculo', 'rh', limpo]);
+  }
+  return new Set([limpo]);
 }
 
 function taxaVigente(taxa: { estado: string; ativo: boolean; vigencia_inicio: string; vigencia_fim: string | null; promocao_inicio: string | null; promocao_fim: string | null }, hoje: string): boolean {
@@ -245,6 +280,16 @@ interface EstadoTurno {
   linksCanais: LinkAutorizado[];
   contatos: ContatoAutorizado[];
   produtosPermitidos: Array<{ nome: string; marca: 'ton' | 'stone' | null }>;
+  garantiaAutorizada: boolean;
+  garantiasAutorizadas: string[];
+  acoesExecutadas: string[];
+  versoesUsadas: Map<string, {
+    produtoId: string;
+    produtoCodigo: string;
+    modalidade: string;
+    condicaoId: string;
+    versao: number;
+  }>;
   hoje: string;
 }
 
@@ -284,11 +329,14 @@ function contextoFerramentas(estado: EstadoTurno) {
 }
 
 async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
-  const [produtos, ofertas, taxas, canais, cupons, faixas, condicoes] = await Promise.all([
-    produtosRepo.listar(false), ofertasRepo.listar(), taxasRepo.listar(),
-    comercialRepo.listarCanaisOficiais(), cuponsRepo.listar(), faixasRepo.listar(),
-    estado.avaliacao.conjunto === 'v3'
-      ? v3Repo.listarCondicoesVigentes(estado.hoje) : Promise.resolve([]),
+  const [produtos, condicoesVigentes, taxas, canais, cupons, faixas, ofertasLegadas] = await Promise.all([
+    produtosRepo.listar(false),
+    catalogoRepo.listarCondicoesVigentes(estado.hoje),
+    taxasRepo.listar(),
+    comercialRepo.listarCanaisOficiais(),
+    cuponsRepo.listar(),
+    faixasRepo.listar(),
+    ofertasRepo.listar(),
   ]);
   const perfil = estado.avaliacao.classificacao.perfil;
   const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
@@ -297,7 +345,9 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   const linksCanais: LinkAutorizado[] = [];
   const contatos: ContatoAutorizado[] = [];
   const produtosPermitidos: Array<{ nome: string; marca: 'ton' | 'stone' | null }> = [];
+  const garantiasAutorizadas: string[] = [];
   const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
+  const mapaCondicoes = new Map(condicoesVigentes.map((condicao) => [condicao.id, condicao]));
   const mapaFaixas = new Map(faixas.map((faixa) => [faixa.id, faixa]));
   const linkLiberado = podeEnviarLink(estado);
   const podeOfertar = podeApresentarOferta(estado);
@@ -316,63 +366,75 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
     if (!produtosPermitidos.some((item) => normalizar(item.nome) === normalizar(nome))) {
       produtosPermitidos.push({ nome, marca });
     }
+    if (produto.garantia?.autorizada === true) {
+      const partesGarantia = [
+        produto.garantia.prazo,
+        produto.garantia.descricao,
+        produto.garantia.condicoes,
+      ].filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+      garantiasAutorizadas.push(...partesGarantia);
+    }
   }
 
-  if (estado.avaliacao.conjunto === 'v3') {
-    for (const condicao of condicoes) {
-      if (!condicao.produto_id) continue;
-      if (condicao.codigo !== estado.avaliacao.contextoV3.fluxo) continue;
+  // Fonte comercial canônica única (catalogo_condicoes): mesma base para V2 e V3,
+  // respeitando vigência, publicação e ausência de conflito cadastral pendente.
+  for (const condicao of condicoesVigentes) {
+    const produto = mapaProdutos.get(condicao.produto_id);
+    if (!produto || !produto.ativo) continue;
+    const marca = marcaDoProduto(produto.marca);
+    if (marcaAtendimento && marca && marca !== marcaAtendimento) continue;
+
+    if (estado.avaliacao.conjunto === 'v3') {
+      if (condicao.modalidade !== estado.avaliacao.contextoV3.fluxo) continue;
       if (!podeOfertar && !estado.avaliacao.permissoesV3.precoPublico) continue;
-      const produto = mapaProdutos.get(condicao.produto_id);
-      if (!produto || !produto.ativo || produto.marca !== 'ton') continue;
-      if (condicao.valor_tabela === null) continue;
-      const calculo = calcularOferta(condicao.valor_tabela, condicao.desconto_percentual);
-      const contexto = { marca: 'ton' as const, produto: produto.nome };
-      autorizacoes.push(
-        { id: `condicao:${condicao.id}:tabela`, tipo: 'oferta', token: String(Number(calculo.valorTabela)), contexto },
-        { id: `condicao:${condicao.id}:desconto`, tipo: 'oferta', token: `${Number(calculo.descontoPercentual)}%`, contexto },
-        { id: `condicao:${condicao.id}:valorDesconto`, tipo: 'oferta', token: String(Number(calculo.valorDesconto)), contexto },
-        { id: `condicao:${condicao.id}:final`, tipo: 'oferta', token: String(Number(calculo.valorFinal)), contexto },
-        { id: `condicao:${condicao.id}:parcelas`, tipo: 'oferta', token: `${condicao.parcelas_max}x`, contexto },
-      );
-      for (let numero = 1; numero <= (condicao.parcelas_max ?? 12); numero += 1) {
-        const parcela = calcularParcelamento(calculo.valorFinal, numero, condicao.juros_percentual);
-        autorizacoes.push(
-          { id: `condicao:${condicao.id}:${numero}x:parcela`, tipo: 'oferta', token: String(Number(parcela.valorParcela)), contexto },
-          { id: `condicao:${condicao.id}:${numero}x:total`, tipo: 'oferta', token: String(Number(parcela.valorTotal)), contexto },
-          { id: `condicao:${condicao.id}:${numero}x`, tipo: 'oferta', token: `${numero}x`, contexto },
-        );
-      }
-      if (linkLiberado) {
-        const url = condicao.link_contratacao ?? condicao.link_cartao;
-        if (url) linksContratacao.push({ url, tipo: 'contratacao', marca: 'ton' });
-      }
+      if (marca !== 'ton') continue;
+    } else if (!podeOfertar) {
+      continue;
     }
-  }
 
-  for (const oferta of estado.avaliacao.conjunto === 'v3' ? [] : ofertas) {
-    if (!podeOfertar) continue;
-    if (!ofertaVigente(oferta, estado.hoje)) continue;
-    const produto = mapaProdutos.get(oferta.produto_id);
-    const contexto = {
-      marca: marcaDoProduto(produto?.marca),
-      produto: produto ? `${produto.nome} ${produto.codigo}` : null,
-    };
-    if (marcaAtendimento && contexto.marca !== marcaAtendimento) continue;
-    if (contexto.produto && contexto.marca) {
-      const chave = `${contexto.marca}:${contexto.produto}`;
-      if (!produtosPermitidos.some((item) => `${item.marca}:${item.nome}` === chave)) {
-        produtosPermitidos.push({ nome: contexto.produto, marca: contexto.marca });
-      }
-    }
+    if (condicao.valor_tabela === null) continue;
+    registrarVersaoCondicao(estado, condicao, produto.codigo);
+
+    const valorTabela = Number(condicao.valor_tabela);
+    const descontoPercentual = Number(condicao.desconto_percentual ?? 0);
+    const descontoValor = Number(condicao.desconto_valor ?? 0);
+    const valorFinal = condicao.valor_final !== null
+      ? Number(condicao.valor_final)
+      : Number(calcularOferta(valorTabela, descontoPercentual).valorFinal);
+    const parcelasMax = condicao.parcelas_max ?? 12;
+    const jurosPercentual = Number(condicao.juros_percentual ?? 0);
+    const contexto = { marca, produto: produto.nome };
+
     autorizacoes.push(
-      { id: `oferta:${oferta.id}:final`, tipo: 'oferta', token: String(Number(oferta.valor_final)), contexto },
-      { id: `oferta:${oferta.id}:tabela`, tipo: 'oferta', token: String(Number(oferta.valor_tabela)), contexto },
-      { id: `oferta:${oferta.id}:parcelas`, tipo: 'oferta', token: `${oferta.parcelas_max}x`, contexto },
+      { id: `catalogo:${condicao.id}:tabela`, tipo: 'oferta', token: String(valorTabela), contexto },
+      { id: `catalogo:${condicao.id}:desconto`, tipo: 'oferta', token: `${descontoPercentual}%`, contexto },
+      { id: `catalogo:${condicao.id}:valorDesconto`, tipo: 'oferta', token: String(descontoValor), contexto },
+      { id: `catalogo:${condicao.id}:final`, tipo: 'oferta', token: String(valorFinal), contexto },
+      { id: `catalogo:${condicao.id}:parcelas`, tipo: 'oferta', token: `${parcelasMax}x`, contexto },
     );
-    if (oferta.cupom) autorizacoes.push({ id: `oferta:${oferta.id}:cupom`, tipo: 'cupom', token: oferta.cupom, contexto });
-    if (linkLiberado && oferta.link_contratacao && contexto.marca) {
-      linksContratacao.push({ url: oferta.link_contratacao, tipo: 'contratacao', marca: contexto.marca });
+    for (let numero = 1; numero <= parcelasMax; numero += 1) {
+      const parcela = calcularParcelamento(valorFinal, numero, jurosPercentual);
+      autorizacoes.push(
+        { id: `catalogo:${condicao.id}:${numero}x:parcela`, tipo: 'oferta', token: String(Number(parcela.valorParcela)), contexto },
+        { id: `catalogo:${condicao.id}:${numero}x:total`, tipo: 'oferta', token: String(Number(parcela.valorTotal)), contexto },
+        { id: `catalogo:${condicao.id}:${numero}x`, tipo: 'oferta', token: `${numero}x`, contexto },
+      );
+    }
+    if (condicao.cupom) {
+      autorizacoes.push({ id: `catalogo:${condicao.id}:cupom`, tipo: 'cupom', token: condicao.cupom, contexto });
+    }
+    if (Number(condicao.frete_valor ?? 0) > 0) {
+      autorizacoes.push({ id: `catalogo:${condicao.id}:frete`, tipo: 'oferta', token: String(Number(condicao.frete_valor)), contexto });
+    }
+    if (linkLiberado && marca) {
+      const urlPix = linkEfetivoCondicao(condicao, 'pix');
+      const urlCartao = linkEfetivoCondicao(condicao, 'cartao');
+      if (urlPix && !linksContratacao.some((l) => l.url === urlPix)) {
+        linksContratacao.push({ url: urlPix, tipo: 'contratacao', marca });
+      }
+      if (urlCartao && !linksContratacao.some((l) => l.url === urlCartao)) {
+        linksContratacao.push({ url: urlCartao, tipo: 'contratacao', marca });
+      }
     }
   }
 
@@ -399,11 +461,13 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   for (const cupom of cupons) {
     if (!podeOfertar) continue;
     if (cupom.estado !== 'publicado' || !dataValida(cupom.vigencia_inicio, cupom.vigencia_fim, estado.hoje)) continue;
-    const oferta = ofertas.find((item) => item.id === cupom.oferta_id);
-    const produto = oferta ? mapaProdutos.get(oferta.produto_id) : null;
+    const condicaoVinculada = cupom.condicao_id ? mapaCondicoes.get(cupom.condicao_id) : null;
+    const ofertaLegada = cupom.oferta_id ? ofertasLegadas.find((item) => item.id === cupom.oferta_id) : null;
+    const produtoIdCupom = cupom.produto_id ?? condicaoVinculada?.produto_id ?? ofertaLegada?.produto_id ?? null;
+    const produto = produtoIdCupom ? mapaProdutos.get(produtoIdCupom) : null;
     const contexto = {
       marca: marcaDoProduto(produto?.marca),
-      produto: produto ? `${produto.nome} ${produto.codigo}` : null,
+      produto: produto ? produto.nome : null,
     };
     if (marcaAtendimento && contexto.marca !== marcaAtendimento) continue;
     autorizacoes.push(
@@ -424,6 +488,8 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
   estado.linksCanais = linksCanais;
   estado.contatos = contatos;
   estado.produtosPermitidos = produtosPermitidos;
+  estado.garantiasAutorizadas = garantiasAutorizadas;
+  estado.garantiaAutorizada = garantiasAutorizadas.length > 0;
 }
 
 function restricoesDoTurno(estado: EstadoTurno): string[] {
@@ -604,11 +670,12 @@ async function executarFerramenta(
       const midias = await produtosRepo.listarTodasMidias();
       const midiasPorProduto = new Map<string, Array<Record<string, unknown>>>();
       for (const midia of midias) {
-        if (!midia.oficial) continue;
+        const urlMidia = midia.url ?? midia.caminho;
+        if (!urlMidia || !String(urlMidia).trim()) continue;
         const lista = midiasPorProduto.get(midia.produto_id) ?? [];
         lista.push({
-          id: midia.id, tipo: midia.tipo, url: midia.url ?? midia.caminho,
-          textoAlt: midia.texto_alt, ordem: midia.ordem,
+          id: midia.id, tipo: midia.tipo, url: urlMidia,
+          textoAlt: midia.texto_alt, ordem: midia.ordem, oficial: Boolean(midia.oficial),
         });
         midiasPorProduto.set(midia.produto_id, lista);
       }
@@ -622,13 +689,24 @@ async function executarFerramenta(
         .slice(0, 8)
         .map((produto) => ({
           id: produto.id, codigo: produto.codigo, marca: produto.marca, nome: produto.nome,
-          descricao: produto.descricao, caracteristicas: produto.caracteristicas, beneficios: produto.beneficios,
+          descricao: produto.descricao,
+          caracteristicas: produto.caracteristicas ?? [],
+          beneficios: produto.beneficios ?? [],
+          diferenciais: produto.diferenciais ?? [],
+          disponivelProntaEntrega: Boolean(produto.disponivel_pronta_entrega),
+          garantia: produto.garantia?.autorizada === true
+            ? {
+                prazo: produto.garantia.prazo ?? null,
+                descricao: produto.garantia.descricao ?? null,
+                condicoes: produto.garantia.condicoes ?? null,
+              }
+            : null,
           midias: (midiasPorProduto.get(produto.id) ?? []).slice(0, 3),
         }));
       resultado = {
         produtos: resultado,
         nivel: 'informacao_geral',
-        aviso: 'use apenas para explicar características e benefícios; preços, taxas e links exigem elegibilidade',
+        aviso: 'use apenas características, benefícios e diferenciais retornados; só mencione garantia se o campo garantia vier preenchido; preços, taxas e links exigem elegibilidade',
       };
       return resultado;
     }
@@ -636,43 +714,102 @@ async function executarFerramenta(
       if (estado.avaliacao.conjunto !== 'v3' || !estado.avaliacao.permissoesV3.precoPublico) {
         throw new Error('preço público não autorizado para o fluxo atual');
       }
-      const produtos = await produtosRepo.listar(false);
-      const termo = argumentos.produto ?? argumentos.modelo
-        ?? estado.avaliacao.produtoSugerido?.nome;
-      const produto = produtoDoTermo(produtos, termo)
-        ?? produtoDoTermo(produtos, estado.avaliacao.produtoSugerido?.nome);
-      if (!produto || produto.marca !== 'ton' || !produto.ativo) throw new Error('modelo Ton não encontrado');
-      const condicao = await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje, produto.id);
-      if (!condicao || condicao.valor_tabela === null) {
+      const produtosAtivosTon = (await produtosRepo.listar(false))
+        .filter((item) => item.ativo && item.marca === 'ton');
+      const fallbackTon = (estado.avaliacao.produtoSugerido
+        ? produtosAtivosTon.find((item) => item.id === estado.avaliacao.produtoSugerido?.id)
+        : null)
+        ?? produtosAtivosTon.find((item) => item.codigo === 't3_smart')
+        ?? produtosAtivosTon[0]
+        ?? null;
+      const resolucao = resolverProdutoComercial(
+        produtosAtivosTon,
+        {
+          produtoId: argumentos.produtoId,
+          codigo: argumentos.codigo,
+          modelo: argumentos.modelo,
+          produto: argumentos.produto,
+        },
+        fallbackTon,
+      );
+      const produto = resolucao.produto;
+      if (!produto) {
         resultado = {
-          produto: produto.nome, codigo: produto.codigo, disponivel: false,
-          motivo: 'condicao_v3_nao_publicada',
-          aviso: 'não há condição V3 publicada para este modelo; não invente valor nem reaproveite preço de outro modelo',
+          disponivel: false,
+          motivo: 'modelo_ton_nao_encontrado',
+          termoSolicitado: resolucao.termoSolicitado,
+          modelosDisponiveis: produtosAtivosTon.map((item) => ({ codigo: item.codigo, nome: item.nome })),
+          aviso: 'modelo Ton não encontrado no catálogo ativo; não invente valor nem reaproveite preço de outro modelo',
         };
         return resultado;
       }
+      const modalidade = estado.avaliacao.contextoV3.fluxo === 'ton_pronta_entrega'
+        ? 'ton_pronta_entrega'
+        : 'ton_convencional';
+      const { condicao, conflitoPendente } = await catalogoRepo.buscarCondicaoVigente(
+        produto.id,
+        modalidade,
+        estado.hoje,
+      );
+      if (conflitoPendente) {
+        resultado = {
+          produto: produto.nome, codigo: produto.codigo, modalidade, disponivel: false,
+          motivo: 'conflito_cadastral_pendente',
+          aviso: 'há conflito cadastral pendente de resolução no Catálogo para este modelo; não informe preço nem invente condição',
+        };
+        return resultado;
+      }
+      if (!condicao || condicao.valor_tabela === null) {
+        resultado = {
+          produto: produto.nome, codigo: produto.codigo, modalidade, disponivel: false,
+          motivo: 'condicao_catalogo_nao_publicada',
+          aviso: 'não há condição comercial publicada vigente para este modelo; não invente valor nem reaproveite preço de outro modelo',
+        };
+        return resultado;
+      }
+      registrarVersaoCondicao(estado, condicao, produto.codigo);
       const valorTabela = Number(condicao.valor_tabela);
-      const oferta = calcularOferta(valorTabela, condicao.desconto_percentual);
+      const descontoPercentual = Number(condicao.desconto_percentual ?? 0);
+      const descontoValor = Number(condicao.desconto_valor ?? 0);
+      const valorFinal = condicao.valor_final !== null
+        ? Number(condicao.valor_final)
+        : Number(calcularOferta(valorTabela, descontoPercentual).valorFinal);
       const ofertaAutorizada = podeApresentarOferta(estado);
       const parcelasMax = condicao.parcelas_max ?? 12;
+      const jurosPercentual = Number(condicao.juros_percentual ?? 0);
       const parcelasDisponiveis = Array.from({ length: parcelasMax }, (_, indice) =>
-        calcularParcelamento(oferta.valorFinal, indice + 1, condicao.juros_percentual));
+        calcularParcelamento(valorFinal, indice + 1, jurosPercentual));
+      const linkDisponivel = Boolean(podeEnviarLink(estado) && linkEfetivoCondicao(condicao, 'pix'));
       resultado = {
-        produto: produto.nome, codigo: produto.codigo, valorTabela,
+        produto: produto.nome,
+        codigo: produto.codigo,
+        modalidade,
+        valorTabela,
         ...(ofertaAutorizada ? {
-          descontoPercentual: Number(condicao.desconto_percentual),
-          valorDesconto: Number(oferta.valorDesconto),
-          valorFinal: Number(oferta.valorFinal),
+          tipoDesconto: condicao.tipo_desconto,
+          descontoPercentual,
+          valorDesconto: descontoValor,
+          valorFinal,
+          freteGratis: Boolean(condicao.frete_gratis),
+          freteValor: Number(condicao.frete_valor ?? 0),
+          prazoMinDias: condicao.prazo_min_dias,
+          prazoMaxDias: condicao.prazo_max_dias,
+          condicoesParcelamento: condicao.condicoes_parcelamento,
+          condicoesEntrega: condicao.condicoes_entrega,
+          cupom: condicao.cupom,
         } : {}),
         parcelasMax,
-        jurosPercentual: Number(condicao.juros_percentual),
+        jurosPercentual,
         parcelasDisponiveis: ofertaAutorizada ? parcelasDisponiveis : [],
-        linkDisponivel: Boolean(podeEnviarLink(estado)
-          && (condicao.link_contratacao || condicao.link_cartao)),
-        fonte: `condicao_v3:${condicao.id}:v${condicao.versao}`,
+        linkDisponivel,
+        condicaoId: condicao.id,
+        versaoCondicao: condicao.versao_atual,
+        fonte: `catalogo:${condicao.id}:v${condicao.versao_atual}`,
         simulacao: condicao.simulacao,
+        origemResolucao: resolucao.origem,
+        ...(resolucao.apenasMarca ? { observacao: 'marca informada sem modelo específico; usado modelo principal recomendado' } : {}),
         aviso: ofertaAutorizada
-          ? 'condição V3 autorizada; apresente somente os valores retornados e confirme o meio de pagamento'
+          ? 'condição canônica autorizada; apresente somente os valores retornados e confirme o meio de pagamento'
           : 'preço de tabela; a oferta ainda não foi autorizada neste contexto',
       };
       return resultado;
@@ -681,17 +818,35 @@ async function executarFerramenta(
       if (estado.avaliacao.conjunto !== 'v3' || estado.avaliacao.contextoV3.fluxo !== 'ton_pronta_entrega') {
         throw new Error('estoque local só se aplica à pronta entrega autorizada');
       }
-      const produtos = await produtosRepo.listar(false);
-      const produto = produtoDoTermo(produtos, argumentos.produto);
+      const produtos = (await produtosRepo.listar(false)).filter((item) => item.ativo);
+      const t3Smart = produtos.find((item) => item.codigo === 't3_smart') ?? null;
+      const resolucao = resolverProdutoComercial(
+        produtos,
+        { produtoId: argumentos.produtoId, codigo: argumentos.codigo, modelo: argumentos.modelo, produto: argumentos.produto },
+        t3Smart,
+      );
+      const produto = resolucao.produto;
       if (!produto || produto.codigo !== 't3_smart') throw new Error('pronta entrega disponível somente para T3 Smart');
-      const condicao = await v3Repo.buscarCondicaoFluxo('ton_pronta_entrega', estado.hoje, produto.id);
+      const { condicao, conflitoPendente } = await catalogoRepo.buscarCondicaoVigente(
+        produto.id,
+        'ton_pronta_entrega',
+        estado.hoje,
+      );
+      if (condicao && !conflitoPendente) registrarVersaoCondicao(estado, condicao, produto.codigo);
       const estoque = await v3Repo.obterEstoque(produto.id);
       const solicitado = Number.isInteger(argumentos.quantidade) ? Number(argumentos.quantidade) : 1;
       resultado = {
-        produto: produto.nome, disponivel: Boolean(condicao && estoque.disponivel >= solicitado),
+        produto: produto.nome, codigo: produto.codigo,
+        disponivel: Boolean(condicao && !conflitoPendente && estoque.disponivel >= solicitado),
         quantidadeDisponivel: estoque.disponivel, condicaoId: condicao?.id ?? null,
+        versaoCondicao: condicao?.versao_atual ?? null,
+        conflitoPendente,
         simulacao: condicao?.simulacao ?? true,
-        aviso: condicao ? 'estoque local confirmado para pronta entrega' : 'sem condição publicada de pronta entrega; não prometa disponibilidade',
+        aviso: conflitoPendente
+          ? 'conflito cadastral pendente na pronta entrega; não prometa disponibilidade'
+          : condicao
+            ? 'estoque local confirmado para pronta entrega'
+            : 'sem condição publicada de pronta entrega; não prometa disponibilidade',
       };
       return resultado;
     }
@@ -702,39 +857,62 @@ async function executarFerramenta(
       const fluxo = argumentos.fluxo === 'ton_pronta_entrega' ? 'ton_pronta_entrega' : 'ton_convencional';
       if (fluxo !== estado.avaliacao.contextoV3.fluxo) throw new Error('link incompatível com o fluxo atual');
       const meio = argumentos.meio === 'cartao' ? 'cartao' : 'pix';
-      const produtos = await produtosRepo.listar(false);
-      const produto = produtoDoTermo(produtos, argumentos.produto);
+      const produtosTon = (await produtosRepo.listar(false))
+        .filter((item) => item.ativo && item.marca === 'ton');
+      const fallbackTon = (estado.avaliacao.produtoSugerido
+        ? produtosTon.find((item) => item.id === estado.avaliacao.produtoSugerido?.id)
+        : null)
+        ?? produtosTon.find((item) => item.codigo === 't3_smart')
+        ?? produtosTon[0]
+        ?? null;
+      const resolucao = resolverProdutoComercial(
+        produtosTon,
+        { produtoId: argumentos.produtoId, codigo: argumentos.codigo, modelo: argumentos.modelo, produto: argumentos.produto },
+        fallbackTon,
+      );
+      const produto = resolucao.produto;
       if (!produto || produto.marca !== 'ton') throw new Error('modelo Ton não encontrado');
-      let url: string | null = null;
-      let fonte = '';
-      let simulacao = true;
-      if (fluxo === 'ton_pronta_entrega') {
-        const condicao = await v3Repo.buscarCondicaoFluxo(fluxo, estado.hoje, produto.id);
-        url = meio === 'cartao'
-          ? condicao?.link_cartao ?? condicao?.link_contratacao ?? null
-          : condicao?.link_contratacao ?? null;
-        fonte = condicao ? `condicao:${condicao.id}:v${condicao.versao}` : '';
-        simulacao = condicao?.simulacao ?? true;
-      } else {
-        const condicao = await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje, produto.id);
-        url = meio === 'cartao'
-          ? condicao?.link_cartao ?? condicao?.link_contratacao ?? null
-          : condicao?.link_contratacao ?? null;
-        fonte = condicao ? `condicao_v3:${condicao.id}:v${condicao.versao}` : '';
-        simulacao = condicao?.simulacao ?? true;
+      const { condicao, conflitoPendente } = await catalogoRepo.buscarCondicaoVigente(produto.id, fluxo, estado.hoje);
+      if (conflitoPendente) {
+        throw new Error('existe conflito cadastral pendente para este produto; resolva no Catálogo antes de enviar link');
       }
+      const url = linkEfetivoCondicao(condicao, meio);
       if (!url) throw new Error('link oficial não publicado; não invente endereço');
+      if (condicao) registrarVersaoCondicao(estado, condicao, produto.codigo);
       autorizarLink(estado, url, 'contratacao');
-      resultado = { url, fonte, meio, fluxo, simulacao, efeitoExterno: false };
+      const fonte = condicao ? `catalogo:${condicao.id}:v${condicao.versao_atual}` : '';
+      resultado = {
+        url,
+        fonte,
+        condicaoId: condicao?.id ?? null,
+        versaoCondicao: condicao?.versao_atual ?? null,
+        produto: produto.nome,
+        codigo: produto.codigo,
+        meio,
+        fluxo,
+        simulacao: condicao?.simulacao ?? false,
+        efeitoExterno: false,
+      };
       return resultado;
     }
     if (nome === 'obter_link_aplicativo') {
-      const condicao = await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje);
       const plataforma = argumentos.plataforma === 'iphone' ? 'iphone' : 'android';
-      const url = condicao?.aplicativos?.[plataforma] ?? null;
+      const condicoes = await catalogoRepo.listarCondicoesVigentes(estado.hoje, 'ton_convencional');
+      const condicaoCanonica = condicoes.find((item) => Boolean(item.aplicativos?.[plataforma])) ?? null;
+      const condicaoLegada = !condicaoCanonica
+        ? await v3Repo.buscarCondicaoFluxo('ton_convencional', estado.hoje)
+        : null;
+      const url = condicaoCanonica?.aplicativos?.[plataforma]
+        ?? condicaoLegada?.aplicativos?.[plataforma]
+        ?? null;
       if (!url) throw new Error('link de aplicativo não publicado; não invente endereço');
       autorizarLink(estado, url, 'canal');
-      resultado = { url, plataforma, simulacao: condicao?.simulacao ?? true, efeitoExterno: false };
+      resultado = {
+        url,
+        plataforma,
+        simulacao: condicaoCanonica?.simulacao ?? condicaoLegada?.simulacao ?? false,
+        efeitoExterno: false,
+      };
       return resultado;
     }
     if (nome === 'criar_oportunidade_stone') {
@@ -778,20 +956,49 @@ async function executarFerramenta(
         throw new Error('pedido direto exige pronta entrega, mesmo CPF, estoque e condição publicada');
       }
       if (argumentos.confirmado !== true) throw new Error('o cliente precisa confirmar explicitamente os dados do pedido');
-      const produtos = await produtosRepo.listar(false);
-      const produto = produtoDoTermo(produtos, argumentos.produto);
+      const produtos = (await produtosRepo.listar(false)).filter((item) => item.ativo);
+      const t3Smart = produtos.find((item) => item.codigo === 't3_smart') ?? null;
+      const resolucao = resolverProdutoComercial(
+        produtos,
+        { produtoId: argumentos.produtoId, codigo: argumentos.codigo, modelo: argumentos.modelo, produto: argumentos.produto },
+        t3Smart,
+      );
+      const produto = resolucao.produto;
       if (!produto || produto.codigo !== 't3_smart') throw new Error('pedido direto disponível somente para T3 Smart');
-      const condicao = await v3Repo.buscarCondicaoFluxo('ton_pronta_entrega', estado.hoje, produto.id);
-      if (!condicao || condicao.valor_tabela === null || Number(condicao.desconto_percentual) !== 0) {
+      const { condicao, conflitoPendente } = await catalogoRepo.buscarCondicaoVigente(
+        produto.id,
+        'ton_pronta_entrega',
+        estado.hoje,
+      );
+      if (conflitoPendente) {
+        throw new Error('conflito cadastral pendente para pronta entrega');
+      }
+      if (!condicao || condicao.valor_tabela === null || Number(condicao.desconto_percentual) !== 0 || Number(condicao.desconto_valor) !== 0) {
         throw new Error('condição de pronta entrega não publicada ou com desconto indevido');
       }
+      registrarVersaoCondicao(estado, condicao, produto.codigo);
+      const ultimaVersao = await catalogoRepo.buscarUltimaVersao(condicao.id);
       const configReserva = await configuracoesRepo.buscar('v3.reserva_minutos');
       const reservaMinutos = Number(configReserva?.valor ?? 30) || 30;
       const pedido = await pedidosRepo.criarPedidoDireto({
         leadId: estado.sessao.lead_id,
         sessaoId: estado.sessao.id,
         produtoId: produto.id,
-        condicaoId: condicao.id,
+        condicaoId: condicao.condicao_v3_id ?? null,
+        catalogoCondicaoVersaoId: ultimaVersao?.id ?? null,
+        snapshotCondicao: {
+          catalogoCondicaoId: condicao.id,
+          versao: condicao.versao_atual,
+          modalidade: condicao.modalidade,
+          valorTabela: Number(condicao.valor_tabela),
+          valorFinal: condicao.valor_final !== null ? Number(condicao.valor_final) : Number(condicao.valor_tabela),
+          parcelasMax: condicao.parcelas_max,
+          jurosPercentual: Number(condicao.juros_percentual),
+          freteGratis: Boolean(condicao.frete_gratis),
+          freteValor: Number(condicao.frete_valor ?? 0),
+          prazoMinDias: condicao.prazo_min_dias,
+          prazoMaxDias: condicao.prazo_max_dias,
+        },
         nomeCompleto: String(argumentos.nomeCompleto ?? ''),
         cpf: String(argumentos.cpfReferencia ?? ''),
         cep: String(argumentos.cep ?? ''),
@@ -896,48 +1103,11 @@ async function executarFerramenta(
         };
         return resultado;
       }
-      if (estado.avaliacao.conjunto === 'v3') {
-        const [condicoes, produtos, taxas, faixas] = await Promise.all([
-          v3Repo.listarCondicoesVigentes(estado.hoje), produtosRepo.listar(false),
-          taxasRepo.listar(), faixasRepo.listar(),
-        ]);
-        const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
-        const produtoId = typeof argumentos.produtoId === 'string' ? argumentos.produtoId : null;
-        const linkLiberado = podeEnviarLink(estado);
-        const condicoesDoFluxo = condicoes.filter((condicao) => {
-          if (condicao.codigo !== estado.avaliacao.contextoV3.fluxo) return false;
-          if (produtoId && condicao.produto_id !== produtoId) return false;
-          const produto = condicao.produto_id ? mapaProdutos.get(condicao.produto_id) : null;
-          return Boolean(produto?.marca === 'ton' && produto.ativo);
-        });
-        resultado = {
-          fonte: 'condicoes_fluxo_v3',
-          ofertas: condicoesDoFluxo.map((condicao) => {
-            const produto = condicao.produto_id ? mapaProdutos.get(condicao.produto_id) : null;
-            const calculo = condicao.valor_tabela === null ? null
-              : calcularOferta(condicao.valor_tabela, condicao.desconto_percentual);
-            const link = condicao.link_contratacao ?? condicao.link_cartao;
-            return {
-              id: condicao.id, condicaoId: condicao.id, versao: condicao.versao,
-              produto: produto?.nome ?? condicao.produto_nome, produtoId: condicao.produto_id,
-              codigo: produto?.codigo ?? condicao.produto_codigo, marca: 'ton',
-              valorTabela: calculo ? Number(calculo.valorTabela) : null,
-              descontoPercentual: Number(condicao.desconto_percentual),
-              valorDesconto: calculo ? Number(calculo.valorDesconto) : null,
-              valorFinal: calculo ? Number(calculo.valorFinal) : null,
-              parcelasMax: condicao.parcelas_max, freteGratis: condicao.frete_gratis,
-              prazoMinDias: condicao.prazo_min_dias, prazoMaxDias: condicao.prazo_max_dias,
-              link: linkLiberado ? link : null, linkDisponivel: Boolean(linkLiberado && link),
-              simulacao: condicao.simulacao,
-            };
-          }),
-          taxas: [],
-          aviso: 'fonte única V3: condições publicadas; ofertas legadas não são misturadas neste fluxo',
-        };
-        return resultado;
-      }
-      const [ofertas, taxas, faixas, produtos] = await Promise.all([
-        ofertasRepo.listar(), taxasRepo.listar(), faixasRepo.listar(), produtosRepo.listar(false),
+      const [condicoes, taxas, faixas, produtos] = await Promise.all([
+        catalogoRepo.listarCondicoesVigentes(estado.hoje),
+        taxasRepo.listar(),
+        faixasRepo.listar(),
+        produtosRepo.listar(false),
       ]);
       const mapaProdutos = new Map(produtos.map((produto) => [produto.id, produto]));
       const mapaFaixas = new Map(faixas.map((faixa) => [faixa.id, faixa]));
@@ -952,23 +1122,56 @@ async function executarFerramenta(
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
       const faturamento = estado.avaliacao.classificacao.faturamentoBase;
       const linkLiberado = podeEnviarLink(estado);
+      const condicoesFiltradas = condicoes.filter((condicao) => {
+        const produto = mapaProdutos.get(condicao.produto_id);
+        if (!produto || !produto.ativo) return false;
+        if (marcaAtendimento && produto.marca !== marcaAtendimento) return false;
+        if (produtoId && condicao.produto_id !== produtoId) return false;
+        if (estado.avaliacao.conjunto === 'v3' && condicao.modalidade !== estado.avaliacao.contextoV3.fluxo) {
+          return false;
+        }
+        return condicao.valor_tabela !== null;
+      });
+      for (const item of condicoesFiltradas) {
+        registrarVersaoCondicao(estado, item, mapaProdutos.get(item.produto_id)?.codigo);
+      }
       resultado = {
-        ofertas: ofertas
-          .filter((oferta) => ofertaVigente(oferta, estado.hoje))
-          .filter((oferta) => {
-            const produto = mapaProdutos.get(oferta.produto_id);
-            return Boolean(produto?.marca && (!marcaAtendimento || produto.marca === marcaAtendimento));
-          })
-          .filter((oferta) => !produtoId || oferta.produto_id === produtoId)
+        fonte: 'catalogo_canonico',
+        ofertas: condicoesFiltradas
           .slice(0, 8)
-          .map((oferta) => {
-            const produto = mapaProdutos.get(oferta.produto_id);
+          .map((condicao) => {
+            const produto = mapaProdutos.get(condicao.produto_id);
+            const valorTabela = Number(condicao.valor_tabela);
+            const descontoPercentual = Number(condicao.desconto_percentual ?? 0);
+            const valorDesconto = Number(condicao.desconto_valor ?? 0);
+            const valorFinal = condicao.valor_final !== null
+              ? Number(condicao.valor_final)
+              : Number(calcularOferta(valorTabela, descontoPercentual).valorFinal);
+            const link = linkEfetivoCondicao(condicao, 'pix');
             return {
-              id: oferta.id, produto: produto?.nome ?? oferta.produto_nome, marca: produto?.marca ?? null,
-              valorTabela: oferta.valor_tabela, descontoPercentual: oferta.desconto_percentual,
-              valorFinal: oferta.valor_final, parcelasMax: oferta.parcelas_max, cupom: oferta.cupom,
-              link: linkLiberado ? oferta.link_contratacao : null,
-              linkDisponivel: Boolean(linkLiberado && oferta.link_contratacao),
+              id: condicao.id,
+              condicaoId: condicao.id,
+              versao: condicao.versao_atual,
+              modalidade: condicao.modalidade,
+              produto: produto?.nome ?? condicao.produto_nome,
+              produtoId: condicao.produto_id,
+              codigo: produto?.codigo ?? condicao.produto_codigo,
+              marca: produto?.marca ?? condicao.produto_marca ?? null,
+              valorTabela,
+              tipoDesconto: condicao.tipo_desconto,
+              descontoPercentual,
+              valorDesconto,
+              valorFinal,
+              parcelasMax: condicao.parcelas_max,
+              jurosPercentual: Number(condicao.juros_percentual ?? 0),
+              freteGratis: Boolean(condicao.frete_gratis),
+              freteValor: Number(condicao.frete_valor ?? 0),
+              prazoMinDias: condicao.prazo_min_dias,
+              prazoMaxDias: condicao.prazo_max_dias,
+              cupom: condicao.cupom,
+              link: linkLiberado ? link : null,
+              linkDisponivel: Boolean(linkLiberado && link),
+              simulacao: condicao.simulacao,
             };
           }),
         taxas: taxas
@@ -992,6 +1195,7 @@ async function executarFerramenta(
             modalidade: taxa.modalidade, parcelas: taxa.parcelas, percentual: taxa.percentual,
             prazo: taxa.prazo, faixaId: taxa.faixa_id,
           })),
+        aviso: 'fonte única canônica do Catálogo; utilize apenas os valores e taxas retornados',
       };
       return resultado;
     }
@@ -1044,24 +1248,62 @@ async function executarFerramenta(
       return resultado;
     }
     if (nome === 'consultar_canais_oficiais') {
-      const marca = typeof argumentos.marca === 'string' ? argumentos.marca : null;
+      const marcaArg = typeof argumentos.marca === 'string' ? normalizar(argumentos.marca) : null;
+      const marca = marcaArg === 'ton' || marcaArg === 'stone' ? marcaArg : null;
       const tipo = typeof argumentos.tipo === 'string' ? argumentos.tipo : null;
-      const contexto = typeof argumentos.contexto === 'string' ? argumentos.contexto : null;
+      const contexto = typeof argumentos.contexto === 'string'
+        ? normalizar(argumentos.contexto).replace(/[\s-]+/g, '_')
+        : null;
       const perfil = estado.avaliacao.classificacao.perfil;
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
-      resultado = (await comercialRepo.listarCanaisOficiais())
+      const marcaEfetiva = marca ?? marcaAtendimento;
+      const canaisValidados = (await comercialRepo.listarCanaisOficiais())
         .filter((canal) => canal.ativo && canal.validado_em)
-        .filter((canal) => !marcaAtendimento || canal.marca === marcaAtendimento)
-        .filter((canal) => !marca || canal.marca === marca)
-        .filter((canal) => !tipo || canal.tipo === tipo)
-        .filter((canal) => !contexto || canal.contextos.includes(contexto)
-          || (contexto === 'fora_territorio' && canal.finalidade === 'encaminhamento'))
-        .sort((a, b) => a.prioridade - b.prioridade)
-        .map((canal) => ({
+        .filter((canal) => !marcaEfetiva || canal.marca === marcaEfetiva)
+        .sort((a, b) => a.prioridade - b.prioridade);
+
+      const tiposAceitos = tipo ? tiposCanalEquivalentes(tipo) : null;
+      const filtradosEstritos = canaisValidados
+        .filter((canal) => !tiposAceitos || tiposAceitos.has(normalizar(canal.tipo)))
+        .filter((canal) => {
+          if (!contexto) return true;
+          const contextosCanal = (canal.contextos ?? []).map((c) => normalizar(c).replace(/[\s-]+/g, '_'));
+          if (contextosCanal.includes(contexto)) return true;
+          if ((contexto === 'fora_territorio' || contexto === 'fora_do_territorio' || contexto === 'encaminhamento')
+            && canal.finalidade === 'encaminhamento') return true;
+          if ((contexto === 'suporte' || contexto === 'cliente_atual' || contexto === 'problema')
+            && (canal.finalidade === 'suporte' || canal.tipo === 'suporte' || canal.tipo === 'relacionamento')) return true;
+          return false;
+        });
+
+      // Se o filtro específico de tipo/contexto não encontrar correspondência exata,
+      // mas houver canais validados da marca consultada, devolve os canais oficiais
+      // validados da marca em vez de retornar lista vazia silenciosa.
+      const filtroRelaxado = filtradosEstritos.length === 0 && canaisValidados.length > 0;
+      const selecionados = filtroRelaxado ? canaisValidados : filtradosEstritos;
+
+      for (const canal of selecionados) {
+        if (canal.telefone && !estado.contatos.some((c) => c.valor === canal.telefone)) {
+          estado.contatos.push({ valor: canal.telefone, marca: canal.marca, tipo: canal.tipo });
+        }
+        if (canal.url && !estado.linksCanais.some((l) => l.url === canal.url)) {
+          estado.linksCanais.push({ url: canal.url, tipo: 'canal', marca: canal.marca });
+        }
+      }
+
+      resultado = {
+        canais: selecionados.map((canal) => ({
           marca: canal.marca, tipo: canal.tipo, rotulo: canal.rotulo, telefone: canal.telefone,
           url: canal.url, finalidade: canal.finalidade, contextos: canal.contextos,
           prioridade: canal.prioridade,
-        }));
+        })),
+        total: selecionados.length,
+        marcaConsultada: marcaEfetiva ?? 'todas',
+        filtroRelaxado,
+        aviso: selecionados.length > 0
+          ? 'utilize exatamente os telefones ou links validados retornados acima; nunca invente outros números'
+          : 'nenhum canal oficial validado encontrado para este contexto; NÃO invente telefone, 0800, WhatsApp ou site; informe que não possui o contato cadastrado e ofereça encaminhamento humano',
+      };
       return resultado;
     }
     if (nome === 'solicitar_intervencao_humana') {
@@ -1090,6 +1332,9 @@ async function executarFerramenta(
     resultado = { erro: erroRegistrado };
     return resultado;
   } finally {
+    if (!erroRegistrado && nome !== 'consultar_visita' && !estado.acoesExecutadas.includes(nome)) {
+      estado.acoesExecutadas.push(nome);
+    }
     estado.ferramentas.push({
       nome, argumentos, resultado, erro: erroRegistrado, duracaoMs: Date.now() - inicio,
     });
@@ -1235,6 +1480,10 @@ export async function processarTurno(
       linksCanais: [],
       contatos: [],
       produtosPermitidos: [],
+      garantiaAutorizada: false,
+      garantiasAutorizadas: [],
+      acoesExecutadas: [],
+      versoesUsadas: new Map(),
       hoje,
     };
     await recalcularAutorizacoes(estado);
@@ -1255,6 +1504,7 @@ export async function processarTurno(
     let correcoes = 0;
     const respostasRejeitadas: Array<{ passo: number; texto: string; problemas: string[] }> = [];
     let promptBlocos: string[] = [];
+    let exemplosTreinamentoIds: string[] = [];
     let continuacao: { saidaAnterior: unknown; resultados: Array<{ chamadaId: string; nome: string; resultado: unknown }> } | null = null;
 
     try {
@@ -1302,7 +1552,7 @@ export async function processarTurno(
       const volumeCartao = extrairVolumeCartao(mensagemSegura);
       const fatosExtraidos = aplicarInferenciaComercial(extracao.fatos, inferencia, inferenciaV3);
       fatosExtraidos.intencaoCompra = intencaoCompra.intencaoCompra;
-      fatosExtraidos.linkSolicitado = intencaoCompra.linkSolicitado;
+      fatosExtraidos.linkSolicitado = intencaoCompra.pedidoContatoOficial ? false : intencaoCompra.linkSolicitado;
       if (volumeCartao.volumeCartaoMensal !== undefined) fatosExtraidos.volumeCartaoMensal = volumeCartao.volumeCartaoMensal;
       if (volumeCartao.faturamentoTotal !== undefined) fatosExtraidos.faturamentoTotal = volumeCartao.faturamentoTotal;
       const mescla = mesclarMemoria(estado.memoria, fatosExtraidos);
@@ -1332,7 +1582,7 @@ export async function processarTurno(
       const permitidasNoTurno = new Set<string>(
         selecionarFerramentas(contextoFerramentas(estado)).map((ferramenta) => ferramenta.name),
       );
-      if (sessao.modo === 'simulado') {
+      if (sessao.modo === 'simulado' && provedor.nome === 'simulado') {
         const planejadas: Array<{ nome: string; argumentos: Record<string, unknown> }> = [
           { nome: 'consultar_regras_comerciais', argumentos: {} },
           { nome: 'consultar_produtos', argumentos: { marca: estado.fatos.marcaInteresse ?? undefined } },
@@ -1351,11 +1601,41 @@ export async function processarTurno(
           });
         }
         if (estado.fatos.cidade) planejadas.push({ nome: 'consultar_canais_oficiais', argumentos: { marca: estado.fatos.marcaInteresse ?? 'stone' } });
+        if (/\b(telefone|numero|0800|whatsapp|contato|suporte|central)\b/i.test(normalizar(mensagemSegura))) {
+          planejadas.push({
+            nome: 'consultar_canais_oficiais',
+            argumentos: {
+              marca: estado.avaliacao.classificacao.perfil === 'ton' || estado.avaliacao.classificacao.perfil === 'stone'
+                ? estado.avaliacao.classificacao.perfil
+                : estado.fatos.marcaInteresse ?? undefined,
+            },
+          });
+        }
         const restantes = Math.max(0, parametros.maxChamadas - estado.ferramentas.length);
         for (const planejada of planejadas.filter((item) => permitidasNoTurno.has(item.nome)).slice(0, restantes)) {
           await executarFerramenta(planejada.nome, planejada.argumentos, estado);
         }
       }
+
+      const marcaParaTreinamento = estado.avaliacao.classificacao.perfil === 'ton'
+        || estado.avaliacao.classificacao.perfil === 'stone'
+        ? estado.avaliacao.classificacao.perfil
+        : (estado.fatos.marcaInteresse === 'ton' || estado.fatos.marcaInteresse === 'stone'
+          ? estado.fatos.marcaInteresse : 'geral');
+      const exemplosAprovados = await treinamentoRepo.buscarRelevantes({
+        mensagemCliente: mensagemSegura,
+        marca: marcaParaTreinamento,
+        fluxo: estado.avaliacao.conjunto === 'v3' ? estado.avaliacao.contextoV3.fluxo : 'geral',
+        limite: 3,
+      });
+      const exemplosTreinamentoPrompt: ExemploTreinamentoPrompt[] = exemplosAprovados.map((ex) => ({
+        id: ex.id,
+        categoria: ex.categoria,
+        mensagemCliente: ex.mensagem_cliente,
+        respostaDesejada: ex.resposta_desejada,
+        explicacao: ex.explicacao,
+      }));
+      exemplosTreinamentoIds = exemplosAprovados.map((ex) => ex.id);
 
       const maxPassos = Math.max(1, parametros.maxTentativas) + Math.max(0, parametros.maxChamadas) + 2;
       for (let passo = 0; passo < maxPassos; passo += 1) {
@@ -1375,6 +1655,7 @@ export async function processarTurno(
           conjunto,
           contextoV3: estado.avaliacao.contextoV3,
           permissoesV3: estado.avaliacao.permissoesV3,
+          exemplosTreinamento: exemplosTreinamentoPrompt,
         }, restricoesDoTurno(estado));
         promptBlocos = prompt.blocos;
         const ferramentasDoTurno = selecionarFerramentas(contextoFerramentas(estado));
@@ -1462,6 +1743,9 @@ export async function processarTurno(
             ? estado.avaliacao.permissoesV3.podeRecomendar
             : podeApresentarOferta(estado),
           produtosPermitidos: estado.produtosPermitidos,
+          garantiaAutorizada: estado.garantiaAutorizada,
+          garantiasAutorizadas: estado.garantiasAutorizadas,
+          acoesExecutadas: estado.acoesExecutadas,
           perguntaIdentidade: perguntaSobreIdentidade(mensagemSegura),
         });
         if (validacao.valido) break;
@@ -1499,6 +1783,7 @@ export async function processarTurno(
         .map((midia) => [String(midia.url), midia]),
     ).values()].slice(0, 3);
     const bloqueios = falha ? [falha] : (validacao.valido ? [] : validacao.problemas);
+    const versoesComerciais = [...estado.versoesUsadas.values()];
     const diagnostico = {
       fatos: estado.fatos,
       avaliacao: resumoAvaliacao(estado.avaliacao),
@@ -1509,6 +1794,8 @@ export async function processarTurno(
         conjunto,
         conjuntoVersao: conjuntoInfo ? `${conjuntoInfo.codigo} v${conjuntoInfo.versao}` : null,
       },
+      versoesComerciais,
+      exemplosTreinamentoIds,
       contextoV3: estado.avaliacao.conjunto === 'v3' ? estado.avaliacao.contextoV3 : null,
       restricoes: estado.avaliacao.conjunto === 'v3'
         ? restricoesV3DoTurno(estado) : estado.avaliacao.contextoIA.restricoes,

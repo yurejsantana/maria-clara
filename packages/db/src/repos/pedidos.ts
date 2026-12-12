@@ -14,6 +14,8 @@ export interface PedidoRow {
   sessao_teste_id: string | null;
   produto_id: string;
   condicao_id: string | null;
+  catalogo_condicao_versao_id?: string | null;
+  snapshot_condicao?: Record<string, unknown> | null;
   status: StatusPedido;
   nome_completo: string;
   cpf_hash: string;
@@ -63,6 +65,8 @@ export async function criarPedidoDireto(dados: {
   sessaoId: string;
   produtoId: string;
   condicaoId: string | null;
+  catalogoCondicaoVersaoId?: string | null;
+  snapshotCondicao?: Record<string, unknown> | null;
   nomeCompleto: string;
   cpf: string;
   cep: string;
@@ -106,14 +110,16 @@ export async function criarPedidoDireto(dados: {
 
     const pedido = await client.query<PedidoRow>(
       `insert into pedidos_diretos (
-         lead_id, sessao_teste_id, produto_id, condicao_id, status, nome_completo,
+         lead_id, sessao_teste_id, produto_id, condicao_id, catalogo_condicao_versao_id, snapshot_condicao, status, nome_completo,
          cpf_hash, cpf_mascarado, endereco, cep, referencia, valor_tabela,
          desconto_percentual, parcelas, total, frete, prazo_min_dias, prazo_max_dias,
          meio_pagamento, idempotency_key, reserva_expira_em, simulado
-       ) values ($1,$2,$3,$4,'rascunho',$5,$6,$7,$8::jsonb,$9,$10,$11,0,$12,$11,$13,$14,$15,$16,$17,$18,$19)
+       ) values ($1,$2,$3,$4,$5,$6::jsonb,'rascunho',$7,$8,$9,$10::jsonb,$11,$12,$13,0,$14,$13,$15,$16,$17,$18,$19,$20,$21)
        returning *`,
       [
         dados.leadId, dados.sessaoId, dados.produtoId, dados.condicaoId,
+        dados.catalogoCondicaoVersaoId ?? null,
+        dados.snapshotCondicao ? JSON.stringify(dados.snapshotCondicao) : null,
         dados.nomeCompleto.slice(0, 200), hashCpf(dados.cpf), mascararCpf(dados.cpf),
         JSON.stringify({ endereco: dados.endereco.slice(0, 500), referencia: dados.referencia?.slice(0, 200) ?? null }),
         dados.cep.replace(/\D/g, '').slice(0, 8), dados.referencia?.slice(0, 200) ?? null,
