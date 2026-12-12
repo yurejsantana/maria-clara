@@ -39,7 +39,7 @@ export const ofertaSchema = z.object({
   valorTabela: z.coerce.number().positive().max(1_000_000),
   descontoPercentual: z.coerce.number().min(0).max(100).default(0),
   parcelasMax: z.coerce.number().int().min(1).max(24).default(12),
-  linkContratacao: z.string().trim().url('Informe um link válido').max(1000).nullable().optional(),
+linkContratacao: z.string().trim().url('Informe um link válido').max(10000).nullable().optional(),
   cupom: z.string().trim().max(40).nullable().optional(),
   vigenciaInicio: dataIso.nullable().optional(),
   vigenciaFim: dataIso.nullable().optional(),
