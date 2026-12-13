@@ -530,7 +530,8 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
   } else if (permissoes.precoPublico) {
     restricoes.push('preço de tabela autorizado para o modelo recomendado ou informado; use consultar_preco_publico e não apresente desconto, oferta ou link sem autorização específica');
   } else if (!permissoes.oferta) {
-    restricoes.push('não informe preço, desconto, taxa ou condição comercial neste turno');
+    restricoes.push('informações gerais sobre produtos, características e benefícios autorizados continuam permitidas; responda diretamente ao que o cliente perguntou antes de retomar a qualificação');
+    restricoes.push('se o cliente pedir preço, desconto ou taxa, diga com naturalidade que não consegue confirmar neste momento e ofereça uma explicação geral ou uma pergunta de qualificação; não repita a mesma recusa');
   }
   if (!permissoes.link) {
     restricoes.push('não envie link de contratação; somente uma ferramenta pode devolver link autorizado');

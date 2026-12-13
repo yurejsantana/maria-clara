@@ -1,10 +1,22 @@
 # Estado do projeto
 
-Atualizado em: 2026-12-12
+Atualizado em: 2026-12-13
 
 ## Fase atual
 
 **Etapa 3.6.0 — consolidação arquitetural, simplificação operacional e preparação para homologação comercial (candidata à homologação comercial real).** Desenvolvida exclusivamente sobre a base oficial do GitHub (`5510dc8`), a versão 3.6.0 unifica o cadastro comercial em um catálogo canônico (`catalogo_condicoes` + `catalogo_condicoes_versoes`), detecta e exige resolução explícita de conflitos entre fontes legadas (`catalogo_conflitos`), unifica todas as ferramentas comerciais da IA, corrige os erros técnicos da 3.5.1 (`marca::text`, equivalência semântica de canais oficiais, busca marca+modelo e links de até 10.000 caracteres preservados integralmente), reforça os validadores determinísticos (telefones `0800`/`0300`/`300x`/`400x`/fixo/celular, garantias não cadastradas e confirmações falsas), reformula a homologação (cliente simulado fiel, auditor contextual, falhas críticas separadas, diagnóstico de inconclusivos, versionamento e reprocessamento somente da auditoria, reexecução direcionada e interrupção por erro sistêmico), adiciona a **Central de Prontidão Comercial** (100% determinística) e o **Modo de Treinamento Comercial** pelo painel, simplifica a navegação administrativa e aprimora o Laboratório estilo WhatsApp. A suíte está em **214/214**, `typecheck` e `build` passam e a interface foi validada no navegador contra mock HTTP fiel à Responses API (41/41 chamadas sem violações de contrato, 0 erros de console). **Nada foi publicado, enviado por WhatsApp ou pago de verdade.** A qualidade comercial com IA real permanece **pendente** na instalação do proprietário por ausência de chave OpenAI autorizada neste ambiente. O V3 segue em rascunho, o 0800 segue inativo e a Etapa 4 continua proibida. Relatório completo em `docs/ENTREGA-ETAPA-3.6.0.md` e guia em `docs/13-guia-3.6.0.md`.
+
+## Entregue na Etapa 3.7
+
+**Escala do auditor.** O prompt enviava a rubrica completa, incluindo `peso` (1,0–1,2), sem declarar a escala; o schema não tinha limites e o parser aceitava valores até 10. O auditor devolveu pesos como notas (0,97; 1,08; 1,2), e a aprovação que exige 8/10 reprovou os 30 cenários mesmo com 27 recomendações de aprovação. A rubrica agora chega sem pesos, a escala 0–10 é explícita no prompt e no schema (`minimum`/`maximum`), o laudo declara `escala` e nota fora do limite invalida o laudo inteiro para retentativa. Laudo 0–1 com recomendação de aprovação é normalizado para 0–10 e registrado em `escalaAplicada`; o mínimo 8 e a exigência de ausência de falha crítica permanecem.
+
+**Bloqueio de respostas.** A validação tratava a palavra "desconto" em "não consigo confirmar desconto" como oferta e substituía a resposta inteira pelo fallback fixo, que se repetia. O bloqueio comercial agora só dispara com valor (`R$`/`%`) ou menção afirmativa a desconto, cupom, promoção ou condição especial; a orientação de correção e as restrições V3 lembram que informações gerais, respostas diretas e perguntas de qualificação continuam permitidas quando a oferta não está liberada.
+
+**Fontes determinísticas.** O verificador só reconhecia telefones e valores retornados por ferramenta na própria conversa; o 0800 ativo/validado e as condições vigentes do catálogo não entravam. `verificarCenario` passou a receber `FontesAutorizadas` (canais ativos/validados e condições vigentes, com parcelas calculadas), a mesma base do atendimento. Valores inventados continuam reprovados; o teste cobre 0800 com e sem fonte e parcela derivada de condição autorizada.
+
+**Cliente simulado.** O prompt agora declara o perfil do cenário e proíbe arredondar ou inventar faturamento/volume; uma guarda determinística detecta número de faturamento divergente dos fatos (inclusive "15 mil" contra R$ 25.000), tenta uma correção e, se necessário, usa a fala correta. O limite `classificacao.limite_stone` está em R$ 10.000 no seed, enquanto os cenários Ton usam R$ 25.000–94.000; por isso os nove cenários Ton de preço/taxa/fechamento ainda são classificados Stone. O ajuste é administrativo: elevar o limite acima do maior faturamento Ton no painel **Configurações → Classificação comercial**; nenhum valor comercial foi inventado ou alterado no código.
+
+**Testes.** `tests/homologacao-3.7.test.ts` cobre escala, normalização, limites, aprovação, fontes de telefone/valor/parcela, fala do cliente e recusa de desconto (9/9). Regressões direcionadas `v35`, `homologacao-determinismo`, `v3-regressao-341`, `validacao-links-342` e `v36-regressao` passam; `typecheck` e `build` passam. Nenhuma homologação com API real foi executada e o V3 continua em rascunho.
 
 ## Entregue na Etapa 3.6.0
 

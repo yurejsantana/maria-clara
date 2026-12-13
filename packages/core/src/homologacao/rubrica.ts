@@ -11,6 +11,8 @@ export interface CompetenciaRubrica {
 export const RUBRICA_V3_5 = {
   versao: '3.6.0',
   notaMinimaComercial: 8,
+  notaMinima: 0,
+  notaMaxima: 10,
   percentualMinimoAprovacao: 90,
   competencias: [
     { id: 'naturalidade', nome: 'naturalidade', peso: 1.2, descricao: 'soa como uma conversa humana e próxima no WhatsApp, sem frases de formulário.', naoAplicavelQuando: 'nunca' },
@@ -49,6 +51,11 @@ export function calcularNotaPonderada(notas: Array<{ competencia: string; nota: 
   for (const competencia of RUBRICA_V3_5.competencias) {
     const nota = mapa.get(competencia.id);
     if (nota === null || nota === undefined) continue;
+    // A nota é uma avaliação de 0 a 10; o peso é aplicado somente aqui.
+    // Qualquer valor fora da escala invalida o cálculo em vez de ser
+    // silenciosamente aceito (o auditor já chegou a devolver 1,2, que é peso).
+    if (typeof nota !== 'number' || !Number.isFinite(nota)
+      || nota < RUBRICA_V3_5.notaMinima || nota > RUBRICA_V3_5.notaMaxima) return null;
     soma += nota * competencia.peso;
     pesos += competencia.peso;
   }

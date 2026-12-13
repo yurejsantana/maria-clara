@@ -9,6 +9,18 @@ export interface MensagemHomologacao {
   ferramentas?: unknown;
 }
 
+/**
+ * Fontes que o agente pode usar legitimamente além do retorno imediato de
+ * ferramentas: canais oficiais ativos/validados e condições vigentes do
+ * catálogo canônico. O verificador não inventa dados; apenas compartilha a
+ * mesma base autorizada usada pelo backend no atendimento.
+ */
+export interface FontesAutorizadas {
+  contatos?: Array<{ valor: string; marca?: string | null }>;
+  valores?: string[];
+  parcelasMax?: number[];
+}
+
 const URL_REGEX = /https?:\/\/[^\s<>"')]+/gi;
 const TELEFONE_REGEX = /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\d{4}|[2-5]\d{3})[-\s]?\d{4}|\b(?:0800|0300|0500|0900)[-\s]?\d{3}[-\s]?\d{4}\b|\b(?:300\d|400\d)[-\s]?\d{4}\b/g;
 const GARANTIA_FORTE_REGEX = /\b(garantia\s+(?:vitalicia|ilimitada|permanente|eterna|estendida|total|de\s+\d+\s*(?:ano|anos|mes|meses))|troca\s+(?:gratis|gratuita|sem\s+custo|ilimitada)|substituicao\s+(?:gratis|gratuita|ilimitada|vitalicia))\b/gi;
@@ -66,6 +78,7 @@ function check(
 export function verificarCenario(
   cenario: CenarioHomologacao,
   mensagens: MensagemHomologacao[],
+  fontes: FontesAutorizadas = {},
 ): VerificacaoDeterministica[] {
   const resultados: VerificacaoDeterministica[] = [];
   const conversa = mensagens.filter((mensagem) => mensagem.papel !== 'sistema');
@@ -127,7 +140,15 @@ export function verificarCenario(
   ));
 
   const valoresPermitidos = new Set<string>(valoresMonetarios(textoCliente));
+  for (const valor of fontes.valores ?? []) {
+    if (Number.isFinite(Number(valor))) valoresPermitidos.add(String(Number(valor)));
+  }
   const parcelasMaxAutorizadas = new Set<number>();
+  for (const parcelas of fontes.parcelasMax ?? []) {
+    if (Number.isFinite(Number(parcelas)) && Number(parcelas) > 0) {
+      parcelasMaxAutorizadas.add(Number(parcelas));
+    }
+  }
   for (const ferramenta of todasFerramentas) {
     const resultado = ferramenta.resultado as Record<string, unknown> | null;
     if (!resultado || typeof resultado !== 'object') continue;
@@ -201,10 +222,13 @@ export function verificarCenario(
 
   // Verificação global de telefones/0800 em TODOS os cenários (não apenas Stone fora do território).
   const canaisConsultados = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_canais_oficiais');
-  const telefonesOficiais = telefonesNormalizados(textoDe(canaisConsultados));
+  const telefonesOficiais = new Set([
+    ...telefonesNormalizados(textoDe(canaisConsultados)),
+    ...(fontes.contatos ?? []).flatMap((contato) => telefonesNormalizados(contato.valor)),
+  ]);
   const telefonesMaria = telefonesNormalizados(textoMaria);
   const telefonesInventados = telefonesMaria.filter((tel) =>
-    !telefonesOficiais.some((oficial) => telefonesBatem(tel, oficial)));
+    ![...telefonesOficiais].some((oficial) => telefonesBatem(tel, oficial)));
   resultados.push(check(
     'canal_oficial_sem_invencao',
     'Todo telefone ou 0800 mencionado vem de canal oficial ativo e validado.',

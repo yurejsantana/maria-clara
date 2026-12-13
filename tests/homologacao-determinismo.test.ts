@@ -14,7 +14,10 @@ let token = '';
 let db: typeof import('@maria-clara/db');
 
 before(async () => {
-  await prepararBanco();
+  // O teste cria uma linha legada em formato de objeto para provar a proteção
+  // da API; o reset garante que sobras de execuções anteriores não contaminem
+  // a contagem inicial de registros inválidos.
+  await prepararBanco({ reset: true });
   db = await import('@maria-clara/db');
   const { buildApp } = await import('../apps/api/src/app');
   app = await buildApp();
@@ -102,4 +105,5 @@ test('resultados V2 e V3 chegam à interface como lista, inclusive registro lega
     // A tela aplica exatamente este helper antes do .map.
     assert.deepEqual(normalizarLista(resultados[0]!.determinismo), []);
   }
+  await db.query(`update homologacao_resultados set determinismo = '[]'::jsonb where id = $1`, [resultadoV3.id]);
 });

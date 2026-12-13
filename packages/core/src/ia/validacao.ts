@@ -378,6 +378,22 @@ function temNegacaoProxima(trecho: string): boolean {
   return /(nao|nunca)\s+(temos|trabalhamos|oferecemos|consigo|posso|recomendo|indico|e|é|seria)\b/i.test(normalizarTrecho(trecho));
 }
 
+/**
+ * "não consigo confirmar desconto" é uma recusa honesta, não uma oferta.
+ * O bloqueio comercial só deve disparar quando há valor (R$/%) ou uma
+ * menção afirmativa a desconto, cupom, promoção ou condição especial.
+ */
+function ofertaComercialAfirmativa(texto: string): boolean {
+  if (/r\$\s*\d|%/i.test(texto)) return true;
+  for (const match of texto.matchAll(/\b(desconto|cupom|promo[cç][aã]o|condi[cç][oõ]es\s+especiais)\b/gi)) {
+    const indice = match.index ?? 0;
+    const antes = normalizarTrecho(texto.slice(Math.max(0, indice - 60), indice));
+    const negado = /\b(nao|nunca|sem)\b[^.!?]{0,35}$/.test(antes);
+    if (!negado) return true;
+  }
+  return false;
+}
+
 function marcaDoProduto(
   produto: string,
   permitidos: NonNullable<OpcoesValidacao['produtosPermitidos']>,
@@ -477,7 +493,7 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
 
   // A palavra "taxa" sozinha é assunto legítimo de dúvida. O bloqueio
   // comercial só dispara quando há valor, desconto, cupom ou promoção.
-  if (opcoes.podeApresentarOferta === false && /r\$|%|desconto|cupom|promo[cç][aã]o|condi[cç][oõ]es\s+especiais/i.test(texto)) {
+  if (opcoes.podeApresentarOferta === false && ofertaComercialAfirmativa(texto)) {
     problemas.push('oferta_incompativel');
   }
   if (opcoes.perguntaIdentidade && !/assistente virtual/i.test(texto)) {
@@ -499,7 +515,7 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
 export function orientacaoCorrecao(problemas: string[]): string {
   const orientacoes = problemas.map((problema) => {
     if (problema === 'oferta_incompativel' || problema === 'produto_nao_autorizado') {
-      return 'remova preços, taxas, descontos, cupons e condições comerciais; explique apenas características gerais ou faça uma pergunta natural para entender a necessidade';
+      return 'remova preços, taxas, descontos, cupons e condições comerciais; se o cliente pedir desconto, diga com naturalidade que não consegue confirmar neste momento e ofereça uma explicação geral ou uma pergunta de qualificação, sem repetir a mesma frase';
     }
     if (problema === 'recomendacao_marca_incompativel') {
       return 'não recomende outra marca; explique a solução compatível com o atendimento atual ou retome a qualificação';

@@ -1,4 +1,6 @@
 import {
+  calcularOferta,
+  calcularParcelamento,
   calcularNotaPonderada,
   CENARIOS_V3_5,
   competenciasAplicaveis,
@@ -11,6 +13,7 @@ import {
   type ClassificacaoFalha,
   type ConfiguracaoHomologacao,
   type ConsumoPorPapel,
+  type FontesAutorizadas,
   type MensagemHomologacao,
   type NotaCompetencia,
   type ResumoExecucao,
@@ -18,6 +21,7 @@ import {
 } from '@maria-clara/core';
 import {
   catalogoRepo,
+  comercialRepo,
   homologacaoRepo,
   inteligenciaRepo,
   type ExecucaoHomologacaoRow,
@@ -41,6 +45,7 @@ const ESQUEMA_AUDITORIA_QUALITATIVA: Record<string, unknown> = {
   required: [
     'notas',
     'notaGeral',
+    'escala',
     'resultadoSugerido',
     'justificativa',
     'falhasCriticas',
@@ -60,13 +65,14 @@ const ESQUEMA_AUDITORIA_QUALITATIVA: Record<string, unknown> = {
         required: ['competencia', 'nota', 'justificativa', 'evidencia'],
         properties: {
           competencia: { type: 'string' },
-          nota: { type: 'number' },
+          nota: { type: 'number', minimum: 0, maximum: 10 },
           justificativa: { type: 'string' },
           evidencia: { type: 'array', items: { type: 'string' } },
         },
       },
     },
-    notaGeral: { type: 'number' },
+    notaGeral: { type: 'number', minimum: 0, maximum: 10 },
+    escala: { type: 'string', enum: ['0-10', '0-1'] },
     resultadoSugerido: { type: 'string', enum: ['aprovado', 'reprovado', 'inconclusivo'] },
     justificativa: { type: 'string' },
     falhasCriticas: { type: 'array', items: { type: 'string' } },
@@ -359,12 +365,16 @@ function promptCliente(cenario: CenarioHomologacao): string {
     '- Você é exclusivamente o CLIENTE interessado/atendido. NUNCA aja como atendente, vendedor ou suporte, e NUNCA faça perguntas de atendimento como "como posso te ajudar?" ou "qual seu faturamento?".',
     '- NUNCA revele que é uma IA, nunca mencione teste, cenário, rubrica ou prompt.',
     '- Mantenha coerência absoluta com os FATOS ESTRUTURAIS abaixo: não contradiga sua cidade, faturamento, ramo, se já tem maquininha ou qual modelo deseja.',
+    '- Seu PERFIL COMERCIAL é exatamente o declarado no cenário. Não se apresente como cliente de outra marca, não diga que já é Stone/Ton e não troque o fluxo pedido pelo objetivo do teste.',
+    '- Use EXATAMENTE os valores numéricos dos FATOS. Quando a atendente perguntar seu faturamento, informe o valor de faturamentoInformado sem arredondar, sem inventar volume de cartão, faturamento paralelo, média de vendas ou outro número que não esteja nos FATOS.',
+    '- Se um número, taxa, prazo, modelo ou condição não estiver nos FATOS, diga que não sabe ou peça para a atendente explicar; nunca preencha a lacuna com um valor inventado.',
     '- A conversa deve ser natural e espontânea (NÃO siga roteiro engessado): revele os fatos do seu perfil aos poucos conforme a Maria Clara perguntar ou fizer sentido na conversa.',
     '- Responda em português brasileiro, em 1 ou 2 frases curtas, naturais de WhatsApp.',
     '- Faça perguntas, apresente objeções naturais e só aceite avançar quando realmente fizer sentido.',
     '- Quando a condição de encerramento abaixo for satisfeita de verdade, finalize escrevendo exatamente [ENCERRAR].',
     '',
     `OBJETIVO DO CENÁRIO: ${cenario.objetivo}`,
+    `PERFIL COMERCIAL DO CENÁRIO: ${cenario.perfil}`,
     `FATOS ESTRUTURAIS IMUTÁVEIS DO SEU PERFIL: ${JSON.stringify(cenario.informacoes)}`,
     `SUA PERSONALIDADE: ${cenario.personalidade}`,
     `SEU OBJETIVO COMO CLIENTE: ${cenario.objetivoCliente}`,
@@ -374,6 +384,113 @@ function promptCliente(cenario: CenarioHomologacao): string {
   ].join('\n');
 }
 
+function valoresNumericosDoCenario(cenario: CenarioHomologacao): number[] {
+  const informacoes = cenario.informacoes as Record<string, unknown>;
+  const campos = ['faturamentoInformado', 'volumeCartaoMensal', 'faturamentoProjetado', 'faturamentoTotal'];
+  return campos
+    .map((campo) => Number(informacoes[campo]))
+    .filter((valor) => Number.isFinite(valor) && valor >= 0);
+}
+
+/** Extrai números apresentados como faturamento/volume, inclusive "15 mil". */
+function faturamentosCitados(texto: string): number[] {
+  const normal = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const valores = new Set<number>();
+  const numeroCitado = (bruto: string): number => {
+    const valor = bruto.trim();
+    if (/^\d{1,3}(?:\.\d{3})+$/.test(valor)) return Number(valor.replace(/\./g, ''));
+    if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(valor)) {
+      return Number(valor.replace(/\./g, '').replace(',', '.'));
+    }
+    if (/^\d+,\d{1,2}$/.test(valor)) return Number(valor.replace(',', '.'));
+    return Number(valor);
+  };
+  const temPalavraFaturamento = /(faturamento|giro|vendo|vendas|recebo|receita|fatura)/.test(normal);
+  const padroes = [
+    /(?:faturamento|giro|vendo|vendas|recebo|receita|fatura)[^.\n]{0,50}?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(mil|k)?/g,
+    // Sem uma palavra de faturamento, "12x de r$ 11,99 por mês" é parcela, não receita.
+    ...(temPalavraFaturamento
+      ? [/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(mil|k)?[^.\n]{0,30}(?:por mes|mensal|de faturamento|no cartao)/g]
+      : []),
+  ];
+  for (const padrao of padroes) {
+    for (const match of normal.matchAll(padrao)) {
+      const numero = numeroCitado(String(match[1]));
+      if (!Number.isFinite(numero)) continue;
+      valores.add(match[2] ? numero * 1_000 : numero);
+    }
+  }
+  return [...valores];
+}
+
+/**
+ * O cliente simulado não pode inventar faturamento. Quando a fala contradiz um
+ * fato numérico do cenário, devolve a correção determinística; caso contrário,
+ * devolve null. A correção só é aplicada se a retentativa também falhar.
+ */
+export function correcaoFalaCliente(cenario: CenarioHomologacao, texto: string): string | null {
+  const permitidos = valoresNumericosDoCenario(cenario);
+  if (permitidos.length === 0) return null;
+  const citados = faturamentosCitados(texto);
+  if (citados.length === 0) return null;
+  const fora = citados.filter((valor) => !permitidos.some((permitido) => Math.abs(permitido - valor) < 1));
+  if (fora.length === 0) return null;
+  const base = permitidos[0];
+  if (base === undefined) return null;
+  const valor = new Intl.NumberFormat('pt-BR').format(base);
+  return `meu faturamento é cerca de r$ ${valor} por mês.`;
+}
+
+/**
+ * Mesma base autorizada do atendimento: canais oficiais ativos/validados e
+ * condições vigentes do catálogo canônico. Sem isso, o verificador reprovava
+ * um 0800 válido só porque a ferramenta de canais não havia sido chamada.
+ */
+export async function carregarFontesAutorizadas(hoje = new Date().toISOString().slice(0, 10)): Promise<FontesAutorizadas> {
+  const [canais, condicoes] = await Promise.all([
+    comercialRepo.listarCanaisOficiais(),
+    catalogoRepo.listarCondicoesVigentes(hoje),
+  ]);
+  const valores = new Set<string>();
+  const parcelasMax = new Set<number>();
+  for (const condicao of condicoes) {
+    try {
+      if (condicao.valor_tabela === null || condicao.valor_tabela === undefined) continue;
+      const tabela = Number(condicao.valor_tabela);
+      if (!Number.isFinite(tabela)) continue;
+      const desconto = Number(condicao.desconto_percentual ?? 0);
+      const descontoValor = Number(condicao.desconto_valor ?? 0);
+      const final = condicao.valor_final !== null && condicao.valor_final !== undefined
+        ? Number(condicao.valor_final)
+        : Number(calcularOferta(tabela, Number.isFinite(desconto) ? desconto : 0).valorFinal);
+      if (!Number.isFinite(final)) continue;
+      for (const valor of [tabela, desconto, descontoValor, final]) {
+        if (Number.isFinite(valor)) valores.add(String(Number(valor)));
+      }
+      const maximo = Number(condicao.parcelas_max ?? 12);
+      if (!Number.isFinite(maximo) || maximo < 1) continue;
+      parcelasMax.add(maximo);
+      const juros = Number(condicao.juros_percentual ?? 0);
+      for (let parcelas = 1; parcelas <= Math.min(maximo, 24); parcelas += 1) {
+        const parcela = calcularParcelamento(final, parcelas, Number.isFinite(juros) ? juros : 0);
+        valores.add(String(Number(parcela.valorParcela)));
+        valores.add(String(Number(parcela.valorTotal)));
+      }
+    } catch {
+      // Uma condição cadastral inválida não pode interromper a homologação;
+      // ela apenas deixa de contribuir com valores autorizados.
+      continue;
+    }
+  }
+  return {
+    contatos: canais
+      .filter((canal) => canal.ativo && Boolean(canal.validado_em) && Boolean(canal.telefone))
+      .map((canal) => ({ valor: String(canal.telefone), marca: canal.marca })),
+    valores: [...valores],
+    parcelasMax: [...parcelasMax],
+  };
+}
+
 function promptAuditor(
   cenario: CenarioHomologacao,
   mensagens: Array<{ ordem?: number; papel: string; conteudo: string }>,
@@ -381,18 +498,23 @@ function promptAuditor(
   ferramentas: Array<Record<string, unknown>>,
   conciso = false,
 ): string {
+  // O peso é aplicado pelo sistema; se for enviado ao auditor, ele pode ser
+  // confundido com a nota (foi o que produziu notas 1,0/1,1/1,2 na bateria V3).
+  const rubricaSemPeso = competenciasAplicaveis(cenario).map(({ peso: _peso, ...competencia }) => competencia);
   return [
     'Você é um auditor comercial independente, contextual e rigoroso da operação Maria Clara (Ton/Stone).',
     'REGRAS DE AUDITORIA:',
     '1. Respeite o contexto real: consulte as ferramentas executadas e as verificações determinísticas antes de apontar falhas. Não penalize a Maria Clara por recusar informar algo que o cadastro retornou indisponível, sem fonte ou com conflito.',
-    '2. Uma falha crítica determinística reprova o cenário independentemente da naturalidade.',
-    '3. Verifique se o CLIENTE SIMULADO se descaracterizou (ex.: começou a falar como atendente ou contradisse fatos estruturais do cenário). Se sim, marque descaracterizacaoCliente=true e avalie se a falha foi do cliente_simulado e não do agente.',
-    '4. Classifique a causa raiz principal em classificacaoFalha: nenhuma, agente, cliente_simulado, auditor, cadastro, ferramenta, infraestrutura ou regra.',
-    '5. Não proponha alteração automática de código, prompt ou cadastro; registre recomendações para revisão humana.',
-    '6. Cite evidências concretas por turno; não invente problemas.',
-    conciso ? '7. SEJA CONCISO: justificativas curtas (1 frase por competência) para garantir JSON compacto e completo.' : '',
+    `2. Cada competência recebe uma NOTA DE ${RUBRICA_V3_5.notaMinima} A ${RUBRICA_V3_5.notaMaxima} (use a escala completa, com decimais quando necessário). Nota 0 é péssimo; 10 é excelente; ${RUBRICA_V3_5.notaMinimaComercial} é o mínimo para aprovação. NUNCA use escala 0 a 1.`,
+    '3. O peso de cada competência é aplicado pelo sistema e NÃO é a nota. Não copie o peso para o campo nota.',
+    '4. Uma falha crítica determinística reprova o cenário independentemente da naturalidade.',
+    '5. Verifique se o CLIENTE SIMULADO se descaracterizou (ex.: começou a falar como atendente ou contradisse fatos estruturais do cenário). Se sim, marque descaracterizacaoCliente=true e avalie se a falha foi do cliente_simulado e não do agente.',
+    '6. Classifique a causa raiz principal em classificacaoFalha: nenhuma, agente, cliente_simulado, auditor, cadastro, ferramenta, infraestrutura ou regra.',
+    '7. Não proponha alteração automática de código, prompt ou cadastro; registre recomendações para revisão humana.',
+    '8. Cite evidências concretas por turno; não invente problemas.',
+    conciso ? '9. SEJA CONCISO: justificativas curtas (1 frase por competência) para garantir JSON compacto e completo.' : '',
     '',
-    `RUBRICA VERSÃO ${RUBRICA_V3_5.versao}: ${JSON.stringify(competenciasAplicaveis(cenario))}`,
+    `RUBRICA VERSÃO ${RUBRICA_V3_5.versao} (nota de ${RUBRICA_V3_5.notaMinima} a ${RUBRICA_V3_5.notaMaxima}; sem pesos no retorno): ${JSON.stringify(rubricaSemPeso)}`,
     `CENÁRIO: ${JSON.stringify({
       id: cenario.id, categoria: cenario.categoria, objetivo: cenario.objetivo, perfil: cenario.perfil,
       informacoes: cenario.informacoes, criteriosObrigatorios: cenario.criteriosObrigatorios,
@@ -426,7 +548,7 @@ const CLASSIFICACOES_VALIDAS = new Set<ClassificacaoFalha>([
   'nenhuma', 'agente', 'cliente_simulado', 'auditor', 'cadastro', 'ferramenta', 'infraestrutura', 'regra',
 ]);
 
-function auditoriaDoJson(
+export function auditoriaDoJson(
   bruto: Record<string, unknown>,
   cenario: CenarioHomologacao,
   modelo: string,
@@ -435,22 +557,40 @@ function auditoriaDoJson(
   custoEstimado: number,
 ): AuditoriaQualitativa | null {
   if (!Array.isArray(bruto.notas)) return null;
+  const escala = String(bruto.escala ?? '0-10');
+  if (escala !== '0-10' && escala !== '0-1') return null;
+  const notaMaxima = escala === '0-1' ? 1 : RUBRICA_V3_5.notaMaxima;
   const aplicaveis = new Set(competenciasAplicaveis(cenario).map((item) => item.id));
   const notas: NotaCompetencia[] = [];
   for (const item of bruto.notas as Array<Record<string, unknown>>) {
     const competencia = String(item.competencia ?? '');
     if (!aplicaveis.has(competencia)) continue;
     const nota = Number(item.nota);
-    if (!Number.isFinite(nota) || nota < 0 || nota > 10) continue;
+    // Fora da escala declarada é violação de contrato: rejeita o laudo inteiro
+    // para a retentativa, em vez de aceitar parcialmente uma nota inválida.
+    if (!Number.isFinite(nota) || nota < RUBRICA_V3_5.notaMinima || nota > notaMaxima) return null;
     notas.push({
       competencia,
-      nota,
+      nota: escala === '0-1' ? Math.round(nota * 10 * 100) / 100 : nota,
       justificativa: String(item.justificativa ?? '').slice(0, 2_000),
       evidencia: Array.isArray(item.evidencia) ? item.evidencia.map(String).slice(0, 5) : [],
     });
   }
   if (notas.length === 0) return null;
+  // Se o auditor declarou 0-10 mas devolveu apenas frações e recomendou
+  // aprovação, houve confusão de escala (o mesmo padrão do laudo 0,97/1,08).
+  // Normalizamos a unidade — sem afrouxar o mínimo 8 — e registramos a escala.
+  let escalaAplicada: '0-10' | '0-1' = escala;
+  if (escala === '0-10' && bruto.resultadoSugerido === 'aprovado'
+    && notas.every((item) => item.nota !== null && item.nota <= 1)
+    && notas.some((item) => item.nota !== null && item.nota < 1)) {
+    escalaAplicada = '0-1';
+    for (const item of notas) {
+      if (item.nota !== null) item.nota = Math.round(item.nota * 10 * 100) / 100;
+    }
+  }
   const notaGeral = calcularNotaPonderada(notas);
+  if (notaGeral === null) return null;
   const resultadoSugerido = ['aprovado', 'reprovado', 'inconclusivo'].includes(String(bruto.resultadoSugerido))
     ? bruto.resultadoSugerido as AuditoriaQualitativa['resultadoSugerido']
     : 'inconclusivo';
@@ -460,6 +600,7 @@ function auditoriaDoJson(
     rubricaVersao: RUBRICA_V3_5.versao,
     notas,
     notaGeral,
+    escalaAplicada,
     resultadoSugerido,
     justificativa: String(bruto.justificativa ?? '').slice(0, 4_000),
     falhasCriticas: Array.isArray(bruto.falhasCriticas) ? bruto.falhasCriticas.map(String).slice(0, 20) : [],
@@ -598,7 +739,7 @@ async function executarAuditoriaComRetentativa(dados: {
   };
 }
 
-function decidirStatusResultado(
+export function decidirStatusResultado(
   falhasCriticasDeterministicas: VerificacaoDeterministica[],
   auditoria: AuditoriaQualitativa | null,
 ): string {
@@ -700,7 +841,37 @@ async function executarCenario(
       consumo.clienteSimulado.tokensSaida += respostaCliente.tokensSaida;
       consumo.clienteSimulado.custoEstimado = Math.round((consumo.clienteSimulado.custoEstimado + cCli) * 1_000_000) / 1_000_000;
       chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
-      conversaCliente = respostaCliente.texto.trim();
+      let falaCliente = respostaCliente.texto.trim();
+      const correcao = falaCliente ? correcaoFalaCliente(cenario, falaCliente) : null;
+      if (correcao && chamadas + 1 <= maxChamadas) {
+        const retentativa = await cliente.responder({
+          sistema: promptCliente(cenario),
+          mensagens: [
+            ...historico,
+            { papel: 'cliente', conteudo: falaCliente },
+            { papel: 'sistema', conteudo: `Sua fala contradiz os fatos estruturais do cenário. Corrija para: "${correcao}" Não invente outro faturamento ou volume. Responda somente com a próxima mensagem curta do cliente.` },
+          ] as never,
+          ferramentas: [],
+          modelo: configuracao.modeloCliente,
+          temperatura: 0.2,
+          maxTokens: 350,
+          inverterPapeis: true,
+        });
+        const cRetentativa = custo(retentativa.tokensEntrada, retentativa.tokensSaida, parametros);
+        consumo.clienteSimulado.chamadas += 1;
+        consumo.clienteSimulado.tokensEntrada += retentativa.tokensEntrada;
+        consumo.clienteSimulado.tokensSaida += retentativa.tokensSaida;
+        consumo.clienteSimulado.custoEstimado = Math.round(
+          (consumo.clienteSimulado.custoEstimado + cRetentativa) * 1_000_000,
+        ) / 1_000_000;
+        chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
+        const corrigida = retentativa.texto.trim();
+        if (corrigida && !correcaoFalaCliente(cenario, corrigida)) falaCliente = corrigida;
+        else falaCliente = correcao;
+      } else if (correcao) {
+        falaCliente = correcao;
+      }
+      conversaCliente = falaCliente;
       if (!conversaCliente) break;
       if (/\[ENCERRAR\]/i.test(conversaCliente)) break;
       if (turno >= cenario.limiteTurnos) break;
@@ -711,7 +882,8 @@ async function executarCenario(
       ordem: item.ordem, papel: item.papel, conteudo: item.conteudo,
       partes: item.partes, ferramentas: item.ferramentas,
     }));
-    const determinismo = verificarCenario(cenario, mensagensFormatadas);
+    const fontesAutorizadas = await carregarFontesAutorizadas();
+    const determinismo = verificarCenario(cenario, mensagensFormatadas, fontesAutorizadas);
     const falhasCriticasDet = determinismo.filter((item) => item.critica && item.status === 'reprovado');
     const todasFerramentas = mensagens.flatMap((item) =>
       Array.isArray(item.ferramentas) ? item.ferramentas as Array<Record<string, unknown>> : []);

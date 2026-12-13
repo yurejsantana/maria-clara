@@ -66,6 +66,8 @@ export interface AuditoriaQualitativa {
   rubricaVersao: string;
   notas: NotaCompetencia[];
   notaGeral: number | null;
+  /** Escala efetivamente aplicada; "0-1" indica normalização para 0-10. */
+  escalaAplicada?: '0-10' | '0-1';
   resultadoSugerido: 'aprovado' | 'reprovado' | 'inconclusivo';
   justificativa: string;
   falhasCriticas: string[];
