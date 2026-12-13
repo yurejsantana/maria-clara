@@ -30,7 +30,11 @@ export interface FiltrosTaxa {
 }
 
 const COLUNAS = `id, plano, bandeira, prazo, modalidade, parcelas, faixa_id, periodo,
-  percentual, vigencia_inicio, vigencia_fim, promocao_inicio, promocao_fim,
+  percentual,
+  to_char(vigencia_inicio, 'YYYY-MM-DD') as vigencia_inicio,
+  to_char(vigencia_fim, 'YYYY-MM-DD') as vigencia_fim,
+  to_char(promocao_inicio, 'YYYY-MM-DD') as promocao_inicio,
+  to_char(promocao_fim, 'YYYY-MM-DD') as promocao_fim,
   fonte, regulamento_id, estado, ativo, criado_em`;
 
 export class TaxaSobrepostaError extends Error {
