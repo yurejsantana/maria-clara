@@ -159,10 +159,19 @@ export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
     const [resultados, categorias] = await Promise.all([
       homologacaoRepo.listarResultados(id), homologacaoRepo.resumoPorCategoria(id),
     ]);
+    // jsonb legado pode trazer determinismo/conversa/ferramentas como objeto.
+    // A tela espera listas; normalizamos na borda sem alterar o histórico gravado.
+    const resultadosNormalizados = resultados.map((resultado) => ({
+      ...resultado,
+      conversa: Array.isArray(resultado.conversa) ? resultado.conversa : [],
+      ferramentas: Array.isArray(resultado.ferramentas) ? resultado.ferramentas : [],
+      determinismo: Array.isArray(resultado.determinismo) ? resultado.determinismo : [],
+    }));
     const competencias = new Map<string, { soma: number; quantidade: number }>();
-    for (const resultado of resultados) {
+    for (const resultado of resultadosNormalizados) {
       const auditoria = resultado.auditoria as { notas?: Array<{ competencia: string; nota: number }> } | null;
-      for (const nota of auditoria?.notas ?? []) {
+      const notas = Array.isArray(auditoria?.notas) ? auditoria.notas : [];
+      for (const nota of notas) {
         if (!Number.isFinite(nota.nota)) continue;
         const atual = competencias.get(nota.competencia) ?? { soma: 0, quantidade: 0 };
         atual.soma += nota.nota;
@@ -171,7 +180,7 @@ export async function rotasHomologacao(app: FastifyInstance): Promise<void> {
       }
     }
     return {
-      execucao, resultados, categorias,
+      execucao, resultados: resultadosNormalizados, categorias,
       competencias: [...competencias.entries()].map(([competencia, valor]) => ({
         competencia, notaMedia: Math.round((valor.soma / valor.quantidade) * 100) / 100, avaliacoes: valor.quantidade,
       })).sort((a, b) => b.notaMedia - a.notaMedia),

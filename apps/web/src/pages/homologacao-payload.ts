@@ -15,6 +15,15 @@ export interface FormularioHomologacao {
 }
 
 /**
+ * Normaliza listas vindas da API. O banco já usa jsonb array para conversa,
+ * ferramentas e determinismo, mas registros antigos/parciais podem chegar como
+ * objeto (`{}`) ou outro formato; a tela nunca deve chamar `.map` nesse caso.
+ */
+export function normalizarLista<T>(valor: unknown): T[] {
+  return Array.isArray(valor) ? (valor as T[]) : [];
+}
+
+/**
  * Payload aceito por POST /api/v1/homologacao/execucoes.
  *
  * O schema da API é estrito: a chave `categoria` (singular) nunca deve ser

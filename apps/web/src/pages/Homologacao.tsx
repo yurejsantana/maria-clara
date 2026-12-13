@@ -23,6 +23,7 @@ import { Alerta, Botao, Campo, entrada, Vazio } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import {
   montarPayloadHomologacao,
+  normalizarLista,
   validarFormularioHomologacao,
   type FormularioHomologacao,
 } from './homologacao-payload';
@@ -411,7 +412,7 @@ export function Homologacao() {
 
   function abrirTreinamentoDaMensagem(indice: number) {
     if (!resultado) return;
-    const msgs = resultado.conversa ?? [];
+    const msgs = normalizarLista<MensagemHomolog>(resultado.conversa);
     const atual = msgs[indice];
     let clienteAnterior = '';
     for (let i = indice - 1; i >= 0; i -= 1) {
@@ -896,7 +897,7 @@ export function Homologacao() {
                       <Botao
                         variante="secundario"
                         onClick={() => void reprocessarAuditoriaUnica(resultado.id)}
-                        disabled={ocupado || !resultado.conversa?.length}
+                        disabled={ocupado || normalizarLista<MensagemHomolog>(resultado.conversa).length === 0}
                       >
                         <RefreshCw size={13} /> Reprocessar somente auditoria
                       </Botao>
@@ -922,7 +923,7 @@ export function Homologacao() {
                     <div className="rounded-xl bg-[#efeae2] p-3">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Conversa (clique em "Ensinar" em qualquer resposta da Maria Clara)</p>
                       <div className="mt-2 max-h-[480px] space-y-2 overflow-y-auto">
-                        {(resultado.conversa ?? []).map((mensagem, indice) => (
+                        {normalizarLista<MensagemHomolog>(resultado.conversa).map((mensagem, indice) => (
                           <div key={indice} className={`flex ${mensagem.papel === 'cliente' ? 'justify-end' : 'justify-start'}`}>
                             <div className="max-w-[88%] space-y-1">
                               {(mensagem.partes?.length ? mensagem.partes : [mensagem.conteudo ?? mensagem.texto ?? '']).map((parte, parteIndice) => (
@@ -948,7 +949,7 @@ export function Homologacao() {
                             </div>
                           </div>
                         ))}
-                        {(resultado.conversa ?? []).length === 0 && <p className="text-xs text-slate-500">Conversa ainda não registrada.</p>}
+                        {normalizarLista<MensagemHomolog>(resultado.conversa).length === 0 && <p className="text-xs text-slate-500">Conversa ainda não registrada.</p>}
                       </div>
                     </div>
 
@@ -956,7 +957,7 @@ export function Homologacao() {
                       <div className="rounded-xl bg-slate-50 p-3">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Verificações determinísticas</p>
                         <div className="mt-2 space-y-1">
-                          {(resultado.determinismo ?? []).map((item) => (
+                          {normalizarLista<Verificacao>(resultado.determinismo).map((item) => (
                             <div key={item.id} className="flex items-start gap-1.5 text-[11px]">
                               {item.status === 'aprovado' ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-600" /> : <XCircle size={13} className="mt-0.5 shrink-0 text-red-600" />}
                               <div>
@@ -965,7 +966,7 @@ export function Homologacao() {
                               </div>
                             </div>
                           ))}
-                          {(resultado.determinismo ?? []).length === 0 && <p className="text-xs text-slate-500">Sem verificações registradas.</p>}
+                          {normalizarLista<Verificacao>(resultado.determinismo).length === 0 && <p className="text-xs text-slate-500">Sem verificações registradas.</p>}
                         </div>
                       </div>
 
@@ -977,21 +978,21 @@ export function Homologacao() {
                           </div>
                           <p className="mt-1 text-[11px] text-violet-800">{resultado.auditoria.justificativa}</p>
                           <div className="mt-2 space-y-1">
-                            {(resultado.auditoria.notas ?? []).map((nota) => (
+                            {normalizarLista<NonNullable<Auditoria['notas']>[number]>(resultado.auditoria.notas).map((nota) => (
                               <div key={nota.competencia} className="text-[11px]">
                                 <span className="font-medium">{nota.competencia}: {nota.nota}</span>{' '}
                                 <span className="text-slate-600">{nota.justificativa}</span>
                               </div>
                             ))}
                           </div>
-                          {(resultado.auditoria.falhasCriticas ?? []).length > 0 && (
+                          {normalizarLista<string>(resultado.auditoria.falhasCriticas).length > 0 && (
                             <p className="mt-2 text-[11px] font-semibold text-red-700">
-                              Falhas críticas (auditor): {resultado.auditoria.falhasCriticas?.join('; ')}
+                              Falhas críticas (auditor): {normalizarLista<string>(resultado.auditoria.falhasCriticas).join('; ')}
                             </p>
                           )}
-                          {(resultado.auditoria.recomendacoes ?? []).length > 0 && (
+                          {normalizarLista<string>(resultado.auditoria.recomendacoes).length > 0 && (
                             <p className="mt-1 text-[11px] text-violet-800">
-                              Recomendações: {resultado.auditoria.recomendacoes?.join('; ')}
+                              Recomendações: {normalizarLista<string>(resultado.auditoria.recomendacoes).join('; ')}
                             </p>
                           )}
                           <p className="mt-1 text-[10px] text-violet-700">
@@ -1033,10 +1034,10 @@ export function Homologacao() {
 
                       <details className="rounded-xl bg-slate-50 p-3 text-xs">
                         <summary className="cursor-pointer font-semibold text-slate-700">
-                          <ShieldCheck size={13} className="mr-1 inline" /> Ferramentas e diagnóstico ({resultado.ferramentas?.length ?? 0})
+                          <ShieldCheck size={13} className="mr-1 inline" /> Ferramentas e diagnóstico ({normalizarLista<Ferramenta>(resultado.ferramentas).length})
                         </summary>
                         <div className="mt-2 space-y-1">
-                          {(resultado.ferramentas ?? []).map((ferramenta, indice) => (
+                          {normalizarLista<Ferramenta>(resultado.ferramentas).map((ferramenta, indice) => (
                             <details key={indice} className="rounded-lg bg-white p-2 text-[10px]">
                               <summary className="cursor-pointer font-medium">{ferramenta.nome ?? 'ferramenta'}{ferramenta.erro ? ' · erro' : ''}</summary>
                               <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap">{JSON.stringify(ferramenta.argumentos ?? null, null, 2)}</pre>

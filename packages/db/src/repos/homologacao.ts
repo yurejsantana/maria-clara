@@ -156,8 +156,8 @@ export async function criarResultado(dados: {
   status?: string;
 }): Promise<ResultadoHomologacaoRow> {
   const { rows } = await query<ResultadoHomologacaoRow>(
-    `insert into homologacao_resultados (execucao_id, cenario_id, categoria, repeticao, status)
-     values ($1, $2, $3, $4, $5)
+    `insert into homologacao_resultados (execucao_id, cenario_id, categoria, repeticao, status, determinismo)
+     values ($1, $2, $3, $4, $5, '[]'::jsonb)
      on conflict (execucao_id, cenario_id, repeticao) do update set status = excluded.status
      returning *`,
     [dados.execucaoId, dados.cenarioId, dados.categoria, dados.repeticao, dados.status ?? 'pendente'],
@@ -202,7 +202,9 @@ export async function atualizarResultado(id: string, dados: {
       id, dados.status, dados.nota ?? null, dados.aprovado ?? null,
       dados.conversa !== undefined ? JSON.stringify(dados.conversa) : null,
       dados.ferramentas !== undefined ? JSON.stringify(dados.ferramentas) : null,
-      dados.determinismo !== undefined ? JSON.stringify(dados.determinismo) : null,
+      dados.determinismo !== undefined
+        ? JSON.stringify(Array.isArray(dados.determinismo) ? dados.determinismo : [])
+        : null,
       dados.auditoria !== undefined ? JSON.stringify(dados.auditoria) : null,
       dados.diagnostico !== undefined ? JSON.stringify(dados.diagnostico) : null,
       dados.auditoriaVersao ?? null,
@@ -247,7 +249,8 @@ export async function registrarAuditoriaVersao(dados: {
      ) returning *`,
     [
       dados.resultadoId, versao, dados.status, dados.nota, dados.aprovado,
-      JSON.stringify(dados.determinismo ?? {}), JSON.stringify(dados.auditoria ?? {}),
+      JSON.stringify(Array.isArray(dados.determinismo) ? dados.determinismo : []),
+      JSON.stringify(dados.auditoria ?? {}),
       dados.auditoriaBruta ?? null, dados.motivoInconclusao ?? null,
       dados.classificacaoFalha ?? null, dados.modeloAuditor ?? null,
       dados.tokensEntrada ?? 0, dados.tokensSaida ?? 0, dados.custoEstimado ?? 0,
