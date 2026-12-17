@@ -1,3 +1,4 @@
+import { dataParaInput, hojeComercialWeb } from '../lib/datas';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Calculator, Check, Download, Pencil, Plus, Upload } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
@@ -42,7 +43,7 @@ const ROTULOS: Record<string, string> = {
   pos_promocional: 'pós-promocional',
 };
 
-const taxaInicial = {
+const taxaInicial = () => ({
   plano: 'Ton Mega+',
   bandeira: 'visa_mastercard',
   prazo: 'um_dia_util',
@@ -51,13 +52,13 @@ const taxaInicial = {
   faixaId: '',
   periodo: 'promocional',
   percentual: 0,
-  vigenciaInicio: new Date().toISOString().slice(0, 10),
+  vigenciaInicio: hojeComercialWeb(),
   vigenciaFim: '',
   promocaoInicio: '',
   promocaoFim: '',
   fonte: '',
   estado: 'rascunho',
-};
+});
 
 const formatarData = new Intl.DateTimeFormat('pt-BR');
 
@@ -137,14 +138,14 @@ export function Taxas() {
             faixaId: taxa.faixaId ?? '',
             periodo: taxa.periodo,
             percentual: Number(taxa.percentual),
-            vigenciaInicio: taxa.vigenciaInicio,
-            vigenciaFim: taxa.vigenciaFim ?? '',
-            promocaoInicio: taxa.promocaoInicio ?? '',
-            promocaoFim: taxa.promocaoFim ?? '',
+            vigenciaInicio: dataParaInput(taxa.vigenciaInicio),
+            vigenciaFim: dataParaInput(taxa.vigenciaFim),
+            promocaoInicio: dataParaInput(taxa.promocaoInicio),
+            promocaoFim: dataParaInput(taxa.promocaoFim),
             fonte: taxa.fonte,
             estado: taxa.estado,
           }
-        : taxaInicial,
+        : taxaInicial(),
     );
     setModal(true);
   }
@@ -338,7 +339,7 @@ export function Taxas() {
                   <td className="px-4 py-3 font-semibold text-slate-900">{Number(taxa.percentual).toFixed(2)}%</td>
                   <td className="px-4 py-3 text-xs text-slate-500">
                     {formatarData.format(new Date(`${taxa.vigenciaInicio.slice(0, 10)}T12:00:00`))}
-                    {taxa.vigenciaFim ? ` até ${formatarData.format(new Date(`${taxa.vigenciaFim.slice(0, 10)}T12:00:00`))}` : ' em diante'}
+                    {taxa.vigenciaFim ? ` até (exclusive) ${formatarData.format(new Date(`${taxa.vigenciaFim.slice(0, 10)}T12:00:00`))}` : ' em diante'}
                   </td>
                   <td className="px-4 py-3"><BadgeEstado estado={taxa.estado} /></td>
                   <td className="px-4 py-3 text-right">
@@ -456,7 +457,7 @@ export function Taxas() {
             <Campo rotulo="vigência inicial">
               <input type="date" className={entrada} value={form.vigenciaInicio} onChange={(e) => setForm({ ...form, vigenciaInicio: e.target.value })} required />
             </Campo>
-            <Campo rotulo="vigência final" dica="vazio significa sem prazo">
+            <Campo rotulo="vigência final" dica="primeiro dia sem vigência; vazio significa sem prazo">
               <input type="date" className={entrada} value={form.vigenciaFim} onChange={(e) => setForm({ ...form, vigenciaFim: e.target.value })} />
             </Campo>
             <Campo rotulo="promoção começa">

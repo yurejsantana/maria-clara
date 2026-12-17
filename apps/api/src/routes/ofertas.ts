@@ -1,3 +1,4 @@
+import { hojeComercial, dataCivil } from '@maria-clara/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { auditoriaRepo, catalogoRepo, ofertasRepo } from '@maria-clara/db';
@@ -16,10 +17,8 @@ async function sincronizarOfertaNoCatalogo(
   const conflitos = (await catalogoRepo.listarConflitos('pendente'))
     .filter((item) => item.produto_id === oferta.produto_id && item.modalidade === 'ton_convencional');
   if (conflitos.length > 0) return;
-  const inicio = oferta.vigencia_inicio
-    ? String(oferta.vigencia_inicio).slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
-  const fim = oferta.vigencia_fim ? String(oferta.vigencia_fim).slice(0, 10) : null;
+  const inicio = dataCivil(oferta.vigencia_inicio) ?? hojeComercial();
+  const fim = dataCivil(oferta.vigencia_fim);
   await catalogoRepo.salvarCondicao({
     produtoId: oferta.produto_id,
     modalidade: 'ton_convencional',

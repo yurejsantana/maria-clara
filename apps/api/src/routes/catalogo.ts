@@ -1,3 +1,4 @@
+import { hojeComercial, intervaloVigente } from '@maria-clara/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -33,23 +34,15 @@ function ordenarCondicoes(lista: catalogoRepo.CatalogoCondicaoRow[]) {
   });
 }
 
-function hojeISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function condicaoEstaVigente(condicao: catalogoRepo.CatalogoCondicaoRow, hoje: string): boolean {
   if (condicao.estado !== 'publicado') return false;
-  const inicio = condicao.vigencia_inicio ? String(condicao.vigencia_inicio).slice(0, 10) : null;
-  const fim = condicao.vigencia_fim ? String(condicao.vigencia_fim).slice(0, 10) : null;
-  if (inicio && inicio > hoje) return false;
-  if (fim && fim < hoje) return false;
-  return true;
+  return intervaloVigente(condicao.vigencia_inicio, condicao.vigencia_fim, hoje);
 }
 
 export async function rotasCatalogo(app: FastifyInstance): Promise<void> {
   app.get('/api/v1/catalogo/produtos', { preHandler: autenticar }, async (request) => {
     const incluirInativos = (request.query as { incluirInativos?: string }).incluirInativos !== '0';
-    const hoje = hojeISO();
+    const hoje = hojeComercial();
     const [produtos, midias, condicoes, cupons, conflitos, versaoCatalogo] = await Promise.all([
       produtosRepo.listar(incluirInativos),
       produtosRepo.listarTodasMidias(),

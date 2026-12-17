@@ -1,3 +1,4 @@
+import { hojeComercial, intervaloVigente, taxaVigente } from '@maria-clara/core';
 import {
   catalogoRepo,
   comercialRepo,
@@ -55,24 +56,11 @@ const ROTULO_CAMPO_PRONTIDAO: Record<string, string> = {
   cupom: 'cupom',
 };
 
-function hojeISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function vigente(inicio: string | Date | null | undefined, fim: string | Date | null | undefined, hoje: string): boolean {
-  const i = inicio ? String(inicio).slice(0, 10) : null;
-  const f = fim ? String(fim).slice(0, 10) : null;
-  if (i && i > hoje) return false;
-  if (f && f < hoje) return false;
-  return true;
-}
-
 /**
  * Verificação 100% determinística de prontidão comercial.
  * Nunca consome tokens ou chamadas de IA.
  */
-export async function avaliarProntidaoComercial(): Promise<RelatorioProntidao> {
-  const hoje = hojeISO();
+export async function avaliarProntidaoComercial(hoje = hojeComercial()): Promise<RelatorioProntidao> {
   const [
     produtos,
     midias,
@@ -202,7 +190,7 @@ export async function avaliarProntidaoComercial(): Promise<RelatorioProntidao> {
   const vigentes = condicoes.filter((c) =>
     c.estado === 'publicado'
     && !conflitoSet.has(`${c.produto_id}:${c.modalidade}`)
-    && vigente(c.vigencia_inicio, c.vigencia_fim, hoje));
+    && intervaloVigente(c.vigencia_inicio, c.vigencia_fim, hoje));
   const tonConvVigentes = vigentes.filter((c) => c.modalidade === 'ton_convencional' && c.valor_tabela !== null);
   const comLink = tonConvVigentes.filter((c) => Boolean(c.link_contratacao_efetivo || c.link_contratacao || c.link_cartao_efetivo || c.link_cartao));
   const emSimulacao = vigentes.filter((c) => c.simulacao);
@@ -233,10 +221,7 @@ export async function avaliarProntidaoComercial(): Promise<RelatorioProntidao> {
   });
 
   // 6. Taxas publicadas vigentes
-  const taxasVigentes = taxas.filter((t) =>
-    t.estado === 'publicado' && t.ativo
-    && vigente(t.vigencia_inicio, t.vigencia_fim, hoje)
-    && vigente(t.promocao_inicio, t.promocao_fim, hoje));
+  const taxasVigentes = taxas.filter((t) => taxaVigente(t, hoje));
   const nivelTaxas: NivelProntidao = taxasVigentes.length === 0 ? 'atencao' : 'completo';
   if (nivelTaxas !== 'completo') {
     avisosDiagnosticos.push('Nenhuma taxa comercial publicada e vigente no cadastro de Taxas.');

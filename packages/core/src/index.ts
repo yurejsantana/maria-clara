@@ -21,3 +21,5 @@ export * from './ia/ferramentas';
 export * from './comercial/pedidos';
 export * from './comercial/followup';
 export * from './homologacao';
+
+export * from './datas-comerciais';

@@ -16,3 +16,16 @@ export function formatarDataCurta(data: string | Date | null | undefined): strin
   if (Number.isNaN(parsed.getTime())) return texto.slice(0, 10);
   return dataCurta.format(parsed);
 }
+
+/** Preserva o dia civil fornecido pela API, inclusive no formato ISO legado. */
+export function dataParaInput(data: string | null | undefined): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(data ?? '') ? data!.slice(0, 10) : '';
+}
+
+export function hojeComercialWeb(agora = new Date()): string {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(agora);
+  const obter = (tipo: string) => partes.find((p) => p.type === tipo)!.value;
+  return `${obter('year')}-${obter('month')}-${obter('day')}`;
+}

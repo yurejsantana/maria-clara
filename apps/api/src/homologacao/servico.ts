@@ -1,5 +1,6 @@
 import {
   calcularOferta,
+  hojeComercial,
   calcularParcelamento,
   calcularNotaPonderada,
   CENARIOS_V3_5,
@@ -446,7 +447,7 @@ export function correcaoFalaCliente(cenario: CenarioHomologacao, texto: string):
  * condições vigentes do catálogo canônico. Sem isso, o verificador reprovava
  * um 0800 válido só porque a ferramenta de canais não havia sido chamada.
  */
-export async function carregarFontesAutorizadas(hoje = new Date().toISOString().slice(0, 10)): Promise<FontesAutorizadas> {
+export async function carregarFontesAutorizadas(hoje = hojeComercial()): Promise<FontesAutorizadas> {
   const [canais, condicoes] = await Promise.all([
     comercialRepo.listarCanaisOficiais(),
     catalogoRepo.listarCondicoesVigentes(hoje),
@@ -768,6 +769,7 @@ async function executarCenario(
     repeticao, status: 'em_andamento',
   });
   const inicio = new Date();
+  const hoje = hojeComercial(inicio);
   let sessaoId: string | null = null;
   const consumo = consumoVazio();
   let chamadas = 0;
@@ -805,6 +807,7 @@ async function executarCenario(
 
       const turnoResultado = await processarTurno(sessaoId, conversaCliente, execucao.criado_por, {
         limiteChamadasTotais: maxChamadas - chamadas - 2,
+        hoje,
       });
       const cMaria = custo(turnoResultado.uso.tokensEntrada, turnoResultado.uso.tokensSaida, parametros);
       consumo.mariaClara.chamadas += Number(turnoResultado.uso.chamadasModelo ?? 1);
@@ -882,7 +885,7 @@ async function executarCenario(
       ordem: item.ordem, papel: item.papel, conteudo: item.conteudo,
       partes: item.partes, ferramentas: item.ferramentas,
     }));
-    const fontesAutorizadas = await carregarFontesAutorizadas();
+    const fontesAutorizadas = await carregarFontesAutorizadas(hoje);
     const determinismo = verificarCenario(cenario, mensagensFormatadas, fontesAutorizadas);
     const falhasCriticasDet = determinismo.filter((item) => item.critica && item.status === 'reprovado');
     const todasFerramentas = mensagens.flatMap((item) =>

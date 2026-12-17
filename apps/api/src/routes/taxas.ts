@@ -1,3 +1,4 @@
+import { hojeComercial, dataCivil } from '@maria-clara/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { auditoriaRepo, taxasRepo } from '@maria-clara/db';
@@ -39,7 +40,10 @@ export async function rotasTaxas(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/api/v1/taxas/vigentes', { preHandler: autenticar }, async (request) => {
-    const data = (request.query as { data?: string }).data ?? new Date().toISOString().slice(0, 10);
+    const data = (request.query as { data?: string }).data ?? hojeComercial();
+    if (typeof data !== 'string' || dataCivil(data) !== data) {
+      throw new HttpError(400, 'Data inválida', 'Use uma data no formato AAAA-MM-DD', 'urn:maria-clara:data-invalida');
+    }
     const taxas = await taxasRepo.vigentesNaData(data);
     return { data, taxas: taxas.map(taxaParaJson) };
   });

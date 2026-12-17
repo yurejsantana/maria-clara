@@ -30,7 +30,11 @@ export interface FiltrosTaxa {
 }
 
 const COLUNAS = `id, plano, bandeira, prazo, modalidade, parcelas, faixa_id, periodo,
-  percentual, vigencia_inicio, vigencia_fim, promocao_inicio, promocao_fim,
+  percentual,
+  to_char(vigencia_inicio, 'YYYY-MM-DD') as vigencia_inicio,
+  to_char(vigencia_fim, 'YYYY-MM-DD') as vigencia_fim,
+  to_char(promocao_inicio, 'YYYY-MM-DD') as promocao_inicio,
+  to_char(promocao_fim, 'YYYY-MM-DD') as promocao_fim,
   fonte, regulamento_id, estado, ativo, criado_em`;
 
 export class TaxaSobrepostaError extends Error {
@@ -170,6 +174,7 @@ export async function vigentesNaData(data: string): Promise<TaxaRow[]> {
   const resultado = await query<TaxaRow>(
     `select ${COLUNAS} from taxas
      where estado = 'publicado'
+       and ativo = true
        and vigencia_inicio <= $1::date
        and (vigencia_fim is null or vigencia_fim > $1::date)
        and (promocao_inicio is null or promocao_inicio <= $1::date)

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { api, ApiError } from '../lib/api';
-import { formatarDataCurta } from '../lib/datas';
+import { formatarDataCurta, hojeComercialWeb } from '../lib/datas';
 import { Alerta, BadgeEstado, Botao, Campo, entrada, Modal, Vazio } from '../components/ui';
 
 interface GarantiaProduto {
@@ -310,7 +310,7 @@ function formCondicaoPadrao(modalidade: CondicaoCatalogo['modalidade']) {
     territorio: '',
     simulacao: false,
     estado: 'rascunho' as 'rascunho' | 'publicado' | 'inativo',
-    vigenciaInicio: new Date().toISOString().slice(0, 10),
+    vigenciaInicio: hojeComercialWeb(),
     vigenciaFim: '',
     motivo: '',
   };

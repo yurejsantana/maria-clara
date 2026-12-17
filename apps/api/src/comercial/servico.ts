@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
   classificarFaturamento,
+  hojeComercial,
+  intervaloVigente,
   compararClassificacao,
   canalValido,
   decidirIntencao,
@@ -94,21 +96,11 @@ async function limiteConfigurado(): Promise<number> {
   return 10_000;
 }
 
-function dataISO(valor: string | Date | null | undefined): string | null {
-  if (!valor) return null;
-  if (valor instanceof Date) {
-    const mes = String(valor.getMonth() + 1).padStart(2, '0');
-    const dia = String(valor.getDate()).padStart(2, '0');
-    return `${valor.getFullYear()}-${mes}-${dia}`;
-  }
-  return String(valor).slice(0, 10);
-}
-
 export async function avaliarComercial(
   fatos: FatosComerciais,
   opcoes: { conjunto?: 'v2' | 'v3'; hoje?: string } = {},
 ): Promise<AvaliacaoComercial> {
-  const hoje = opcoes.hoje ?? new Date().toISOString().slice(0, 10);
+  const hoje = opcoes.hoje ?? hojeComercial();
   const conjunto = opcoes.conjunto ?? 'v2';
   const [limite, canais, municipiosTerritorio, produtos, condicoesCanonica, conflitosPendentes] = await Promise.all([
     limiteConfigurado(),
@@ -219,9 +211,7 @@ export async function avaliarComercial(
   const condicoesAprovadas = condicoesCanonica.filter((condicao) => {
     if (condicao.estado !== 'publicado') return false;
     if (conflitoChaves.has(`${condicao.produto_id}:${condicao.modalidade}`)) return false;
-    const inicio = dataISO(condicao.vigencia_inicio);
-    const fim = dataISO(condicao.vigencia_fim);
-    return (!inicio || inicio <= hoje) && (!fim || fim >= hoje);
+    return intervaloVigente(condicao.vigencia_inicio, condicao.vigencia_fim, hoje);
   });
   const ofertaTonVigente = condicoesAprovadas.some((condicao) => {
     const produto = mapaProdutos.get(condicao.produto_id);

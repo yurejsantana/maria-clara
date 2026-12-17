@@ -1,5 +1,8 @@
 import {
   agendaFollowup,
+  hojeComercial,
+  intervaloVigente,
+  taxaVigente,
   GRADE_COMERCIAL_PADRAO,
   calcularCustoEstimado,
   calcularOferta,
@@ -177,24 +180,6 @@ function marcaDoProduto(marca: string | null | undefined): 'ton' | 'stone' | nul
   return marca === 'ton' || marca === 'stone' ? marca : null;
 }
 
-function dataISO(valor: string | Date | null | undefined): string | null {
-  if (!valor) return null;
-  if (valor instanceof Date) {
-    const mes = String(valor.getMonth() + 1).padStart(2, '0');
-    const dia = String(valor.getDate()).padStart(2, '0');
-    return `${valor.getFullYear()}-${mes}-${dia}`;
-  }
-  return String(valor).slice(0, 10);
-}
-
-function dataValida(inicio: string | Date | null | undefined, fim: string | Date | null | undefined, hoje: string): boolean {
-  const inicioISO = dataISO(inicio);
-  const fimISO = dataISO(fim);
-  if (inicioISO && inicioISO > hoje) return false;
-  if (fimISO && fimISO < hoje) return false;
-  return true;
-}
-
 function linkEfetivoCondicao(
   condicao: catalogoRepo.CatalogoCondicaoRow | null | undefined,
   meio: 'pix' | 'cartao' = 'pix',
@@ -229,12 +214,6 @@ function tiposCanalEquivalentes(tipoSolicitado: string): Set<string> {
     return new Set(['vagas', 'curriculos', 'curriculo', 'rh', limpo]);
   }
   return new Set([limpo]);
-}
-
-function taxaVigente(taxa: { estado: string; ativo: boolean; vigencia_inicio: string; vigencia_fim: string | null; promocao_inicio: string | null; promocao_fim: string | null }, hoje: string): boolean {
-  return taxa.estado === 'publicado' && taxa.ativo
-    && dataValida(taxa.vigencia_inicio, taxa.vigencia_fim, hoje)
-    && dataValida(taxa.promocao_inicio, taxa.promocao_fim, hoje);
 }
 
 function niveisPermissaoDaAvaliacao(avaliacao: AvaliacaoComercial) {
@@ -460,7 +439,7 @@ async function recalcularAutorizacoes(estado: EstadoTurno): Promise<void> {
 
   for (const cupom of cupons) {
     if (!podeOfertar) continue;
-    if (cupom.estado !== 'publicado' || !dataValida(cupom.vigencia_inicio, cupom.vigencia_fim, estado.hoje)) continue;
+    if (cupom.estado !== 'publicado' || !intervaloVigente(cupom.vigencia_inicio, cupom.vigencia_fim, estado.hoje)) continue;
     const condicaoVinculada = cupom.condicao_id ? mapaCondicoes.get(cupom.condicao_id) : null;
     const ofertaLegada = cupom.oferta_id ? ofertasLegadas.find((item) => item.id === cupom.oferta_id) : null;
     const produtoIdCupom = cupom.produto_id ?? condicaoVinculada?.produto_id ?? ofertaLegada?.produto_id ?? null;
@@ -1401,6 +1380,8 @@ export interface TurnoResultado {
 }
 
 export interface OpcoesTurno {
+  /** Data civil fixa para uma conversa de homologação. */
+  hoje?: string;
   provedor?: ProvedorIA;
   provedorExtracao?: ProvedorIA;
   /**
@@ -1425,7 +1406,7 @@ export async function processarTurno(
   }
 
   const parametros = await parametrosIA();
-  const hoje = new Date().toISOString().slice(0, 10);
+  const hoje = opcoes.hoje ?? hojeComercial();
   const historico = await inteligenciaRepo.listarMensagens(sessaoId);
   const { blocos, principal, conjunto, conjuntoInfo } = await blocosDaSessao(sessao);
   const memoriaInicial = (sessao.memoria ?? {}) as MemoriaComercial;

@@ -332,6 +332,50 @@ test('taxa fora da vigência não aparece como vigente', async () => {
   assert.ok(dentro.json().taxas.some((taxa: { id: string }) => taxa.id === taxaId));
 });
 
+test('regressão: taxa com DATE do PostgreSQL permanece editável e visível na prontidão', async () => {
+  const { avaliarProntidaoComercial } = await import('../apps/api/src/prontidao/servico');
+  const data = '2040-12-17';
+  const anterior = await avaliarProntidaoComercial(data);
+  const criada = await app.inject({
+    method: 'POST', url: '/api/v1/taxas', headers: autorizacao(),
+    payload: {
+      plano: 'Ton regressão datas', bandeira: 'visa_mastercard', prazo: 'um_dia_util',
+      modalidade: 'debito', parcelas: 1, periodo: 'promocional', percentual: 0.57,
+      vigenciaInicio: data, vigenciaFim: '2040-12-31',
+      promocaoInicio: data, promocaoFim: '2040-12-30',
+      fonte: 'teste de regressão', estado: 'publicado',
+    },
+  });
+  assert.equal(criada.statusCode, 201, criada.body);
+  const taxa = criada.json().taxa;
+  assert.equal(taxa.vigenciaInicio, data);
+  assert.equal(taxa.vigenciaFim, '2040-12-31');
+  assert.equal(taxa.promocaoInicio, data);
+  assert.equal(taxa.promocaoFim, '2040-12-30');
+  const editada = await app.inject({
+    method: 'PUT', url: `/api/v1/taxas/${taxa.id}`, headers: autorizacao(),
+    payload: { percentual: 0.57 },
+  });
+  assert.equal(editada.statusCode, 200, editada.body);
+  assert.equal(editada.json().taxa.vigenciaInicio, data);
+  const listagem = await app.inject({ method: 'GET', url: '/api/v1/taxas', headers: autorizacao() });
+  assert.equal(listagem.json().taxas.find((t: { id: string }) => t.id === taxa.id).promocaoFim, '2040-12-30');
+  for (const [dia, esperado] of [['2040-12-16', false], [data, true], ['2040-12-30', true], ['2040-12-31', false]] as const) {
+    const res = await app.inject({ method: 'GET', url: `/api/v1/taxas/vigentes?data=${dia}`, headers: autorizacao() });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(res.json().taxas.some((t: { id: string }) => t.id === taxa.id), esperado);
+  }
+  const depois = await avaliarProntidaoComercial(data);
+  const item = depois.itens.find((i) => i.id === 'taxas')!;
+  assert.equal(item.nivel, 'completo');
+  const contar = (resumo: string) => Number(resumo.match(/^\d+/)?.[0] ?? 0);
+  assert.equal(contar(item.resumo), contar(anterior.itens.find((i) => i.id === 'taxas')!.resumo) + 1);
+  const csv = await app.inject({ method: 'GET', url: '/api/v1/taxas/export.csv', headers: autorizacao() });
+  assert.ok(csv.body.includes('2040-12-17;2040-12-31;2040-12-17;2040-12-30'));
+  const invalida = await app.inject({ method: 'GET', url: '/api/v1/taxas/vigentes?data=2040-02-30', headers: autorizacao() });
+  assert.equal(invalida.statusCode, 400);
+});
+
 test('importação de CSV grava válidas e aponta rejeitadas', async () => {
   const plano = `Import ${Date.now()}`;
   const csv = [
