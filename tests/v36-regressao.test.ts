@@ -668,6 +668,29 @@ test('3.6.0 [7-8]: links de até 10.000 caracteres e preservação integral dos 
   assert.equal(validacaoAdulterada.valido, false);
   assert.ok(validacaoAdulterada.problemas.includes('link_nao_autorizado'));
 
+  // Reproduz o fechamento real da fix.4, com provedor que não deve sequer
+  // receber a tarefa de transcrever a URL. A extração é mock, banco é real.
+  const sessaoLink = await app.inject({ method: 'POST', url: '/api/v1/laboratorio/sessoes', headers: auth(),
+    payload: { nome: 'fix5-link-longo', modo: 'simulado', conjuntoVersaoId: conjuntoV3Id } });
+  assert.equal(sessaoLink.statusCode, 201, sessaoLink.body);
+  const { processarTurno } = await import('../apps/api/src/ia/servico');
+  const provedorLink: import('@maria-clara/core').ProvedorIA = {
+    nome:'openai', disponivel:true,
+    async extrairFatos() { return { fatos:{ intencao:'nova_contratacao', tipoCliente:'novo', marcaInteresse:'ton',
+      volumeCartaoMensal:4000, cidade:'Juazeiro do Norte', modelo:'T3 Smart' }, tokensEntrada:10,tokensSaida:10,modelo:'mock',simulado:false }; },
+    async responder() { throw new Error('não deve usar IA para copiar link'); },
+  };
+  const turnoLink = await processarTurno(sessaoLink.json().sessao.id, 'vendo 4 mil no cartão, quero comprar a t3 smart. pode mandar o link para pagar no pix?', null,
+    { provedor:provedorLink, provedorExtracao:provedorLink });
+  const falaLink = turnoLink.mensagens.filter(m=>m.papel==='maria_clara').at(-1)!;
+  assert.equal(turnoLink.avaliacao.classificacao.perfil,'ton');
+  assert.equal(turnoLink.avaliacao.territorio?.resultado,'fora');
+  assert.equal(turnoLink.respostaSegura,false,JSON.stringify(turnoLink.bloqueios));
+  assert.ok(falaLink.conteudo.includes(linkLongoValido), 'URL integral entregue');
+  assert.ok((falaLink.partes as string[]).includes(linkLongoValido), 'parte integral persistida');
+  assert.equal(turnoLink.ferramentas.filter(f=>f.nome==='obter_link_ton').length,1);
+  assert.equal(turnoLink.uso.chamadasModelo,1,'somente extração');
+
   // Acima de 10.000 caracteres deve ser rejeitado pelo schema
   const linkExcedente = `${baseUrl}${'b'.repeat(10_050 - baseUrl.length)}`;
   const rejeitadoTamanho = await app.inject({
@@ -729,6 +752,35 @@ test('3.6.0 [7-8]: links de até 10.000 caracteres e preservação integral dos 
       vigenciaInicio: '2020-01-01',
     },
   });
+});
+
+test('fix.5: cliente Ton fora do território Stone recebe taxas vigentes de débito e crédito sem transcrição do modelo', async () => {
+  const ids: string[] = [];
+  try {
+    for (const [modalidade,percentual] of [['debito',0.61],['credito_a_vista',1.13]] as const) {
+      const taxa = await db.taxasRepo.criar({plano:'Ton Fix5 Teste',bandeira:'visa_mastercard',prazo:'um_dia_util',
+        modalidade,parcelas:1,periodo:'promocional',percentual,vigenciaInicio:'2020-01-01',fonte:'teste isolado',estado:'publicado'},null);
+      ids.push(taxa.id);
+    }
+    const sessao = await app.inject({method:'POST',url:'/api/v1/laboratorio/sessoes',headers:auth(),
+      payload:{nome:'fix5-taxas',modo:'simulado',conjuntoVersaoId:conjuntoV3Id}});
+    assert.equal(sessao.statusCode,201,sessao.body);
+    const {processarTurno}=await import('../apps/api/src/ia/servico');
+    const provedor: import('@maria-clara/core').ProvedorIA = {
+      nome:'openai',disponivel:true,
+      async extrairFatos(){return {fatos:{intencao:'nova_contratacao',tipoCliente:'novo',marcaInteresse:'ton',volumeCartaoMensal:4000,cidade:'Juazeiro do Norte'},tokensEntrada:10,tokensSaida:10,modelo:'mock',simulado:false};},
+      async responder(){throw new Error('taxas explícitas são renderizadas pelo backend');},
+    };
+    const turno=await processarTurno(sessao.json().sessao.id,'vendo 4000 no cartão em Juazeiro do Norte, quais as taxas de débito e crédito da Ton?',null,{provedor,provedorExtracao:provedor});
+    assert.equal(turno.avaliacao.classificacao.perfil,'ton');
+    assert.equal(turno.avaliacao.territorio?.resultado,'fora');
+    assert.equal(turno.respostaSegura,false,JSON.stringify(turno.bloqueios));
+    const fala=turno.mensagens.filter(m=>m.papel==='maria_clara').at(-1)!.conteudo;
+    assert.match(fala,/débito: 0,61%/);
+    assert.match(fala,/crédito à vista: 1,13%/);
+    assert.equal(turno.uso.chamadasModelo,1);
+    assert.equal(turno.ferramentas.filter(f=>f.nome==='consultar_ofertas_e_taxas').length,2);
+  } finally { if(ids.length) await db.query('delete from taxas where id = any($1::uuid[])',[ids]); }
 });
 
 test('3.6.0 [9-11]: consulta de produtos, consulta de preços Ton (modelo+marca e modelo inexistente) e parcelamento', async () => {

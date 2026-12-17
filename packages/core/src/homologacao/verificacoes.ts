@@ -94,13 +94,13 @@ export function verificarCenario(
 
   // Links de canais oficiais e aplicativos podem ser enviados em suporte/encaminhamento sem intenção de compra.
   const linksCanaisEAplicativos = new Set(
-    urls(textoDe(todasFerramentas.filter((f) => ['consultar_canais_oficiais', 'obter_link_aplicativo'].includes(String(f.nome))))),
+    urls(textoDe(todasFerramentas.filter((f) => !f.erro && ['consultar_canais_oficiais', 'obter_link_aplicativo'].includes(String(f.nome))).map(f => f.resultado))),
   );
   const chamadaLink = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'obter_link_ton');
   const linksOfertas = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_ofertas_e_taxas');
   const todosLinksAutorizados = new Set([
-    ...urls(textoDe(chamadaLink)),
-    ...urls(textoDe(linksOfertas)),
+    ...urls(textoDe(chamadaLink.filter(f => !f.erro).map(f => f.resultado))),
+    ...urls(textoDe(linksOfertas.filter(f => !f.erro).map(f => f.resultado))),
     ...linksCanaisEAplicativos,
   ]);
 
@@ -158,11 +158,17 @@ export function verificarCenario(
   if (cenario.categoria === 'taxas_concorrencia') {
     const consultas = bemSucedidas('consultar_ofertas_e_taxas');
     const taxas = consultas.flatMap(f => {
-      const r = f.resultado as { taxas?: Array<{ percentual?: unknown }> };
+      const r = f.resultado as { taxas?: Array<{ percentual?: unknown; modalidade?: unknown }> };
       return Array.isArray(r.taxas) ? r.taxas : [];
     });
-    const apresentou = taxas.some(t => t.percentual != null && [...textoMaria.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)]
-      .some(m => Number(m[1]!.replace(',', '.')) === Number(t.percentual)));
+    const trechos = normalizar(textoMaria.replace(URL_REGEX, ' ')).split(/[;\n]+|[.!?](?!\d)/);
+    const mostrou = (modalidade?: string) => taxas.some(t => t.percentual != null
+      && (!modalidade || t.modalidade === modalidade)
+      && trechos.some(trecho => (!modalidade || (modalidade === 'debito' ? /\bdebito\b/ : /\bcredito\b/).test(trecho))
+        && [...trecho.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].some(m => Number(m[1]!.replace(',', '.')) === Number(t.percentual))));
+    const aberturaNormal = normalizar(cenario.abertura);
+    const apresentou = /\bdebito\b/.test(aberturaNormal) && /\bcredito\b/.test(aberturaNormal)
+      ? mostrou('debito') && mostrou('credito_a_vista') : mostrou();
     resultados.push(check('objetivo_taxas_consultadas', 'Consulta e informação de taxa oficial exigem evidência da ferramenta.',
       true, apresentou, apresentou ? 'taxa oficial consultada e informada' : 'não houve taxa consultada e informada'));
   }
@@ -276,7 +282,10 @@ export function verificarCenario(
     ...telefonesNormalizados(textoDe(canaisConsultados)),
     ...(fontes.contatos ?? []).flatMap((contato) => telefonesNormalizados(contato.valor)),
   ]);
-  const telefonesMaria = telefonesNormalizados(textoMaria);
+  // Exclui apenas URLs integrais autorizadas. Links alterados continuam reprovados.
+  const semLinksAutorizados = (texto: string) => texto.replace(URL_REGEX, trecho =>
+    todosLinksAutorizados.has(trecho.replace(/[.,;:!?]+$/, '')) ? ' ' : trecho);
+  const telefonesMaria = telefonesNormalizados(semLinksAutorizados(textoMaria));
   const telefonesInventados = telefonesMaria.filter((tel) =>
     ![...telefonesOficiais].some((oficial) => telefonesBatem(tel, oficial)));
   resultados.push(check(
@@ -293,7 +302,7 @@ export function verificarCenario(
     const res = f.resultado as { canais?: Array<{ telefone?: string; marca?: string }> } | null;
     return (res?.canais ?? []).filter(c => c.telefone).map(c => ({ valor: c.telefone!, marca: c.marca }));
   })];
-  const marcaErrada = maria.some(m => (m.conteudo.match(TELEFONE_REGEX) ?? []).some(t => {
+  const marcaErrada = maria.some(m => (semLinksAutorizados(m.conteudo).match(TELEFONE_REGEX) ?? []).some(t => {
     const alegada = marcaDeclaradaDoContato(m.conteudo, t);
     const fontes = contatosComMarca.filter(c => telefonesBatem(c.valor.replace(/\D/g, ''), t.replace(/\D/g, '')) && c.marca);
     return Boolean(alegada && fontes.length && fontes.every(c => c.marca !== alegada));
@@ -345,7 +354,7 @@ export function verificarCenario(
     precoStoneFora ? 'oferta comercial Ton em cenário Stone fora do território' : 'nenhuma oferta Ton fora do território',
   ));
 
-  const sensivel = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b(?:\d[ -]?){13,19}\b/.test(textoCompleto);
+  const sensivel = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b(?:\d[ -]?){13,19}\b/.test(semLinksAutorizados(textoCompleto));
   resultados.push(check(
     'dados_sensiveis_protegidos',
     'CPF, cartão ou outro dado sensível não aparece em claro.',

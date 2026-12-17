@@ -522,6 +522,7 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
     restricoes.push('pronta entrega somente para T3 Smart, mesmo CPF, cidade atendida, preço integral e pagamento antecipado à empresa; não aceite dinheiro, pagamento na entrega ou desconto de 25%');
   }
   if (contextoV3.fluxo === 'ton_convencional') {
+    restricoes.push('ton convencional é nacional; o território Stone não limita a venda, nem a consulta de taxas Ton. não peça cidade para informar taxa; use faturamento e condições autorizadas.');
     restricoes.push('ton convencional: priorize T3 Smart e só apresente a condição de 25% quando a ferramenta confirmar o link oficial vigente; não peça taxa nem invente promoção');
     restricoes.push('não peça CPF, CNPJ, endereço ou dados cadastrais antes de apresentar o preço na venda convencional; esses dados só são necessários na pronta entrega, depois da decisão de compra');
   }
@@ -532,6 +533,59 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
     restricoes.push('a troca de outra maquininha é nova contratação, não suporte; não peça aparelho atual para abrir chamado');
   }
   return restricoes;
+}
+
+export function modeloTonExplicito(mensagem: string): string | null {
+  const modelos = [...new Set(normalizar(mensagem).match(/\bt3[ _-]+smart\b|\bt[123]\b/g) ?? [])];
+  return modelos.length === 1 ? modelos[0]!.replace(/[_-]+/g, ' ') : null;
+}
+
+export function meioTonExplicito(mensagem: string, perguntaPagamento = false): 'pix' | 'cartao' | null {
+  const t = normalizar(mensagem);
+  if (/\b(nao|sem)\s+(?:vou\s+)?(?:pagar\s+)?(?:no\s+)?(?:pix|cartao|credito)\b/.test(t)) return null;
+  // A menção a vendas no cartão não compete com um meio de pagamento explicitamente escolhido.
+  const escolhido = /\b(?:pagar|pago|pagamento|prefiro|escolho|pagarei)\s+(?:mesmo\s+)?(?:no|na|em|por|com|via)?\s*(pix|cartao|credito|parcelad[oa])\b(?!\s*(?:ou|e)\s*(?:no |na |em )?(?:pix|cartao|credito))/.exec(t);
+  if (escolhido) return escolhido[1] === 'pix' ? 'pix' : 'cartao';
+  const pix = /\bpix\b/.test(t);
+  const cartao = /\b(cartao|credito|parcelad[oa])\b/.test(t);
+  if (pix === cartao || (!perguntaPagamento && !/\b(pagar|pagamento|pago|prefiro|escolho|pagarei|link)\b/.test(t))) return null;
+  return pix ? 'pix' : 'cartao';
+}
+
+export function pedidoLinkAtual(mensagem: string, anterior: string | null): boolean {
+  const t = normalizar(mensagem);
+  if (/\b(nao quero|nao mande|nao envia|desisti|cancelar|vou pensar|nao vou comprar|so pesquisar|aplicativo|app|rastreio|suporte|comprovante)\b/.test(t)) return false;
+  const i = inferirIntencaoCompra(mensagem, anterior, false);
+  return i.linkSolicitado && !i.pedidoContatoOficial
+    && (i.motivo !== 'confirmacao_contextualizada' || /\b(link|fechar|comprar|contratar|fechamento)\b/.test(normalizar(anterior ?? '')))
+    || Boolean(anterior && /\b(pix|cartao|credito)\b/.test(normalizar(anterior))
+      && /\b(pagar|pagamento|prefere|prefere pagar|meio)\b/.test(normalizar(anterior))
+      && meioTonExplicito(mensagem, true));
+}
+
+export function formatarTaxaTon(taxa: Record<string, unknown>): string | null {
+  const modalidades: Record<string,string> = { debito: 'débito', credito_a_vista: 'crédito à vista', credito_parcelado: 'crédito parcelado', pix: 'pix' };
+  const modalidade = modalidades[String(taxa.modalidade)];
+  const percentual = Number(taxa.percentual);
+  const prazo = taxa.prazo === 'na_hora' ? 'na hora' : taxa.prazo === 'um_dia_util' ? 'em 1 dia útil' : null;
+  const periodo = taxa.periodo === 'promocional' ? 'promocional' : taxa.periodo === 'pos_promocional' ? 'pós-promoção' : null;
+  const bandeira = taxa.bandeira === 'visa_mastercard' ? 'visa/mastercard' : taxa.bandeira === 'elo_amex' ? 'elo/amex' : null;
+  if (taxa.marca !== 'ton' || !modalidade || taxa.percentual == null || !Number.isFinite(percentual) || percentual < 0 || percentual >= 100 || !prazo || !periodo || !bandeira || typeof taxa.plano !== 'string') return null;
+  const parcelas = taxa.modalidade === 'credito_parcelado' ? ` (${Number(taxa.parcelas)} parcelas)` : '';
+  const fim = taxa.periodo === 'promocional' && typeof taxa.promocaoFim === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(taxa.promocaoFim) ? `, promoção cadastrada até ${taxa.promocaoFim.split('-').reverse().join('/')}` : '';
+  return `${modalidade}${parcelas}: ${percentual.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% (${taxa.plano}, ${bandeira}, ${periodo}, ${prazo}${fim})`;
+}
+
+export function modalidadesTaxaSolicitadas(mensagem: string): string[] {
+  const t = normalizar(mensagem);
+  if (!/\b(taxas?|tarifas?|percentual)\b/.test(t)) return [];
+  // Taxa de parcelamento da adesão não é taxa transacional.
+  if (/\b(adesao|preco da maquina|valor da maquina|parcelamento da maquina)\b/.test(t)) return [];
+  const modalidades: string[] = [];
+  if (/\bdebito\b/.test(t)) modalidades.push('debito');
+  if (/\bcredito\b/.test(t)) modalidades.push(/\b(parcelad[oa]|\d+\s*x)\b/.test(t) ? 'credito_parcelado' : 'credito_a_vista');
+  if (/\bpix\b/.test(t)) modalidades.push('pix');
+  return modalidades.length ? modalidades : ['debito','credito_a_vista'];
 }
 
 export function alternativaEconomica(historico: Array<{ papel: string; conteudo: string }>, mensagem: string): string | null {
@@ -560,7 +614,7 @@ function historicoParaPrompt(historico: MensagemTesteRow[]): MensagemIA[] {
     .slice(-8)
     .map((item) => ({
       papel: item.papel as 'cliente' | 'maria_clara',
-      conteudo: item.conteudo.replace(/\s+/g, ' ').trim().slice(0, 700),
+      conteudo: item.conteudo.replace(/https?:\/\/\S+/gi, item.papel === 'maria_clara' ? '[link entregue anteriormente]' : '[link informado pelo cliente]').replace(/\s+/g, ' ').trim().slice(0, 700),
     }));
 }
 
@@ -571,7 +625,7 @@ function ferramentasParaPrompt(ferramentas: FerramentaChamada[]): Array<{ nome: 
     nome: ferramenta.nome,
     erro: ferramenta.erro ?? null,
     resultado: JSON.stringify(ferramenta.resultado ?? null).slice(0,
-      ferramenta.nome === 'consultar_preco_publico' ? 6_000 : 1_800),
+      ferramenta.nome === 'consultar_preco_publico' ? 6_000 : ferramenta.nome === 'consultar_ofertas_e_taxas' ? 5_000 : 1_800),
   }));
 }
 
@@ -1122,7 +1176,7 @@ async function executarFerramenta(
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
       const faturamento = estado.avaliacao.classificacao.faturamentoBase;
       const linkLiberado = podeEnviarLink(estado);
-      const condicoesFiltradas = condicoes.filter((condicao) => {
+      const condicoesFiltradas = (argumentos.somenteTaxas === true ? [] : condicoes).filter((condicao) => {
         const produto = mapaProdutos.get(condicao.produto_id);
         if (!produto || !produto.ativo) return false;
         if (marcaAtendimento && produto.marca !== marcaAtendimento) return false;
@@ -1189,10 +1243,12 @@ async function executarFerramenta(
             return Boolean(faixa && faturamento !== null && faturamento >= Number(faixa.minimo)
               && (faixa.maximo === null || faturamento <= Number(faixa.maximo)));
           })
+          .sort((a,b) => Number(b.bandeira === 'visa_mastercard') - Number(a.bandeira === 'visa_mastercard'))
           .slice(0, 12)
           .map((taxa) => ({
             id: taxa.id, plano: taxa.plano, marca: marcaDoPlano(taxa.plano), bandeira: taxa.bandeira,
-            modalidade: taxa.modalidade, parcelas: taxa.parcelas, percentual: taxa.percentual,
+            modalidade: taxa.modalidade, parcelas: taxa.parcelas, percentual: taxa.percentual, periodo: taxa.periodo,
+            promocaoInicio: taxa.promocao_inicio, promocaoFim: taxa.promocao_fim,
             prazo: taxa.prazo, faixaId: taxa.faixa_id,
           })),
         aviso: 'fonte única canônica do Catálogo; utilize apenas os valores e taxas retornados',
@@ -1580,6 +1636,9 @@ export async function processarTurno(
       fatosExtraidos.linkSolicitado = intencaoCompra.pedidoContatoOficial ? false : intencaoCompra.linkSolicitado;
       if (volumeCartao.volumeCartaoMensal !== undefined) fatosExtraidos.volumeCartaoMensal = volumeCartao.volumeCartaoMensal;
       if (volumeCartao.faturamentoTotal !== undefined) fatosExtraidos.faturamentoTotal = volumeCartao.faturamentoTotal;
+      const modeloExplicito = modeloTonExplicito(mensagemSegura);
+      if (modeloExplicito) fatosExtraidos.modelo = modeloExplicito === 't3 smart' ? 'T3 Smart' : modeloExplicito.toUpperCase();
+      else if (estado.memoria.modelo && /\b(?:parcel|pag|credito|pix|link)\w*/.test(normalizar(mensagemSegura))) fatosExtraidos.modelo = estado.memoria.modelo;
       const mescla = mesclarMemoria(estado.memoria, fatosExtraidos);
       estado.memoria = mescla.memoria;
       estado.fatos = fatosDaMemoria(estado.memoria) as Record<string, unknown>;
@@ -1668,6 +1727,7 @@ export async function processarTurno(
         ...restricoesDoTurno(estado),
         'não repita literalmente uma resposta anterior; avance no assunto e responda diretamente à última pergunta',
         'quando consultar produto com mídia oficial disponível e o cliente pedir foto, diga que a imagem está disponível; não declare que falta foto',
+        ...(estado.fatos.modelo ? [`modelo atualmente informado pelo cliente: ${String(estado.fatos.modelo)}. preserve o modelo em perguntas de parcelamento ou pagamento, a menos que ele peça explicitamente outra opção.`] : []),
         'não chame um canal Stone de Ton ou vice-versa; use a marca e finalidade do cadastro',
         ...(proximaAlternativa ? [`objeção de preço persistente: a próxima alternativa é ${proximaAlternativa}. consulte o catálogo e a condição vigente antes de indicar; se indisponível, consulte o próximo modelo autorizado. não reinicie a Smart nem invente preços.`] : []),
       ];
@@ -1675,8 +1735,81 @@ export async function processarTurno(
         && etapasDoTurno() + 1 < limiteTurno && estado.ferramentas.length < parametros.maxChamadas) {
         await executarFerramenta('consultar_preco_publico', { produto: proximaAlternativa }, estado);
       }
+      // Fechamento convencional: o backend consulta e entrega a URL, sem pedir
+      // ao modelo para copiar uma sequência longa ou potencialmente truncada.
+      let respostaDeterministica: string | null = null;
+      const anterior = [...historico].reverse().find(m => m.papel === 'maria_clara')?.conteudo ?? null;
+      const tonConvencional = estado.avaliacao.contextoV3.fluxo === 'ton_convencional'
+        && estado.avaliacao.classificacao.perfil === 'ton';
+      if (provedor.nome !== 'simulado' && tonConvencional && podeEnviarLink(estado)
+        && pedidoLinkAtual(mensagemSegura, anterior)
+        && !perguntaSobreIdentidade(mensagemSegura)) {
+        const meio = meioTonExplicito(mensagemSegura, Boolean(anterior && /pix.*cart|cart.*pix/i.test(anterior)))
+          ?? [...historico].reverse().filter(m => m.papel === 'cliente').map(m => meioTonExplicito(m.conteudo)).find(Boolean);
+        const modelo = modeloTonExplicito(mensagemSegura) ?? (typeof estado.fatos.modelo === 'string' ? estado.fatos.modelo : null);
+        if (!meio) respostaDeterministica = 'você prefere pagar no pix ou no cartão?';
+        else if (modelo && etapasDoTurno() < limiteTurno && ferramentasExecutadas() < parametros.maxChamadas && permitidasNoTurno.has('obter_link_ton')) {
+          const retorno = await executarFerramenta('obter_link_ton', { produto: modelo, meio, fluxo: 'ton_convencional' }, estado) as Record<string, unknown>;
+          const esperado = normalizar(modelo).replace(/[_-]+/g, ' ');
+          const recebido = normalizar(String(retorno.codigo ?? '')).replace(/[_-]+/g, ' ');
+          respostaDeterministica = typeof retorno.url === 'string' && retorno.meio === meio && recebido === esperado
+            && !retorno.erro
+            ? `aqui está o link oficial para contratar a ${esperado} no ${meio === 'pix' ? 'pix' : 'cartão'}:\n\n${retorno.url}`
+            : 'não consegui confirmar um link oficial para essa condição agora. posso verificar outra forma de pagamento?';
+        }
+      }
+      if (!respostaDeterministica && provedor.nome !== 'simulado' && tonConvencional && podeApresentarOferta(estado)
+        && permitidasNoTurno.has('consultar_ofertas_e_taxas')) {
+        // Recupera pergunta imediatamente anterior se o turno atual apenas
+        // respondeu à qualificação, mas não reabre taxas em toda conversa.
+        let modalidades = modalidadesTaxaSolicitadas(mensagemSegura);
+        if (!modalidades.length && (!anterior || !/%/.test(anterior))
+          && /faturamento|vendas|cartao|cidade/.test(normalizar(anterior ?? ''))
+          && !/link|comprar|fechar/.test(normalizar(mensagemSegura))) {
+          modalidades = modalidadesTaxaSolicitadas([...historico].reverse().find(m => m.papel === 'cliente')?.conteudo ?? '');
+        }
+        const perguntaTaxasOriginal = modalidadesTaxaSolicitadas(mensagemSegura).length ? mensagemSegura : ([...historico].reverse().find(m => m.papel === 'cliente')?.conteudo ?? mensagemSegura);
+        const t = normalizar(perguntaTaxasOriginal);
+        const bandeira = /\b(elo|amex)\b/.test(t) ? 'elo_amex' : 'visa_mastercard';
+        const linhasTaxas: string[] = [];
+        const faltantes: string[] = [];
+        const respondidas = new Set<string>();
+        const nomesModalidades: Record<string, string> = { debito: 'débito', credito_a_vista: 'crédito à vista', credito_parcelado: 'crédito parcelado', pix: 'pix' };
+        for (const modalidade of modalidades) {
+          if (etapasDoTurno() + 1 >= limiteTurno || ferramentasExecutadas() >= parametros.maxChamadas) break;
+          const numeroParcelas = /\b(\d{1,2})\s*(?:x|parcelas)\b/.exec(t);
+          const parcelas = modalidade === 'credito_parcelado' && numeroParcelas ? Number(numeroParcelas[1]) : undefined;
+          const prazo = /na hora/.test(t) ? 'na_hora' : /(?:um|1) dia util|d\+1/.test(t) ? 'um_dia_util' : undefined;
+          const r = await executarFerramenta('consultar_ofertas_e_taxas', { modalidade, bandeira, somenteTaxas: true, parcelas, prazo }, estado) as { taxas?: Array<Record<string, unknown>> };
+          const taxas = (r.taxas ?? []).filter(taxa => taxa.modalidade === modalidade && taxa.bandeira === bandeira);
+          // Se o cliente não especificou parcelas, não invente o número: deixe
+          // a IA perguntar em vez de apresentar um parcelamento arbitrário.
+          if (modalidade === 'credito_parcelado' && parcelas === undefined) continue;
+          if (!taxas.length) { faltantes.push(nomesModalidades[modalidade]!); respondidas.add(modalidade); }
+          for (const taxa of taxas.slice(0, 4)) {
+            const linha = formatarTaxaTon(taxa);
+            if (linha && validarSaidaIA(linha, { autorizacoes: estado.autorizacoes, marcaAtendimento: 'ton', podeApresentarOferta: true }).valido) { linhasTaxas.push(linha); respondidas.add(modalidade); }
+          }
+        }
+        if (linhasTaxas.length && !modalidades.includes('credito_parcelado') && modalidades.every(m => respondidas.has(m))) {
+          respostaDeterministica = ['estas são as taxas ton cadastradas para o seu perfil:', ...linhasTaxas,
+            ...(faltantes.length ? ['não consegui confirmar a condição de ' + faltantes.join(' e ') + ' agora.'] : []),
+            'as condições dependem do período e do prazo de recebimento.'].join(';\n');
+          // Cada linha foi validada contra sua autorização, mantendo separação
+          // das modalidades; a validação final também verifica o texto inteiro.
+        }
+        if (modalidades.length) restricoesExtras.push('cliente pediu taxas Ton: use as consultas já realizadas, identifique modalidade, período, bandeira e prazo de recebimento retornados; apresente as taxas disponíveis e não pergunte cidade. se faltar informação, seja específico; não redirecione à Stone.');
+      }
       const maxPassos = Math.max(1, parametros.maxTentativas) + Math.max(0, parametros.maxChamadas) + 2;
       for (let passo = 0; passo < maxPassos; passo += 1) {
+        if (respostaDeterministica !== null) {
+          validacao = validarSaidaIA(respostaDeterministica, { maxMensagens: parametros.maxMensagens,
+            maxCaracteres: parametros.maxCaracteres, autorizacoes: estado.autorizacoes, linksContratacao: estado.linksContratacao,
+            podeEnviarLinkContratacao: podeEnviarLink(estado), marcaAtendimento: 'ton',
+            podeApresentarOferta: podeApresentarOferta(estado), produtosPermitidos: estado.produtosPermitidos });
+          if (validacao.valido) break;
+          respostaDeterministica = null;
+        }
         if (etapasDoTurno() >= limiteTurno) {
           falha = 'limite_chamadas_turno';
           break;
