@@ -268,6 +268,20 @@ function telefonesIguais(a: string, b: string): boolean {
   return sem55A === sem55B;
 }
 
+/** Marca atribuída ao contato na frase, não a identidade geral da atendente. */
+export function marcaDeclaradaDoContato(texto: string, contato: string): 'ton' | 'stone' | null {
+  const normal = normalizarTrecho(texto);
+  const indice = normal.indexOf(normalizarTrecho(contato));
+  if (indice < 0) return null;
+  const antes = normal.slice(Math.max(0, indice - 180), indice);
+  const depois = normal.slice(indice + contato.length, indice + contato.length + 80);
+  const marcas = [...antes.matchAll(/(?:canal|contato|suporte|central|telefone|whatsapp|numero|atendimento|falar)[^.!?\n]{0,65}?\b(?:da|do|com|oficial da|oficial do)\s+(ton|stone)\b/g)];
+  const ultima = marcas.at(-1)?.[1];
+  if (ultima === 'ton' || ultima === 'stone') return ultima;
+  const apos = depois.match(/^\s*[-–:,()]?\s*(?:e|é|canal|contato|suporte|central|telefone|whatsapp|da|do|oficial|de|\s){0,30}\s*(ton|stone)\b/);
+  return apos?.[1] === 'ton' || apos?.[1] === 'stone' ? apos[1] : null;
+}
+
 function validarContatos(
   texto: string,
   opcoes: OpcoesValidacao,
@@ -282,7 +296,8 @@ function validarContatos(
       problemas.push('contato_nao_autorizado');
       continue;
     }
-    if (encontrados.every((item) => item.marca && opcoes.marcaAtendimento && item.marca !== opcoes.marcaAtendimento)) {
+    const marcaDeclarada = marcaDeclaradaDoContato(texto, contato);
+    if (encontrados.every((item) => item.marca && ((opcoes.marcaAtendimento && item.marca !== opcoes.marcaAtendimento) || (marcaDeclarada && item.marca !== marcaDeclarada)))) {
       problemas.push('contato_marca_incompativel');
     }
   }

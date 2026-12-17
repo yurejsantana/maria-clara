@@ -88,8 +88,8 @@ export function detectarObjecao(texto: string): boolean {
 export function detectarObjecaoV3(texto: string): string | null {
   const normal = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/(golpe|fraude|nao confio|medo|receio|link seguro)/.test(normal)) return 'confianca';
-  if (/(taxa|percentual|mais barato|mercado pago|pagseguro|cielo|getnet|concorrente)/.test(normal)) return 'taxa';
-  if (/(caro|sem dinheiro|nao tenho dinheiro|desconto)/.test(normal)) return 'preco';
+  if (/(taxa|percentual|mercado pago|pagseguro|cielo|getnet|concorrente)/.test(normal)) return 'taxa';
+  if (/(car[oa]|sem dinheiro|nao tenho dinheiro|desconto|mais barat[oa]|mais em conta|orcamento apertado|preco.*(?:alto|puxado)|valor.*(?:alto|pesa)|ainda.*(?:alto|pesa)|outra opcao)/.test(normal)) return 'preco';
   if (/(vou pensar|depois|mais tarde|agora nao)/.test(normal)) return 'adiamento';
   return detectarObjecao(texto) ? 'outra' : null;
 }

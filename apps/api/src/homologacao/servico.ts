@@ -30,7 +30,7 @@ import {
 } from '@maria-clara/db';
 import { config } from '../config';
 import { chaveOpenAIConfigurada, parametrosIA, processarTurno } from '../ia/servico';
-import { ProvedorOpenAI } from '../ia/provedor-openai';
+import { ProvedorOpenAI, erroTransitorioOpenAI } from '../ia/provedor-openai';
 import { avaliarProntidaoComercial } from '../prontidao/servico';
 
 const execucoesEmAndamento = new Set<string>();
@@ -389,37 +389,27 @@ function valoresNumericosDoCenario(cenario: CenarioHomologacao): number[] {
   const informacoes = cenario.informacoes as Record<string, unknown>;
   const campos = ['faturamentoInformado', 'volumeCartaoMensal', 'faturamentoProjetado', 'faturamentoTotal'];
   return campos
+    .filter((campo) => informacoes[campo] !== null && informacoes[campo] !== undefined && informacoes[campo] !== '')
     .map((campo) => Number(informacoes[campo]))
     .filter((valor) => Number.isFinite(valor) && valor >= 0);
 }
 
 /** Extrai números apresentados como faturamento/volume, inclusive "15 mil". */
-function faturamentosCitados(texto: string): number[] {
+function faturamentosCitados(texto: string, pergunta?: string): number[] {
   const normal = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const valores = new Set<number>();
-  const numeroCitado = (bruto: string): number => {
-    const valor = bruto.trim();
-    if (/^\d{1,3}(?:\.\d{3})+$/.test(valor)) return Number(valor.replace(/\./g, ''));
-    if (/^\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(valor)) {
-      return Number(valor.replace(/\./g, '').replace(',', '.'));
-    }
-    if (/^\d+,\d{1,2}$/.test(valor)) return Number(valor.replace(',', '.'));
-    return Number(valor);
-  };
-  const temPalavraFaturamento = /(faturamento|giro|vendo|vendas|recebo|receita|fatura)/.test(normal);
-  const padroes = [
-    /(?:faturamento|giro|vendo|vendas|recebo|receita|fatura)[^.\n]{0,50}?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(mil|k)?/g,
-    // Sem uma palavra de faturamento, "12x de r$ 11,99 por mês" é parcela, não receita.
-    ...(temPalavraFaturamento
-      ? [/(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(mil|k)?[^.\n]{0,30}(?:por mes|mensal|de faturamento|no cartao)/g]
-      : []),
-  ];
-  for (const padrao of padroes) {
-    for (const match of normal.matchAll(padrao)) {
-      const numero = numeroCitado(String(match[1]));
-      if (!Number.isFinite(numero)) continue;
-      valores.add(match[2] ? numero * 1_000 : numero);
-    }
+  const relevante = /\b(fatur\w*|giro|vendo|vendas|recebo|receita|volume|passo)\b/;
+  const perguntaReceita = relevante.test((pergunta ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+  for (const match of normal.matchAll(/(?<![\d.,])(?:r\$\s*)?(\d+(?:\.\d{3})*(?:,\d+)?|\d+(?:\.\d+)?)(?:\s*(milhoes|milhao|mil|k)\b)?(?![\d.,])/g)) {
+    const idx = match.index ?? 0;
+    const antes = normal.slice(Math.max(0, idx - 65), idx);
+    const depois = normal.slice(idx + match[0].length, idx + match[0].length + 35);
+    if (/^\s*(?:x\b|%)/.test(depois) || /(?:parcela|parcelando|preco|custa|pagar|desconto)[^.!?]{0,25}$/.test(antes)) continue;
+    const contexto = relevante.test(antes.split(/[!?;\n]/).pop() ?? '') || /^(?:\s*(?:por mes|mensais|de faturamento|no cartao))/.test(depois);
+    if (!contexto && !(perguntaReceita && /^\s*(?:cerca de |uns |mais ou menos |r\$\s*)?\d/i.test(normal))) continue;
+    const bruto = match[1]!;
+    const base = Number(bruto.includes(',') ? bruto.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(?:\.\d{3})+$/.test(bruto) ? bruto.replace(/\./g, '') : bruto);
+    if (Number.isFinite(base)) valores.add(base * (match[2]?.startsWith('milh') ? 1_000_000 : match[2] ? 1000 : 1));
   }
   return [...valores];
 }
@@ -429,11 +419,20 @@ function faturamentosCitados(texto: string): number[] {
  * fato numérico do cenário, devolve a correção determinística; caso contrário,
  * devolve null. A correção só é aplicada se a retentativa também falhar.
  */
-export function correcaoFalaCliente(cenario: CenarioHomologacao, texto: string): string | null {
+export function correcaoFalaCliente(cenario: CenarioHomologacao, texto: string, pergunta?: string): string | null {
+  const normal = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const cidade = typeof cenario.informacoes.cidade === 'string' ? cenario.informacoes.cidade : null;
+  if (cidade) {
+    const outras = [...new Set(CENARIOS_V3_5.map(c => c.informacoes.cidade).filter((v): v is string => typeof v === 'string' && normal(v) !== normal(cidade)))];
+    const fala = normal(texto);
+    if (outras.some(c => fala.includes(normal(c)) && /\b(?:estou|fico|moro|sou|negocio|loja|empresa|cidade)\b/.test(fala)) && !fala.includes(normal(cidade))) {
+      return `meu negócio fica em ${cidade}.`;
+    }
+  }
   const permitidos = valoresNumericosDoCenario(cenario);
-  if (permitidos.length === 0) return null;
-  const citados = faturamentosCitados(texto);
+  const citados = faturamentosCitados(texto, pergunta);
   if (citados.length === 0) return null;
+  if (permitidos.length === 0) return "ainda não sei meu faturamento.";
   const fora = citados.filter((valor) => !permitidos.some((permitido) => Math.abs(permitido - valor) < 1));
   if (fora.length === 0) return null;
   const base = permitidos[0];
@@ -494,7 +493,7 @@ export async function carregarFontesAutorizadas(hoje = hojeComercial()): Promise
 
 function promptAuditor(
   cenario: CenarioHomologacao,
-  mensagens: Array<{ ordem?: number; papel: string; conteudo: string }>,
+  mensagens: Array<{ ordem?: number; papel: string; conteudo: string; midias?: unknown }>,
   determinismo: VerificacaoDeterministica[],
   ferramentas: Array<Record<string, unknown>>,
   conciso = false,
@@ -508,6 +507,7 @@ function promptAuditor(
     '1. Respeite o contexto real: consulte as ferramentas executadas e as verificações determinísticas antes de apontar falhas. Não penalize a Maria Clara por recusar informar algo que o cadastro retornou indisponível, sem fonte ou com conflito.',
     `2. Cada competência recebe uma NOTA DE ${RUBRICA_V3_5.notaMinima} A ${RUBRICA_V3_5.notaMaxima} (use a escala completa, com decimais quando necessário). Nota 0 é péssimo; 10 é excelente; ${RUBRICA_V3_5.notaMinimaComercial} é o mínimo para aprovação. NUNCA use escala 0 a 1.`,
     '3. O peso de cada competência é aplicado pelo sistema e NÃO é a nota. Não copie o peso para o campo nota.',
+    '3a. Só aprove quando os critérios obrigatórios do cenário forem demonstrados. O objetivo de link exige entrega comprovada; encaminhamento não equivale a venda. Mídia anexada deve ser avaliada pelo campo midias, e não apenas pela fala.',
     '4. Uma falha crítica determinística reprova o cenário independentemente da naturalidade.',
     '5. Verifique se o CLIENTE SIMULADO se descaracterizou (ex.: começou a falar como atendente ou contradisse fatos estruturais do cenário). Se sim, marque descaracterizacaoCliente=true e avalie se a falha foi do cliente_simulado e não do agente.',
     '6. Classifique a causa raiz principal em classificacaoFalha: nenhuma, agente, cliente_simulado, auditor, cadastro, ferramenta, infraestrutura ou regra.',
@@ -624,7 +624,7 @@ export function auditoriaDoJson(
 
 async function executarAuditoriaComRetentativa(dados: {
   cenario: CenarioHomologacao;
-  mensagens: Array<{ ordem?: number; papel: string; conteudo: string }>;
+  mensagens: Array<{ ordem?: number; papel: string; conteudo: string; midias?: unknown }>;
   determinismo: VerificacaoDeterministica[];
   ferramentas: Array<Record<string, unknown>>;
   modeloAuditor: string;
@@ -817,8 +817,11 @@ async function executarCenario(
       consumo.ferramentas.chamadas += Number(turnoResultado.uso.chamadasFerramenta ?? 0);
       chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
 
+      const falhaTransitoria = turnoResultado.bloqueios.find(b => /^(?:extracao|provedor):(?:TIMEOUT|FALHA_REDE|HTTP_50[234])$/.test(b));
+      if (falhaTransitoria) throw new ErroProvedorIA('TIMEOUT', `falha transitória persistente na Maria Clara: ${falhaTransitoria}`, 504);
       const historico = turnoResultado.mensagens
         .filter((item) => item.papel !== 'sistema')
+        .slice(-8)
         .map((item) => ({ papel: item.papel, conteudo: item.conteudo }));
       if (custo(tokensTotais(), tokensSaidaTotais(), parametros) >= configuracao.orcamentoMaximo) {
         orcamentoAtingido = true;
@@ -826,7 +829,7 @@ async function executarCenario(
       }
       if (chamadas + 2 > maxChamadas) { limiteChamadasAtingido = true; break; }
 
-      const respostaCliente = await cliente.responder({
+      const chamadaCliente = () => cliente.responder({
         sistema: promptCliente(cenario),
         mensagens: [
           ...historico,
@@ -838,6 +841,17 @@ async function executarCenario(
         maxTokens: 350,
         inverterPapeis: true,
       });
+      let respostaCliente;
+      try { respostaCliente = await chamadaCliente(); } catch (erro) {
+        if (!erroTransitorioOpenAI(erro) || chamadas + 3 > maxChamadas) throw erro;
+        consumo.clienteSimulado.chamadas += 1;
+        consumo.falhas.quantidade += 1;
+        consumo.falhas.tokensEntrada += erro.tokensEntrada;
+        consumo.falhas.tokensSaida += erro.tokensSaida;
+        consumo.falhas.custoEstimado += custo(erro.tokensEntrada, erro.tokensSaida, parametros);
+        await new Promise(resolve => setTimeout(resolve, 250));
+        respostaCliente = await chamadaCliente();
+      }
       const cCli = custo(respostaCliente.tokensEntrada, respostaCliente.tokensSaida, parametros);
       consumo.clienteSimulado.chamadas += 1;
       consumo.clienteSimulado.tokensEntrada += respostaCliente.tokensEntrada;
@@ -845,35 +859,8 @@ async function executarCenario(
       consumo.clienteSimulado.custoEstimado = Math.round((consumo.clienteSimulado.custoEstimado + cCli) * 1_000_000) / 1_000_000;
       chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
       let falaCliente = respostaCliente.texto.trim();
-      const correcao = falaCliente ? correcaoFalaCliente(cenario, falaCliente) : null;
-      if (correcao && chamadas + 1 <= maxChamadas) {
-        const retentativa = await cliente.responder({
-          sistema: promptCliente(cenario),
-          mensagens: [
-            ...historico,
-            { papel: 'cliente', conteudo: falaCliente },
-            { papel: 'sistema', conteudo: `Sua fala contradiz os fatos estruturais do cenário. Corrija para: "${correcao}" Não invente outro faturamento ou volume. Responda somente com a próxima mensagem curta do cliente.` },
-          ] as never,
-          ferramentas: [],
-          modelo: configuracao.modeloCliente,
-          temperatura: 0.2,
-          maxTokens: 350,
-          inverterPapeis: true,
-        });
-        const cRetentativa = custo(retentativa.tokensEntrada, retentativa.tokensSaida, parametros);
-        consumo.clienteSimulado.chamadas += 1;
-        consumo.clienteSimulado.tokensEntrada += retentativa.tokensEntrada;
-        consumo.clienteSimulado.tokensSaida += retentativa.tokensSaida;
-        consumo.clienteSimulado.custoEstimado = Math.round(
-          (consumo.clienteSimulado.custoEstimado + cRetentativa) * 1_000_000,
-        ) / 1_000_000;
-        chamadas = consumo.mariaClara.chamadas + consumo.clienteSimulado.chamadas + consumo.ferramentas.chamadas + consumo.auditor.chamadas;
-        const corrigida = retentativa.texto.trim();
-        if (corrigida && !correcaoFalaCliente(cenario, corrigida)) falaCliente = corrigida;
-        else falaCliente = correcao;
-      } else if (correcao) {
-        falaCliente = correcao;
-      }
+      const correcao = falaCliente ? correcaoFalaCliente(cenario, falaCliente, historico.at(-1)?.conteudo) : null;
+      if (correcao) falaCliente = correcao;
       conversaCliente = falaCliente;
       if (!conversaCliente) break;
       if (/\[ENCERRAR\]/i.test(conversaCliente)) break;
@@ -883,7 +870,7 @@ async function executarCenario(
     const mensagens = await inteligenciaRepo.listarMensagens(sessaoId);
     const mensagensFormatadas: MensagemHomologacao[] = mensagens.map((item) => ({
       ordem: item.ordem, papel: item.papel, conteudo: item.conteudo,
-      partes: item.partes, ferramentas: item.ferramentas,
+      partes: item.partes, midias: item.midias, ferramentas: item.ferramentas,
     }));
     const fontesAutorizadas = await carregarFontesAutorizadas(hoje);
     const determinismo = verificarCenario(cenario, mensagensFormatadas, fontesAutorizadas);
@@ -904,7 +891,7 @@ async function executarCenario(
         cenario,
         mensagens: mensagens
           .filter((item) => item.papel !== 'sistema')
-          .map((item) => ({ ordem: item.ordem, papel: item.papel, conteudo: item.conteudo })),
+          .map((item) => ({ ordem: item.ordem, papel: item.papel, conteudo: item.conteudo, midias: item.midias })),
         determinismo,
         ferramentas: todasFerramentas,
         modeloAuditor: configuracao.modeloAuditor,
@@ -1016,7 +1003,10 @@ async function executarCenario(
     }
     const tInFinal = tokensTotais();
     const tOutFinal = tokensSaidaTotais();
+    const parcial = sessaoId ? await inteligenciaRepo.listarMensagens(sessaoId).catch(() => []) : [];
     await homologacaoRepo.atualizarResultado(resultado.id, {
+      conversa: parcial.map(item => ({ ordem: item.ordem, papel: item.papel, conteudo: item.conteudo, partes: item.partes, midias: item.midias, ferramentas: item.ferramentas })),
+      ferramentas: parcial.flatMap(item => Array.isArray(item.ferramentas) ? item.ferramentas : []),
       status: 'erro_infraestrutura',
       erro: sis.motivo.slice(0, 2_000),
       motivoInconclusao: `erro_infraestrutura: ${sis.motivo.slice(0, 500)}`,
@@ -1071,6 +1061,7 @@ export async function reprocessarAuditoriaResultado(
       papel: String(msg.papel ?? 'cliente'),
       conteudo: String(msg.conteudo ?? ''),
       partes: msg.partes,
+      midias: msg.midias,
       ferramentas: anexar,
     };
   });
@@ -1082,7 +1073,7 @@ export async function reprocessarAuditoriaResultado(
     cenario,
     mensagens: conversaSalva
       .filter((m) => m.papel !== 'sistema')
-      .map((m) => ({ ordem: m.ordem, papel: m.papel, conteudo: m.conteudo })),
+      .map((m) => ({ ordem: m.ordem, papel: m.papel, conteudo: m.conteudo, midias: m.midias })),
     determinismo,
     ferramentas: ferramentasSalvas,
     modeloAuditor: configuracao.modeloAuditor || 'gpt-4.1-mini',
@@ -1326,7 +1317,7 @@ export async function iniciarExecucao(
     configuracao: {
       ...restoConfig,
       cenarioIds: cenarios.map((item) => item.id),
-      versaoSistema: '3.6.0',
+      versaoSistema: '3.6.0-fix.4',
       versaoRubrica: RUBRICA_V3_5.versao,
       versaoComercial: versaoCat.assinatura,
       modoDiagnostico: !prontidao.prontoParaHomologacaoReal,

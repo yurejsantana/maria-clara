@@ -188,6 +188,7 @@ export class ProvedorOpenAI implements ProvedorIA {
     if (!this.apiKey) throw new ErroProvedorIA('OPENAI_NAO_CONFIGURADA', 'OPENAI_API_KEY ausente');
 
     let resposta: Response;
+    let textoResposta: string;
     try {
       resposta = await this.fetchImpl(`${this.baseUrl.replace(/\/$/, '')}/responses`, {
         method: 'POST',
@@ -195,6 +196,7 @@ export class ProvedorOpenAI implements ProvedorIA {
         body: JSON.stringify(corpo),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
+      textoResposta = await resposta.text();
     } catch (erro) {
       const nome = erro instanceof Error ? erro.name : '';
       if (nome === 'AbortError' || nome === 'TimeoutError') {
@@ -203,7 +205,6 @@ export class ProvedorOpenAI implements ProvedorIA {
       throw new ErroProvedorIA('FALHA_REDE', 'Não foi possível conectar à OpenAI', 502);
     }
 
-    const textoResposta = await resposta.text();
     let dados: SaidaOpenAI = {};
     try {
       dados = textoResposta ? JSON.parse(textoResposta) as SaidaOpenAI : {};
@@ -257,4 +258,9 @@ function parseArgumentos(valor: string | undefined): { argumentos: Record<string
   } catch {
     return { argumentos: {}, erro: 'argumentos_invalidos' };
   }
+}
+
+/** Só retentar falhas transitórias, nunca autenticação, quota ou erro de conteúdo. */
+export function erroTransitorioOpenAI(erro: unknown): erro is ErroProvedorIA {
+  return erro instanceof ErroProvedorIA && ['TIMEOUT','FALHA_REDE','HTTP_502','HTTP_503','HTTP_504'].includes(erro.codigo);
 }

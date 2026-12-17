@@ -143,11 +143,11 @@ test('cliente simulado é corrigido quando inventa faturamento', () => {
     cenario('ton-preco-01'),
     'No cartão eu giro cerca de 15 mil por mês.',
   );
-  assert.match(String(correcao), /25\.000/);
-  assert.equal(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é 25 mil por mês'), null);
-  assert.equal(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é R$ 25.000 por mês'), null);
+  assert.match(String(correcao), /4\.000/);
+  assert.equal(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é 4 mil por mês'), null);
+  assert.equal(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é R$ 4.000 por mês'), null);
   assert.equal(correcaoFalaCliente(cenario('ton-preco-01'), 'posso pagar 12x de r$ 11,99 por mês'), null);
-  assert.match(String(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é 30 mil')), /25\.000/);
+  assert.match(String(correcaoFalaCliente(cenario('ton-preco-01'), 'meu faturamento é 30 mil')), /4\.000/);
 });
 
 test('recusa natural de desconto não é bloqueada como oferta', () => {

@@ -63,7 +63,7 @@ import {
 import { config } from '../config';
 import { HttpError } from '../errors';
 import { avaliarComercial, type AvaliacaoComercial, type FatosComerciais } from '../comercial/servico';
-import { ProvedorOpenAI } from './provedor-openai';
+import { ProvedorOpenAI, erroTransitorioOpenAI } from './provedor-openai';
 import { ProvedorSimulado } from './provedor-simulado';
 import { produtoDoTermo, resolverProdutoComercial } from '../produto-util';
 
@@ -532,6 +532,26 @@ function restricoesV3DoTurno(estado: EstadoTurno): string[] {
     restricoes.push('a troca de outra maquininha é nova contratação, não suporte; não peça aparelho atual para abrir chamado');
   }
   return restricoes;
+}
+
+export function alternativaEconomica(historico: Array<{ papel: string; conteudo: string }>, mensagem: string): string | null {
+  if (detectarObjecaoV3(mensagem) !== 'preco') return null;
+  const normal = normalizar(mensagem);
+  // Pedido de modelo explícito prevalece sobre a sequência de negociação.
+  if (/\bt[123]\b(?!\s*smart)/.test(normal)) return null;
+  const falas = historico.filter(m => m.papel === 'maria_clara').map(m => normalizar(m.conteudo));
+  const clientes = historico.filter(m => m.papel === 'cliente');
+  if (!clientes.some(m => detectarObjecaoV3(m.conteudo) === 'preco')) return null;
+  const ultima = [...falas].reverse().find(f => /\bt[123]\b/.test(f));
+  if (!ultima) return null;
+  if (/\bt1\b/.test(ultima)) return null;
+  if (/\bt2\b/.test(ultima)) return 'T1';
+  if (/\bt3\b(?!\s*smart)/.test(ultima)) return 'T2';
+  return /\bt3\s*smart\b/.test(ultima) ? 'T3' : null;
+}
+
+export function textoContradizMidia(texto: string): boolean {
+  return /\b(?:nao (?:tenho|consigo|posso|ha)|sem)\b[^.!?\n]{0,65}\b(?:foto|imagem|midia)\b/.test(normalizar(texto));
 }
 
 function historicoParaPrompt(historico: MensagemTesteRow[]): MensagemIA[] {
@@ -1236,7 +1256,7 @@ async function executarFerramenta(
         : null;
       const perfil = estado.avaliacao.classificacao.perfil;
       const marcaAtendimento = perfil === 'ton' || perfil === 'stone' ? perfil : null;
-      const marcaEfetiva = marca ?? marcaAtendimento;
+      const marcaEfetiva = marcaAtendimento ?? marca;
       const canaisValidados = (await comercialRepo.listarCanaisOficiais())
         .filter((canal) => canal.ativo && canal.validado_em)
         .filter((canal) => !marcaEfetiva || canal.marca === marcaEfetiva)
@@ -1259,8 +1279,17 @@ async function executarFerramenta(
       // Se o filtro específico de tipo/contexto não encontrar correspondência exata,
       // mas houver canais validados da marca consultada, devolve os canais oficiais
       // validados da marca em vez de retornar lista vazia silenciosa.
-      const filtroRelaxado = filtradosEstritos.length === 0 && canaisValidados.length > 0;
-      const selecionados = filtroRelaxado ? canaisValidados : filtradosEstritos;
+      const candidatosCompativeis = canaisValidados.filter(canal => {
+        if (tiposAceitos && !tiposAceitos.has(normalizar(canal.tipo))) return false;
+        if (!contexto || contexto === 'atendimento' || contexto === 'relacionamento') return true;
+        if (['fora_territorio','fora_do_territorio','encaminhamento'].includes(contexto)) {
+          return canal.finalidade === 'encaminhamento' || canal.tipo === 'relacionamento' || canal.tipo === 'comercial';
+        }
+        if (['suporte','cliente_atual','problema'].includes(contexto)) return canal.finalidade === 'suporte' || canal.tipo === 'suporte' || canal.tipo === 'relacionamento';
+        return normalizar(canal.tipo) === contexto || canal.finalidade === contexto;
+      });
+      const filtroRelaxado = filtradosEstritos.length === 0 && candidatosCompativeis.length > 0;
+      const selecionados = filtroRelaxado ? candidatosCompativeis : filtradosEstritos;
 
       for (const canal of selecionados) {
         if (canal.telefone && !estado.contatos.some((c) => c.valor === canal.telefone)) {
@@ -1478,6 +1507,20 @@ export async function processarTurno(
     const ferramentasExecutadas = () => estado.ferramentas
       .filter((ferramenta) => ferramenta.nome !== 'extrair_informacoes').length;
     const etapasDoTurno = () => usos.length + ferramentasExecutadas();
+    const retentarModelo = async <T>(executar: () => Promise<T>): Promise<T> => {
+      try { return await executar(); } catch (erro) {
+        if (!erroTransitorioOpenAI(erro) || etapasDoTurno() + 1 >= limiteTurno) throw erro;
+        usos.push({
+          modelo: erro.modelo ?? sessao.modelo ?? parametros.modelo,
+          tokensEntrada: erro.tokensEntrada, tokensSaida: erro.tokensSaida,
+          custoEstimado: calcularCustoEstimado(erro.tokensEntrada, erro.tokensSaida,
+            { entradaPorMilhao: parametros.precoEntrada, saidaPorMilhao: parametros.precoSaida }),
+          chamadasFerramenta: 0, simulado: false,
+        });
+        await new Promise(resolve => setTimeout(resolve, 250));
+        return executar();
+      }
+    };
     const respostas: RespostaProvedor[] = [];
     let extracaoSimulada = sessao.modo === 'simulado';
     let falha: string | null = null;
@@ -1493,13 +1536,13 @@ export async function processarTurno(
       if (!extrator.extrairFatos) {
         throw new ErroProvedorIA('EXTRACAO_INDISPONIVEL', 'O provedor selecionado não oferece extração estruturada');
       }
-      const extracao = await extrator.extrairFatos({
+      const extracao = await retentarModelo(() => extrator.extrairFatos!({
         mensagem: mensagemSegura,
         memoria: estado.memoria,
         modelo: sessao.modelo ?? parametros.modelo,
         maxTokens: parametros.maxTokens,
         temperatura: 0,
-      });
+      }));
       extracaoSimulada = extracao.simulado;
       usos.push({
         modelo: extracao.modelo, tokensEntrada: extracao.tokensEntrada,
@@ -1619,6 +1662,19 @@ export async function processarTurno(
       }));
       exemplosTreinamentoIds = exemplosAprovados.map((ex) => ex.id);
 
+      const proximaAlternativa = estado.avaliacao.contextoV3.fluxo === 'ton_convencional'
+        && estado.avaliacao.permissoesV3.podeRecomendar ? alternativaEconomica(historico, mensagemSegura) : null;
+      const restricoesExtras = [
+        ...restricoesDoTurno(estado),
+        'não repita literalmente uma resposta anterior; avance no assunto e responda diretamente à última pergunta',
+        'quando consultar produto com mídia oficial disponível e o cliente pedir foto, diga que a imagem está disponível; não declare que falta foto',
+        'não chame um canal Stone de Ton ou vice-versa; use a marca e finalidade do cadastro',
+        ...(proximaAlternativa ? [`objeção de preço persistente: a próxima alternativa é ${proximaAlternativa}. consulte o catálogo e a condição vigente antes de indicar; se indisponível, consulte o próximo modelo autorizado. não reinicie a Smart nem invente preços.`] : []),
+      ];
+      if (proximaAlternativa && estado.avaliacao.permissoesV3.precoPublico && permitidasNoTurno.has('consultar_preco_publico')
+        && etapasDoTurno() + 1 < limiteTurno && estado.ferramentas.length < parametros.maxChamadas) {
+        await executarFerramenta('consultar_preco_publico', { produto: proximaAlternativa }, estado);
+      }
       const maxPassos = Math.max(1, parametros.maxTentativas) + Math.max(0, parametros.maxChamadas) + 2;
       for (let passo = 0; passo < maxPassos; passo += 1) {
         if (etapasDoTurno() >= limiteTurno) {
@@ -1638,12 +1694,12 @@ export async function processarTurno(
           contextoV3: estado.avaliacao.contextoV3,
           permissoesV3: estado.avaliacao.permissoesV3,
           exemplosTreinamento: exemplosTreinamentoPrompt,
-        }, restricoesDoTurno(estado));
+        }, restricoesExtras);
         promptBlocos = prompt.blocos;
         const ferramentasDoTurno = selecionarFerramentas(contextoFerramentas(estado));
         let resposta: RespostaProvedor;
         try {
-          resposta = await provedor.responder({
+          resposta = await retentarModelo(() => provedor.responder({
             sistema: prompt.sistema,
             mensagens: [...mensagensParaOrcamento, { papel: 'cliente', conteudo: mensagemSegura }],
             ferramentas: ferramentasDoTurno,
@@ -1654,7 +1710,7 @@ export async function processarTurno(
               ? `${validacao.problemas.join(', ')}; ${orientacaoCorrecao(validacao.problemas)}`
               : null,
             continuacao,
-          });
+          }));
         } catch (erro) {
           falha = erro instanceof ErroProvedorIA ? `provedor:${erro.codigo}` : 'provedor:falha';
           if (erro instanceof ErroProvedorIA) {
@@ -1730,6 +1786,10 @@ export async function processarTurno(
           acoesExecutadas: estado.acoesExecutadas,
           perguntaIdentidade: perguntaSobreIdentidade(mensagemSegura),
         });
+        if (sessao.modo === 'openai' && validacao.valido && historico.some(m => m.papel === 'maria_clara' && normalizar(m.conteudo).trim() === normalizar(validacao.texto).trim())
+          && !historico.some(m => m.papel === 'cliente' && normalizar(m.conteudo).trim() === normalizar(mensagemSegura).trim())) {
+          validacao = { ...validacao, valido: false, problemas: ['resposta_repetida'] };
+        }
         if (validacao.valido) break;
         respostasRejeitadas.push({
           passo: correcoes + 1,
@@ -1747,23 +1807,33 @@ export async function processarTurno(
     uso.simulado = extracaoSimulada;
     const exigeHumano = Boolean(falha) || validacao.problemas.some((motivo) => MOTIVOS_ENCAMINHAMENTO.has(motivo));
     const textoFallback = exigeHumano ? respostaSegura() : RESPOSTA_COMERCIAL_SEGURA;
-    const textoFinal = !falha && validacao.valido ? validacao.texto : textoFallback;
-    const partes = !falha && validacao.valido ? validacao.partes : [textoFallback];
+    let textoFinal = !falha && validacao.valido ? validacao.texto : textoFallback;
+    let partes = !falha && validacao.valido ? validacao.partes : [textoFallback];
     const produtosConsultados = estado.ferramentas
       .filter((ferramenta) => ferramenta.nome === 'consultar_produtos')
       .flatMap((ferramenta) => {
         const bruto = ferramenta.resultado as { produtos?: Array<Record<string, unknown>> } | null;
         return Array.isArray(bruto?.produtos) ? bruto!.produtos : [];
       });
+    const pediuMidia = /\b(foto|imagem|como e|me mostra|mostrar)\b/.test(normalizar(mensagemSegura));
     const produtoCitado = produtosConsultados.find((produto) =>
       typeof produto.nome === 'string' && normalizar(textoFinal).includes(normalizar(produto.nome)))
-      ?? produtosConsultados.find((produto) => Array.isArray(produto.midias)
-        && (produto.midias as unknown[]).length > 0);
+      ?? (pediuMidia ? produtosConsultados.find((produto) => Array.isArray(produto.midias)
+        && (produto.midias as unknown[]).some(m => (m as Record<string,unknown>).oficial === true)) : undefined);
+    const urlsAnteriores = new Set(historico.flatMap(m => Array.isArray(m.midias) ? m.midias as Array<{url?:string}> : []).map(m => m.url));
     const midias = [...new Map(
       ((produtoCitado?.midias as Array<Record<string, unknown>> | undefined) ?? [])
-        .filter((midia) => typeof midia.url === 'string' && midia.url)
+        .filter((midia) => typeof midia.url === 'string' && midia.url && midia.oficial === true && (pediuMidia || !urlsAnteriores.has(String(midia.url))))
         .map((midia) => [String(midia.url), midia]),
     ).values()].slice(0, 3);
+    if (pediuMidia && midias.length && produtoCitado && !falha && (!validacao.valido || textoContradizMidia(textoFinal))) {
+      const nomeProduto = normalizar(String(produtoCitado.nome ?? 'modelo'));
+      textoFinal = `essa é a foto oficial da ${nomeProduto}. posso te explicar as características dela.`;
+      partes = [textoFinal];
+    } else if (historico.some(m => m.papel === 'maria_clara' && m.conteudo === textoFinal) && !validacao.valido && !exigeHumano) {
+      textoFinal = 'ainda não consegui confirmar essa informação com segurança. me conta qual detalhe você quer esclarecer primeiro?';
+      partes = [textoFinal];
+    }
     const bloqueios = falha ? [falha] : (validacao.valido ? [] : validacao.problemas);
     const versoesComerciais = [...estado.versoesUsadas.values()];
     const diagnostico = {

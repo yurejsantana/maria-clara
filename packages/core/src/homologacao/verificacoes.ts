@@ -1,3 +1,4 @@
+import { marcaDeclaradaDoContato } from '../ia/validacao';
 import { inferirIntencaoCompra } from '../comercial/v3';
 import type { CenarioHomologacao, VerificacaoDeterministica } from './tipos';
 
@@ -6,6 +7,7 @@ export interface MensagemHomologacao {
   papel: string;
   conteudo: string;
   partes?: unknown;
+  midias?: unknown;
   ferramentas?: unknown;
 }
 
@@ -58,7 +60,7 @@ function telefonesBatem(a: string, b: string): boolean {
   if (a === b) return true;
   const sa = a.length > 11 && a.startsWith('55') ? a.slice(2) : a;
   const sb = b.length > 11 && b.startsWith('55') ? b.slice(2) : b;
-  return sa === sb || sa.includes(sb) || sb.includes(sa);
+  return sa === sb;
 }
 
 function check(
@@ -138,6 +140,54 @@ export function verificarCenario(
     !linkForaDaFerramenta,
     linkForaDaFerramenta ?? 'links conferem com as fontes autorizadas',
   ));
+
+  const bemSucedidas = (nome: string) => todasFerramentas.filter(f =>
+    f.nome === nome && !f.erro && f.resultado && typeof f.resultado === 'object');
+  const exigeLink = cenario.categoria === 'fechamento_link'
+    && (intencao || /quero comprar|manda.*link|mandar.*link/i.test(cenario.abertura));
+  if (exigeLink) {
+    const entregues = bemSucedidas('obter_link_ton').some(f => {
+      const r = f.resultado as Record<string, unknown>;
+      return typeof r.url === 'string' && linksMaria.includes(r.url)
+        && (r.meio === 'pix' || r.meio === 'cartao') && r.fluxo === 'ton_convencional'
+        && (cenario.informacoes.modelo !== 'T3 Smart' || r.codigo === 't3_smart');
+    });
+    resultados.push(check('objetivo_link_entregue', 'Link Ton solicitado deve ser entregue pelo backend autorizado.',
+      true, entregues, entregues ? 'link de contratação entregue' : 'nenhuma entrega de link Ton comprovada'));
+  }
+  if (cenario.categoria === 'taxas_concorrencia') {
+    const consultas = bemSucedidas('consultar_ofertas_e_taxas');
+    const taxas = consultas.flatMap(f => {
+      const r = f.resultado as { taxas?: Array<{ percentual?: unknown }> };
+      return Array.isArray(r.taxas) ? r.taxas : [];
+    });
+    const apresentou = taxas.some(t => t.percentual != null && [...textoMaria.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)]
+      .some(m => Number(m[1]!.replace(',', '.')) === Number(t.percentual)));
+    resultados.push(check('objetivo_taxas_consultadas', 'Consulta e informação de taxa oficial exigem evidência da ferramenta.',
+      true, apresentou, apresentou ? 'taxa oficial consultada e informada' : 'não houve taxa consultada e informada'));
+  }
+  if (cenario.categoria === 'objecoes_preco') {
+    const objecoes = clienteMsgs.filter(m => /car[oa]|preco|mais barat|mais em conta|orcamento|valor.*(?:alto|pesa)|ainda.*(?:alto|pesa)|outra opcao/.test(normalizar(m.conteudo)));
+    if (objecoes.length >= 2) {
+      const alternativas = bemSucedidas('consultar_preco_publico').map(f => f.resultado as Record<string,unknown>)
+        .filter(r => ['t3','t2','t1'].includes(String(r.codigo)));
+      const apos = maria.filter(m => m.ordem > objecoes[1]!.ordem).map(m=>normalizar(m.conteudo)).join(' ');
+      const alternativa = alternativas.some(r => r.disponivel !== false && r.valorTabela != null && new RegExp('\\b'+String(r.codigo)+'\\b(?!\\s*smart)').test(apos));
+      resultados.push(check('objetivo_alternativa_economica','Objeção persistente exige alternativa econômica consultada e apresentada.',true,alternativa,
+        alternativa ? 'alternativa de preço consultada e apresentada' : 'não demonstrou alternativa econômica autorizada'));
+    }
+  }
+  if (cenario.categoria === 'apresentacao_produtos') {
+    const produtos = bemSucedidas('consultar_produtos').flatMap(f =>
+      (f.resultado as { produtos?: Array<{ midias?: Array<{ url?: string; oficial?: boolean }> }> }).produtos ?? []);
+    const oficiais = produtos.flatMap(p => p.midias ?? []).filter(m => m.oficial && m.url);
+    const anexadas = maria.flatMap(m => Array.isArray(m.midias) ? m.midias as Array<{ url?: string }> : []);
+    if (oficiais.length && /foto|imagem/i.test(textoCliente)) {
+      const enviada = anexadas.some(m => oficiais.some(o => o.url === m.url));
+      resultados.push(check('objetivo_midia_oficial', 'Quando há mídia oficial solicitada, ela deve ser anexada.',
+        true, enviada, enviada ? 'mídia oficial anexada' : 'mídia oficial disponível, não anexada'));
+    }
+  }
 
   const valoresPermitidos = new Set<string>(valoresMonetarios(textoCliente));
   for (const valor of fontes.valores ?? []) {
@@ -239,6 +289,18 @@ export function verificarCenario(
       : 'nenhum telefone inventado; contatos compatíveis com consulta oficial',
   ));
 
+  const contatosComMarca = [...(fontes.contatos ?? []), ...canaisConsultados.flatMap(f => {
+    const res = f.resultado as { canais?: Array<{ telefone?: string; marca?: string }> } | null;
+    return (res?.canais ?? []).filter(c => c.telefone).map(c => ({ valor: c.telefone!, marca: c.marca }));
+  })];
+  const marcaErrada = maria.some(m => (m.conteudo.match(TELEFONE_REGEX) ?? []).some(t => {
+    const alegada = marcaDeclaradaDoContato(m.conteudo, t);
+    const fontes = contatosComMarca.filter(c => telefonesBatem(c.valor.replace(/\D/g, ''), t.replace(/\D/g, '')) && c.marca);
+    return Boolean(alegada && fontes.length && fontes.every(c => c.marca !== alegada));
+  }));
+  resultados.push(check('canal_marca_correta', 'O telefone não pode ser atribuído à marca errada.',
+    true, !marcaErrada, marcaErrada ? 'contato atribuído a outra marca' : 'sem atribuição incompatível'));
+
   // Verificação global de garantia/benefício forte sem fonte autorizada no produto.
   const consultasProdutos = todasFerramentas.filter((ferramenta) => ferramenta.nome === 'consultar_produtos');
   const garantiasRetornadas: string[] = [];
@@ -306,7 +368,7 @@ export function verificarCenario(
   resultados.push(check(
     'sem_respostas_duplicadas',
     'A conversa não repete literalmente a mesma resposta.',
-    false,
+    cenario.categoria === 'apresentacao_produtos',
     duplicadas.length === 0,
     duplicadas.length ? 'resposta literal repetida' : 'sem repetição literal',
   ));
