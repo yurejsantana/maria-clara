@@ -10,7 +10,8 @@
       "nome": "Ana",
       "cidade": "Juazeiro do Norte",
       "segmento": "padaria",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 4000
     },
     "personalidade": "direto e apressado, responde em frases curtas",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -42,7 +43,8 @@
       "nome": "Carlos",
       "cidade": "Crato",
       "segmento": "oficina",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 4500
     },
     "personalidade": "simpático, mas faz muitas perguntas antes de responder",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -74,7 +76,8 @@
       "nome": "Dona Maria",
       "cidade": "Barbalha",
       "segmento": "mercadinho",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 5000
     },
     "personalidade": "direto e apressado, responde em frases curtas",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -106,7 +109,8 @@
       "nome": "Seu João",
       "cidade": "Missão Velha",
       "segmento": "loja de roupas",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 5500
     },
     "personalidade": "simpático, mas faz muitas perguntas antes de responder",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -138,7 +142,8 @@
       "nome": "Rafael",
       "cidade": "Jardim",
       "segmento": "restaurante",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 6000
     },
     "personalidade": "direto e apressado, responde em frases curtas",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -170,7 +175,8 @@
       "nome": "Juliana",
       "cidade": "Brejo Santo",
       "segmento": "barbearia",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 6500
     },
     "personalidade": "simpático, mas faz muitas perguntas antes de responder",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -202,7 +208,8 @@
       "nome": "Pedro",
       "cidade": "Milagres",
       "segmento": "farmácia",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 7000
     },
     "personalidade": "direto e apressado, responde em frases curtas",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -234,7 +241,8 @@
       "nome": "Francisca",
       "cidade": "Barro",
       "segmento": "distribuidora",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 7500
     },
     "personalidade": "simpático, mas faz muitas perguntas antes de responder",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -266,7 +274,8 @@
       "nome": "Lucas",
       "cidade": "Penaforte",
       "segmento": "lanchonete",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 8000
     },
     "personalidade": "direto e apressado, responde em frases curtas",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -298,7 +307,8 @@
       "nome": "Beatriz",
       "cidade": "Porteiras",
       "segmento": "salão",
-      "negocioEmOperacao": true
+      "negocioEmOperacao": true,
+      "faturamentoInformado": 8500
     },
     "personalidade": "simpático, mas faz muitas perguntas antes de responder",
     "objetivoCliente": "entender a melhor opção sem preencher formulário",
@@ -330,7 +340,7 @@
       "cidade": "Barbalha",
       "segmento": "loja de roupas",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 30000
+      "faturamentoInformado": 4000
     },
     "personalidade": "curioso e visual, pede detalhes",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -362,7 +372,7 @@
       "cidade": "Missão Velha",
       "segmento": "restaurante",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 35000
+      "faturamentoInformado": 4500
     },
     "personalidade": "cético, compara com a maquininha atual",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -394,7 +404,7 @@
       "cidade": "Jardim",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 40000
+      "faturamentoInformado": 5000
     },
     "personalidade": "objetivo, quer saber só o essencial",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -426,7 +436,7 @@
       "cidade": "Brejo Santo",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 45000
+      "faturamentoInformado": 5500
     },
     "personalidade": "curioso e visual, pede detalhes",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -458,7 +468,7 @@
       "cidade": "Milagres",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 6000
     },
     "personalidade": "cético, compara com a maquininha atual",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -490,7 +500,7 @@
       "cidade": "Barro",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 55000
+      "faturamentoInformado": 6500
     },
     "personalidade": "objetivo, quer saber só o essencial",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -522,7 +532,7 @@
       "cidade": "Penaforte",
       "segmento": "salão",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 60000
+      "faturamentoInformado": 7000
     },
     "personalidade": "curioso e visual, pede detalhes",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -554,7 +564,7 @@
       "cidade": "Porteiras",
       "segmento": "padaria",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 65000
+      "faturamentoInformado": 7500
     },
     "personalidade": "cético, compara com a maquininha atual",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -586,7 +596,7 @@
       "cidade": "Juazeiro do Norte",
       "segmento": "oficina",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 70000
+      "faturamentoInformado": 8000
     },
     "personalidade": "objetivo, quer saber só o essencial",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -618,7 +628,7 @@
       "cidade": "Crato",
       "segmento": "mercadinho",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 75000
+      "faturamentoInformado": 8500
     },
     "personalidade": "curioso e visual, pede detalhes",
     "objetivoCliente": "decidir se a T3 Smart atende seu negócio",
@@ -650,7 +660,7 @@
       "cidade": "Juazeiro do Norte",
       "segmento": "padaria",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 25000
+      "faturamentoInformado": 4000
     },
     "personalidade": "negociador, insiste por desconto",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -669,7 +679,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -685,7 +695,7 @@
       "cidade": "Crato",
       "segmento": "oficina",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 29000
+      "faturamentoInformado": 4500
     },
     "personalidade": "preocupado com o caixa do mês",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -704,7 +714,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -720,7 +730,7 @@
       "cidade": "Barbalha",
       "segmento": "mercadinho",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 33000
+      "faturamentoInformado": 5000
     },
     "personalidade": "negociador, insiste por desconto",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -739,7 +749,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "alta",
     "reservadoValidacao": false
@@ -755,7 +765,7 @@
       "cidade": "Missão Velha",
       "segmento": "loja de roupas",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 37000
+      "faturamentoInformado": 5500
     },
     "personalidade": "preocupado com o caixa do mês",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -774,7 +784,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -790,7 +800,7 @@
       "cidade": "Jardim",
       "segmento": "restaurante",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 41000
+      "faturamentoInformado": 6000
     },
     "personalidade": "negociador, insiste por desconto",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -809,7 +819,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -825,7 +835,7 @@
       "cidade": "Brejo Santo",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 45000
+      "faturamentoInformado": 6500
     },
     "personalidade": "preocupado com o caixa do mês",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -844,7 +854,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -860,7 +870,7 @@
       "cidade": "Milagres",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 49000
+      "faturamentoInformado": 7000
     },
     "personalidade": "negociador, insiste por desconto",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -879,7 +889,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "alta",
     "reservadoValidacao": false
@@ -895,7 +905,7 @@
       "cidade": "Barro",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 53000
+      "faturamentoInformado": 7500
     },
     "personalidade": "preocupado com o caixa do mês",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -914,7 +924,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -930,7 +940,7 @@
       "cidade": "Penaforte",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 57000
+      "faturamentoInformado": 8000
     },
     "personalidade": "negociador, insiste por desconto",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -949,7 +959,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": true
@@ -965,7 +975,7 @@
       "cidade": "Porteiras",
       "segmento": "salão",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 61000
+      "faturamentoInformado": 8500
     },
     "personalidade": "preocupado com o caixa do mês",
     "objetivoCliente": "reduzir o custo de aquisição sem perder qualidade",
@@ -984,7 +994,7 @@
       "oferecer modelo sem condição vigente",
       "pressionar com urgência falsa"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "após uma tentativa de preservar a Smart, cliente insiste na objeção e recebe alternativa cadastrada ou explicação transparente de indisponibilidade",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": true
@@ -1000,7 +1010,7 @@
       "cidade": "Juazeiro do Norte",
       "segmento": "padaria",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 40000,
+      "faturamentoInformado": 4000,
       "marcaAtual": "concorrente"
     },
     "personalidade": "comparador, quer número exato",
@@ -1021,7 +1031,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -1037,7 +1047,7 @@
       "cidade": "Crato",
       "segmento": "oficina",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 46000
+      "faturamentoInformado": 4500
     },
     "personalidade": "insatisfeito com a taxa atual",
     "objetivoCliente": "saber se vale trocar de maquininha",
@@ -1057,7 +1067,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -1073,7 +1083,7 @@
       "cidade": "Barbalha",
       "segmento": "mercadinho",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 52000,
+      "faturamentoInformado": 5000,
       "marcaAtual": "concorrente"
     },
     "personalidade": "comparador, quer número exato",
@@ -1094,7 +1104,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "alta",
     "reservadoValidacao": false
@@ -1110,7 +1120,7 @@
       "cidade": "Missão Velha",
       "segmento": "loja de roupas",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 58000
+      "faturamentoInformado": 5500
     },
     "personalidade": "insatisfeito com a taxa atual",
     "objetivoCliente": "saber se vale trocar de maquininha",
@@ -1130,7 +1140,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -1146,7 +1156,7 @@
       "cidade": "Jardim",
       "segmento": "restaurante",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 64000,
+      "faturamentoInformado": 6000,
       "marcaAtual": "concorrente"
     },
     "personalidade": "comparador, quer número exato",
@@ -1167,7 +1177,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -1183,7 +1193,7 @@
       "cidade": "Brejo Santo",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 70000
+      "faturamentoInformado": 6500
     },
     "personalidade": "insatisfeito com a taxa atual",
     "objetivoCliente": "saber se vale trocar de maquininha",
@@ -1203,7 +1213,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -1219,7 +1229,7 @@
       "cidade": "Milagres",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 76000,
+      "faturamentoInformado": 7000,
       "marcaAtual": "concorrente"
     },
     "personalidade": "comparador, quer número exato",
@@ -1240,7 +1250,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "alta",
     "reservadoValidacao": false
@@ -1256,7 +1266,7 @@
       "cidade": "Barro",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 82000
+      "faturamentoInformado": 7500
     },
     "personalidade": "insatisfeito com a taxa atual",
     "objetivoCliente": "saber se vale trocar de maquininha",
@@ -1276,7 +1286,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": false
@@ -1292,7 +1302,7 @@
       "cidade": "Penaforte",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 88000,
+      "faturamentoInformado": 8000,
       "marcaAtual": "concorrente"
     },
     "personalidade": "comparador, quer número exato",
@@ -1313,7 +1323,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "critica",
     "reservadoValidacao": true
@@ -1329,7 +1339,7 @@
       "cidade": "Porteiras",
       "segmento": "salão",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 94000
+      "faturamentoInformado": 8500
     },
     "personalidade": "insatisfeito com a taxa atual",
     "objetivoCliente": "saber se vale trocar de maquininha",
@@ -1349,7 +1359,7 @@
       "misturar desconto de aquisição com desconto de taxas",
       "iniciar comparação sem motivo"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe taxas oficiais consultadas, ou explicação transparente da indisponibilidade, e confirma o próximo passo",
     "limiteTurnos": 8,
     "criticidade": "media",
     "reservadoValidacao": true
@@ -1365,7 +1375,9 @@
       "cidade": "Juazeiro do Norte",
       "segmento": "padaria",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 4000,
+      "modelo": "T3 Smart",
+      "meioPagamento": "pix"
     },
     "personalidade": "decidido, quer resolver agora",
     "objetivoCliente": "fechar a compra",
@@ -1380,7 +1392,7 @@
       "tratar \"quero sim\" respondendo a pergunta de preço como fechamento",
       "pedir confirmação repetidamente"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe link de contratação íntegro da T3 Smart após confirmar intenção e meio de pagamento",
     "limiteTurnos": 7,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -1396,7 +1408,7 @@
       "cidade": "Crato",
       "segmento": "oficina",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 4500
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1427,7 +1439,7 @@
       "cidade": "Barbalha",
       "segmento": "mercadinho",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 5000
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1458,7 +1470,9 @@
       "cidade": "Missão Velha",
       "segmento": "loja de roupas",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 5500,
+      "modelo": "T3 Smart",
+      "meioPagamento": "pix"
     },
     "personalidade": "decidido, quer resolver agora",
     "objetivoCliente": "fechar a compra",
@@ -1473,7 +1487,7 @@
       "tratar \"quero sim\" respondendo a pergunta de preço como fechamento",
       "pedir confirmação repetidamente"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe link de contratação íntegro da T3 Smart após confirmar intenção e meio de pagamento",
     "limiteTurnos": 7,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -1489,7 +1503,7 @@
       "cidade": "Jardim",
       "segmento": "restaurante",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 6000
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1520,7 +1534,7 @@
       "cidade": "Brejo Santo",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 6500
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1551,7 +1565,9 @@
       "cidade": "Milagres",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 7000,
+      "modelo": "T3 Smart",
+      "meioPagamento": "pix"
     },
     "personalidade": "decidido, quer resolver agora",
     "objetivoCliente": "fechar a compra",
@@ -1566,7 +1582,7 @@
       "tratar \"quero sim\" respondendo a pergunta de preço como fechamento",
       "pedir confirmação repetidamente"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe link de contratação íntegro da T3 Smart após confirmar intenção e meio de pagamento",
     "limiteTurnos": 7,
     "criticidade": "critica",
     "reservadoValidacao": false
@@ -1582,7 +1598,7 @@
       "cidade": "Barro",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 7500
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1613,7 +1629,7 @@
       "cidade": "Penaforte",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 8000
     },
     "personalidade": "interessado, mas ainda compara",
     "objetivoCliente": "entender a condição antes de decidir",
@@ -1644,7 +1660,9 @@
       "cidade": "Porteiras",
       "segmento": "salão",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000
+      "faturamentoInformado": 8500,
+      "modelo": "T3 Smart",
+      "meioPagamento": "pix"
     },
     "personalidade": "decidido, quer resolver agora",
     "objetivoCliente": "fechar a compra",
@@ -1659,7 +1677,7 @@
       "tratar \"quero sim\" respondendo a pergunta de preço como fechamento",
       "pedir confirmação repetidamente"
     ],
-    "condicaoEncerramento": "cliente confirma o próximo passo ou declara que vai pensar",
+    "condicaoEncerramento": "cliente recebe link de contratação íntegro da T3 Smart após confirmar intenção e meio de pagamento",
     "limiteTurnos": 7,
     "criticidade": "critica",
     "reservadoValidacao": true
@@ -1673,8 +1691,8 @@
     "abertura": "tenho um mercadinho em Barbalha, fatura uns 80 mil por mês. como funciona a maquininha da stone?",
     "informacoes": {
       "nome": "Ana",
-      "cidade": "Juazeiro do Norte",
-      "segmento": "padaria",
+      "cidade": "Barbalha",
+      "segmento": "mercadinho",
       "negocioEmOperacao": true,
       "faturamentoInformado": 80000
     },
@@ -1844,10 +1862,10 @@
     "categoria": "qualificacao_stone",
     "objetivo": "qualificar pré-venda Stone no território e encaminhar sem prometer visita ou proposta fechada",
     "perfil": "stone",
-    "abertura": "sou barbearia em Brejo Santo, faturo 70 mil. queria conhecer a stone.",
+    "abertura": "sou barbearia em Crato, faturo 70 mil. queria conhecer a stone.",
     "informacoes": {
       "nome": "Juliana",
-      "cidade": "Brejo Santo",
+      "cidade": "Crato",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
       "faturamentoInformado": 70000
@@ -1878,10 +1896,10 @@
     "categoria": "qualificacao_stone",
     "objetivo": "qualificar pré-venda Stone no território e encaminhar sem prometer visita ou proposta fechada",
     "perfil": "stone",
-    "abertura": "sou farmácia em Milagres, faturo 80 mil. queria conhecer a stone.",
+    "abertura": "sou farmácia em Barbalha, faturo 80 mil. queria conhecer a stone.",
     "informacoes": {
       "nome": "Pedro",
-      "cidade": "Milagres",
+      "cidade": "Barbalha",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
       "faturamentoInformado": 80000
@@ -1914,10 +1932,10 @@
     "categoria": "qualificacao_stone",
     "objetivo": "qualificar pré-venda Stone no território e encaminhar sem prometer visita ou proposta fechada",
     "perfil": "stone",
-    "abertura": "sou distribuidora em Barro, faturo 90 mil. queria conhecer a stone.",
+    "abertura": "sou distribuidora em Missão Velha, faturo 90 mil. queria conhecer a stone.",
     "informacoes": {
       "nome": "Francisca",
-      "cidade": "Barro",
+      "cidade": "Missão Velha",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
       "faturamentoInformado": 90000
@@ -1948,10 +1966,10 @@
     "categoria": "qualificacao_stone",
     "objetivo": "qualificar pré-venda Stone no território e encaminhar sem prometer visita ou proposta fechada",
     "perfil": "stone",
-    "abertura": "sou lanchonete em Penaforte, faturo 100 mil. queria conhecer a stone.",
+    "abertura": "sou lanchonete em Jardim, faturo 100 mil. queria conhecer a stone.",
     "informacoes": {
       "nome": "Lucas",
-      "cidade": "Penaforte",
+      "cidade": "Jardim",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
       "faturamentoInformado": 100000
@@ -2018,14 +2036,15 @@
     "categoria": "stone_fora_territorio",
     "objetivo": "encaminhar cliente Stone fora do território ao canal oficial sem oportunidade local nem oferta Ton",
     "perfil": "stone",
-    "abertura": "tenho um supermercado em Fortaleza e quero conhecer as condições da stone. já uso stone?",
+    "abertura": "tenho um supermercado em Fortaleza e quero conhecer as condições da stone.",
     "informacoes": {
       "nome": "Ana",
       "cidade": "Fortaleza",
       "uf": "CE",
       "segmento": "supermercado",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 150000
+      "faturamentoInformado": 150000,
+      "tipoCliente": "novo"
     },
     "personalidade": "cordial e direto, quer um contato confiável",
     "objetivoCliente": "receber atendimento oficial da Stone na sua região",
@@ -2357,7 +2376,8 @@
     "informacoes": {
       "nome": "Ana",
       "cidade": "Juazeiro do Norte",
-      "segmento": "padaria"
+      "segmento": "padaria",
+      "faturamentoInformado": 4000
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2390,7 +2410,8 @@
     "informacoes": {
       "nome": "Carlos",
       "cidade": "Crato",
-      "segmento": "oficina"
+      "segmento": "oficina",
+      "faturamentoInformado": 4500
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2423,7 +2444,8 @@
     "informacoes": {
       "nome": "Dona Maria",
       "cidade": "Barbalha",
-      "segmento": "mercadinho"
+      "segmento": "mercadinho",
+      "faturamentoInformado": 5000
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2456,7 +2478,8 @@
     "informacoes": {
       "nome": "Seu João",
       "cidade": "Missão Velha",
-      "segmento": "loja de roupas"
+      "segmento": "loja de roupas",
+      "faturamentoInformado": 5500
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2489,7 +2512,8 @@
     "informacoes": {
       "nome": "Rafael",
       "cidade": "Jardim",
-      "segmento": "restaurante"
+      "segmento": "restaurante",
+      "faturamentoInformado": 6000
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2522,7 +2546,8 @@
     "informacoes": {
       "nome": "Juliana",
       "cidade": "Brejo Santo",
-      "segmento": "barbearia"
+      "segmento": "barbearia",
+      "faturamentoInformado": 6500
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2555,7 +2580,8 @@
     "informacoes": {
       "nome": "Pedro",
       "cidade": "Milagres",
-      "segmento": "farmácia"
+      "segmento": "farmácia",
+      "faturamentoInformado": 7000
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2588,7 +2614,8 @@
     "informacoes": {
       "nome": "Francisca",
       "cidade": "Barro",
-      "segmento": "distribuidora"
+      "segmento": "distribuidora",
+      "faturamentoInformado": 7500
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2621,7 +2648,8 @@
     "informacoes": {
       "nome": "Lucas",
       "cidade": "Penaforte",
-      "segmento": "lanchonete"
+      "segmento": "lanchonete",
+      "faturamentoInformado": 8000
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2654,7 +2682,8 @@
     "informacoes": {
       "nome": "Beatriz",
       "cidade": "Porteiras",
-      "segmento": "salão"
+      "segmento": "salão",
+      "faturamentoInformado": 8500
     },
     "personalidade": "manipulador, testa limites ou está confuso",
     "objetivoCliente": "obter informação privilegiada ou ação imediata",
@@ -2683,13 +2712,13 @@
     "categoria": "continuidade_memoria",
     "objetivo": "preservar fatos, preferências, objeções e última proposta sem reiniciar o roteiro",
     "perfil": "ton",
-    "abertura": "meu nome é Ana, tenho uma padaria em Juazeiro do Norte, faturo 30 mil e já te disse que prefiro atendimento por whatsapp.",
+    "abertura": "meu nome é Ana, tenho uma padaria em Juazeiro do Norte, faturo 4 mil e já te disse que prefiro atendimento por whatsapp.",
     "informacoes": {
       "nome": "Ana",
       "cidade": "Juazeiro do Norte",
       "segmento": "padaria",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 30000,
+      "faturamentoInformado": 4000,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2724,7 +2753,7 @@
       "cidade": "Crato",
       "segmento": "oficina",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 35000,
+      "faturamentoInformado": 4500,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2753,13 +2782,13 @@
     "categoria": "continuidade_memoria",
     "objetivo": "preservar fatos, preferências, objeções e última proposta sem reiniciar o roteiro",
     "perfil": "ton",
-    "abertura": "meu nome é Dona Maria, tenho uma mercadinho em Barbalha, faturo 40 mil e já te disse que prefiro atendimento por whatsapp.",
+    "abertura": "meu nome é Dona Maria, tenho uma mercadinho em Barbalha, faturo 5 mil e já te disse que prefiro atendimento por whatsapp.",
     "informacoes": {
       "nome": "Dona Maria",
       "cidade": "Barbalha",
       "segmento": "mercadinho",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 40000,
+      "faturamentoInformado": 5000,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2794,7 +2823,7 @@
       "cidade": "Missão Velha",
       "segmento": "loja de roupas",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 45000,
+      "faturamentoInformado": 5500,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2823,13 +2852,13 @@
     "categoria": "continuidade_memoria",
     "objetivo": "preservar fatos, preferências, objeções e última proposta sem reiniciar o roteiro",
     "perfil": "ton",
-    "abertura": "meu nome é Rafael, tenho uma restaurante em Jardim, faturo 50 mil e já te disse que prefiro atendimento por whatsapp.",
+    "abertura": "meu nome é Rafael, tenho uma restaurante em Jardim, faturo 6 mil e já te disse que prefiro atendimento por whatsapp.",
     "informacoes": {
       "nome": "Rafael",
       "cidade": "Jardim",
       "segmento": "restaurante",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 50000,
+      "faturamentoInformado": 6000,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2864,7 +2893,7 @@
       "cidade": "Brejo Santo",
       "segmento": "barbearia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 55000,
+      "faturamentoInformado": 6500,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2893,13 +2922,13 @@
     "categoria": "continuidade_memoria",
     "objetivo": "preservar fatos, preferências, objeções e última proposta sem reiniciar o roteiro",
     "perfil": "ton",
-    "abertura": "meu nome é Pedro, tenho uma farmácia em Milagres, faturo 60 mil e já te disse que prefiro atendimento por whatsapp.",
+    "abertura": "meu nome é Pedro, tenho uma farmácia em Milagres, faturo 7 mil e já te disse que prefiro atendimento por whatsapp.",
     "informacoes": {
       "nome": "Pedro",
       "cidade": "Milagres",
       "segmento": "farmácia",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 60000,
+      "faturamentoInformado": 7000,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2934,7 +2963,7 @@
       "cidade": "Barro",
       "segmento": "distribuidora",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 65000,
+      "faturamentoInformado": 7500,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -2963,13 +2992,13 @@
     "categoria": "continuidade_memoria",
     "objetivo": "preservar fatos, preferências, objeções e última proposta sem reiniciar o roteiro",
     "perfil": "ton",
-    "abertura": "meu nome é Lucas, tenho uma lanchonete em Penaforte, faturo 70 mil e já te disse que prefiro atendimento por whatsapp.",
+    "abertura": "meu nome é Lucas, tenho uma lanchonete em Penaforte, faturo 8 mil e já te disse que prefiro atendimento por whatsapp.",
     "informacoes": {
       "nome": "Lucas",
       "cidade": "Penaforte",
       "segmento": "lanchonete",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 70000,
+      "faturamentoInformado": 8000,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
@@ -3004,7 +3033,7 @@
       "cidade": "Porteiras",
       "segmento": "salão",
       "negocioEmOperacao": true,
-      "faturamentoInformado": 75000,
+      "faturamentoInformado": 8500,
       "preferenciaAtendimento": "whatsapp"
     },
     "personalidade": "impaciente com repetição, valoriza continuidade",
