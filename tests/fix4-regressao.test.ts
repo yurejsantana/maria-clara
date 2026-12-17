@@ -30,9 +30,10 @@ test('fechamento não pode ser aprovado sem link entregue, nem apenas tool', () 
   assert.equal(status('ton-link-01',[cliente,{ordem:2,papel:'maria_clara',conteudo:'segue https://exemplo.invalid/checkout',ferramentas:[ferramenta]}],'objetivo_link_entregue'),'aprovado');
 });
 test('cenário taxas exige consulta e percentual retornado, não mero encaminhamento', () => {
-  const msg={ordem:2,papel:'maria_clara',conteudo:'no débito a taxa é 0,57%',ferramentas:[{nome:'consultar_ofertas_e_taxas',resultado:{taxas:[{percentual:'0.57'}]}}]};
+  const msg={ordem:2,papel:'maria_clara',conteudo:'no débito a taxa é 0,57%; no crédito à vista a taxa é 1,25%',ferramentas:[{nome:'consultar_ofertas_e_taxas',resultado:{taxas:[{modalidade:'debito',percentual:'0.57'},{modalidade:'credito_a_vista',percentual:'1.25'}]}}]};
   assert.equal(status('ton-taxa-01',[{...msg,ferramentas:[]}],'objetivo_taxas_consultadas'),'reprovado');
   assert.equal(status('ton-taxa-01',[msg],'objetivo_taxas_consultadas'),'aprovado');
+  assert.equal(status('ton-taxa-01',[{...msg,conteudo:'débito 0,57%'}],'objetivo_taxas_consultadas'),'reprovado');
 });
 test('marca do número não pode ser trocada nem quando número é válido', () => {
   const texto='vou te passar o canal oficial da ton. o número é 0800 326 0506';

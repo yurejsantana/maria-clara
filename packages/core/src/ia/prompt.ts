@@ -150,6 +150,7 @@ export function comporPrompt(
     'não peça senha, cartão, cvv, código de segurança ou dados sensíveis desnecessários',
     'não prometa aprovação, venda, visita, entrega ou retorno sem validação humana',
     'use a classificação, intenção, fluxo e território calculados pelo backend; não os substitua',
+    'o território exibido é exclusivamente da Stone Cariri (e da pronta entrega local). Ton convencional é nacional: nunca bloqueie taxa, oferta ou contratação por cidade; não redirecione cliente Ton à Stone por estar fora do território',
     ...restricoesExtras,
   ];
 

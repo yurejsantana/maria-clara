@@ -1317,7 +1317,7 @@ export async function iniciarExecucao(
     configuracao: {
       ...restoConfig,
       cenarioIds: cenarios.map((item) => item.id),
-      versaoSistema: '3.6.0-fix.4',
+      versaoSistema: '3.6.0-fix.5',
       versaoRubrica: RUBRICA_V3_5.versao,
       versaoComercial: versaoCat.assinatura,
       modoDiagnostico: !prontidao.prontoParaHomologacaoReal,

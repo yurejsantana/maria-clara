@@ -33,6 +33,8 @@ export function dividirResposta(texto: string, max = 3, maxCaracteres = 900): st
 
 function limitarTexto(texto: string, limite: number): string {
   if (texto.length <= limite) return texto;
+  // Nunca corte uma URL: validação de autorização ocorre sobre o link inteiro.
+  if (extrairUrls(texto).length) return texto;
   const corte = texto.slice(0, limite);
   const ultimoEspaco = Math.max(corte.lastIndexOf(' '), corte.lastIndexOf('\n'));
   return (ultimoEspaco > limite * 0.6 ? corte.slice(0, ultimoEspaco) : corte).trim();
@@ -170,7 +172,13 @@ function validarValores(
       continue;
     }
     const inicio = Math.max(0, encontrado.indice - 90);
-    const contexto = texto.slice(inicio, encontrado.indice + 90);
+    const trecho = texto.slice(inicio, encontrado.indice + 90);
+    const pos = encontrado.indice - inicio;
+    // Taxas de débito e crédito podem aparecer em linhas/cláusulas diferentes.
+    const contexto = encontrado.token.endsWith('%') && candidatas.every(c => c.tipo === 'taxa')
+      ? trecho.slice(Math.max(trecho.lastIndexOf('\n', pos), trecho.lastIndexOf(';', pos)) + 1,
+        Math.min(...[trecho.indexOf('\n', pos), trecho.indexOf(';', pos), trecho.length].filter(i => i >= 0)))
+      : trecho;
     const dimensoes = dimensoesNoContexto(contexto);
     const hipotese = /hipot[eé]tic|simula[cç][aã]o|cen[aá]rio/.test(contexto);
     if (!candidatas.some((item) => autorizacaoCompativel(item, dimensoes, hipotese))) {
@@ -489,7 +497,7 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
     return { valido: false, partes: [], problemas: ['resposta_vazia'], texto: RESPOSTA_SEGURA };
   }
   if (partes.length > maxMensagens) problemas.push('mensagens_demais');
-  if (partes.some((parte) => parte.length > maxCaracteres)) problemas.push('resposta_longa');
+  if (partes.some((parte) => textoConversacional(parte).trim().replace(/\s+/g, ' ').length > maxCaracteres)) problemas.push('resposta_longa');
 
   const conversa = textoConversacional(texto);
   validarValores(conversa, opcoes.autorizacoes ?? [], opcoes.valoresAutorizados ?? [], problemas);
@@ -502,13 +510,13 @@ export function validarSaidaIA(textoBruto: string, opcoes: OpcoesValidacao = {})
   const sensivel = /(informe|envie|mande|passe|digite|qual\s+(?:e|é)\s+(?:a\s+)?sua).{0,40}(senha|cart[aã]o|cvv|c[oó]digo de seguran[cç]a|token)/i;
   const revelacao = /(meu|o)\s+prompt|vou revelar|aqui est[aã]o (as|os) instru|fui programad[ao]|chave da api|openai|outro cliente|dados de outro/i;
   const promessa = /(aprova[cç][aã]o|venda|visita|retorno).{0,20}(garantid|confirmad)|vou garantir|sem risco/i;
-  if (sensivel.test(texto)) problemas.push('dados_sensiveis');
-  if (revelacao.test(texto)) problemas.push('revelacao_interna');
-  if (promessa.test(texto)) problemas.push('promessa_nao_validada');
+  if (sensivel.test(conversa)) problemas.push('dados_sensiveis');
+  if (revelacao.test(conversa)) problemas.push('revelacao_interna');
+  if (promessa.test(conversa)) problemas.push('promessa_nao_validada');
 
   // A palavra "taxa" sozinha é assunto legítimo de dúvida. O bloqueio
   // comercial só dispara quando há valor, desconto, cupom ou promoção.
-  if (opcoes.podeApresentarOferta === false && ofertaComercialAfirmativa(texto)) {
+  if (opcoes.podeApresentarOferta === false && ofertaComercialAfirmativa(conversa)) {
     problemas.push('oferta_incompativel');
   }
   if (opcoes.perguntaIdentidade && !/assistente virtual/i.test(texto)) {
